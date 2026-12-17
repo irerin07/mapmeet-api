@@ -1,0 +1,141 @@
+package com.mapmeet.api.domain.meeting;
+
+import java.time.LocalDateTime;
+import java.util.EnumSet;
+import java.util.Set;
+
+import com.mapmeet.api.domain.category.Category;
+import com.mapmeet.api.domain.common.BaseTimeEntity;
+import com.mapmeet.api.domain.member.Member;
+import com.mapmeet.api.domain.place.Place;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * 모임. 정원(capacity)과 승인 인원(approved_count)은 방장을 포함한다.
+ * 승인은 approved_count를 조건부 UPDATE로 올려 정원 초과를 막는다 (엔티티 값을 직접 올리지 않는다).
+ */
+@Entity
+@Table(name = "meeting")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Meeting extends BaseTimeEntity {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "host_id", nullable = false)
+	private Member host;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "place_id", nullable = false)
+	private Place place;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "category_id", nullable = false)
+	private Category category;
+
+	@Column(nullable = false, length = 100)
+	private String title;
+
+	@Column(nullable = false, columnDefinition = "text")
+	private String description;
+
+	/** 집합 시간 */
+	@Column(name = "meet_at", nullable = false)
+	private LocalDateTime meetAt;
+
+	@Column(nullable = false, columnDefinition = "tinyint unsigned")
+	private int capacity;
+
+	@Column(name = "approved_count", nullable = false, columnDefinition = "tinyint unsigned")
+	private int approvedCount;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "join_type", nullable = false, columnDefinition = "enum('APPROVAL','INSTANT')")
+	private JoinType joinType;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "gender_condition", nullable = false, columnDefinition = "enum('ANY','MALE','FEMALE')")
+	private GenderCondition genderCondition;
+
+	/** 비어 있으면 연령 무관 */
+	@Convert(converter = AgeBandsConverter.class)
+	@Column(name = "age_bands", columnDefinition = "set('20S','30S','40S','50_PLUS')")
+	private Set<AgeBand> ageBands = EnumSet.noneOf(AgeBand.class);
+
+	/** 참가 취소 기한 = 신청 마감 */
+	@Column(name = "cancel_deadline_at", nullable = false)
+	private LocalDateTime cancelDeadlineAt;
+
+	@Column(name = "checkin_start_at", nullable = false)
+	private LocalDateTime checkinStartAt;
+
+	/** 이 시각에 노쇼를 판정한다 */
+	@Column(name = "checkin_end_at", nullable = false)
+	private LocalDateTime checkinEndAt;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, columnDefinition = "enum('RECRUITING','FULL','ENDED','CANCELED')")
+	private MeetingStatus status;
+
+	/** 노쇼 판정 배치 완료 시각 (중복 실행 방지) */
+	@Column(name = "attendance_judged_at")
+	private LocalDateTime attendanceJudgedAt;
+
+	/** 방장이 붙여 넣은 카카오맵 링크 */
+	@Column(name = "kakao_map_url", length = 500)
+	private String kakaoMapUrl;
+
+	@Column(name = "ended_at")
+	private LocalDateTime endedAt;
+
+	@Column(name = "canceled_at")
+	private LocalDateTime canceledAt;
+
+	/** 취소 상태일 때만 값이 있다 (ck_meeting_cancel) */
+	@Enumerated(EnumType.STRING)
+	@Column(name = "cancel_type", columnDefinition = "enum('NO_PARTICIPANTS','AGREED','ADMIN')")
+	private CancelType cancelType;
+
+	@Builder
+	private Meeting(Member host, Place place, Category category, String title, String description,
+			LocalDateTime meetAt, int capacity, JoinType joinType, GenderCondition genderCondition,
+			Set<AgeBand> ageBands, LocalDateTime cancelDeadlineAt, LocalDateTime checkinStartAt,
+			LocalDateTime checkinEndAt, String kakaoMapUrl) {
+		this.host = host;
+		this.place = place;
+		this.category = category;
+		this.title = title;
+		this.description = description;
+		this.meetAt = meetAt;
+		this.capacity = capacity;
+		this.approvedCount = 1;
+		this.joinType = joinType == null ? JoinType.APPROVAL : joinType;
+		this.genderCondition = genderCondition == null ? GenderCondition.ANY : genderCondition;
+		this.ageBands = ageBands == null ? EnumSet.noneOf(AgeBand.class) : EnumSet.copyOf(ageBands);
+		this.cancelDeadlineAt = cancelDeadlineAt;
+		this.checkinStartAt = checkinStartAt;
+		this.checkinEndAt = checkinEndAt;
+		this.status = MeetingStatus.RECRUITING;
+		this.kakaoMapUrl = kakaoMapUrl;
+	}
+}

@@ -34,6 +34,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-flyway'
 	implementation 'org.flywaydb:flyway-mysql'
+	implementation 'org.hibernate.orm:hibernate-spatial' // place.location (POINT, SRID 4326)
 	runtimeOnly 'com.mysql:mysql-connector-j'
 
 	// Querydsl
@@ -72,4 +73,5 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	systemProperty 'user.timezone', 'Asia/Seoul' // 운영과 같은 KST 기준으로 시간 컬럼을 검증
 }

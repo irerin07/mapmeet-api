@@ -9,7 +9,7 @@
 | Java | 21 |
 | Spring Boot | 4.2.0 (Spring MVC, Security, Validation, Actuator) |
 | 빌드 | Gradle 9.6.1 (Groovy DSL, wrapper 포함) |
-| DB | MySQL 8.4, Spring Data JPA (Hibernate 7) |
+| DB | MySQL 8.4, Spring Data JPA (Hibernate 7, Hibernate Spatial) |
 | 마이그레이션 | Flyway (`src/main/resources/db/migration`) |
 | 쿼리 | Querydsl 7.8 (OpenFeign 포크) |
 | 인증 | JWT (JJWT 0.13.0), 비밀번호 bcrypt |
@@ -64,11 +64,29 @@ com.mapmeet.api
 ├── config      Querydsl, Security 설정
 ├── security    JWT 발급·검증, 인증 필터
 └── domain
-    └── category  엔티티, Querydsl 리포지토리, API
+    ├── common    생성·수정 시각 공통 컬럼
+    ├── member    회원, 리프레시 토큰, 재가입 제한, 탈퇴 회원 보관
+    ├── category  카테고리 (Querydsl 리포지토리, API 포함)
+    ├── place     장소 (공공데이터)
+    ├── meeting   모임, 참가, 방장 취소 요청·투표
+    ├── chat      채팅 메시지
+    ├── sanction  위반 원장, 제재
+    └── report    신고·이의 제기
 ```
+
+### 엔티티 매핑 원칙
+
+- 테이블 14개에 엔티티 14개. 컬럼 정의(enum, set, char, unsigned)는 `columnDefinition`으로 스키마와 똑같이 맞춰 `validate`를 통과시킨다.
+- 연관관계는 모두 `@ManyToOne(LAZY)` 단방향이다. 컬렉션 매핑은 필요해질 때 추가한다.
+- 엔티티에 setter를 두지 않는다. 생성은 빌더나 정적 팩터리로 하고, 상태 변경 메서드는 API를 만들 때 규칙과 함께 추가한다.
+- 생성 컬럼(`host_meeting_id`, `active_meeting_id`, `pending_meeting_id`, `appeal_participation_id`, `cancel_appeal_key`)은 DB 전용이라 매핑하지 않는다.
+- `place.location`은 JTS `Point`(SRID 4326)이다. JTS는 x = 경도, y = 위도이고, 축 변환은 Hibernate Spatial이 처리한다(테스트로 확인).
+- `meeting.age_bands`(MySQL SET)는 `Set<AgeBand>`로 변환하고, 비어 있으면 NULL(연령 무관)로 저장한다.
+- `withdrawn_member_archive`, `rejoin_restriction`은 탈퇴 프로시저가 쓰고 애플리케이션은 읽기만 한다.
+- 승인 인원(`approved_count`)은 정원 초과를 막기 위해 조건부 UPDATE 쿼리로만 올린다.
 
 ## 아직 없는 것
 
-- 카테고리 외 엔티티 (회원, 장소, 모임, 참가, 제재, 신고 등)
+- 카테고리 외 리포지토리와 서비스, 엔티티 상태 변경 메서드
 - 회원가입·로그인·토큰 재발급 API (`refresh_token` 테이블 사용)
 - 공통 예외 응답 형식

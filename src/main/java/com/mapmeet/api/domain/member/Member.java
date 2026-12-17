@@ -1,0 +1,105 @@
+package com.mapmeet.api.domain.member;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+import com.mapmeet.api.domain.common.BaseTimeEntity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * 회원. 탈퇴하면 행은 남기고 개인정보 컬럼을 비운다(withdraw_member 프로시저).
+ * 탈퇴 회원이 아니면 비밀번호·실명·성별·생년월일·닉네임이 반드시 있어야 한다(ck_member_profile).
+ */
+@Entity
+@Table(name = "member")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Member extends BaseTimeEntity {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	/** 로그인 ID. 탈퇴 시 비운다 */
+	@Column(length = 255)
+	private String email;
+
+	@Column(name = "password_hash", length = 100)
+	private String passwordHash;
+
+	/** 본인인증 실명 */
+	@Column(name = "real_name", length = 50)
+	private String realName;
+
+	@Enumerated(EnumType.STRING)
+	@Column(columnDefinition = "enum('MALE','FEMALE')")
+	private Gender gender;
+
+	/** 만 나이 계산용 */
+	@Column(name = "birth_date")
+	private LocalDate birthDate;
+
+	/** HMAC-SHA256(CI). 원문 CI는 저장하지 않는다 */
+	@Column(name = "ci_hash", length = 64, columnDefinition = "char(64)")
+	private String ciHash;
+
+	@Column(length = 20)
+	private String nickname;
+
+	@Column(name = "profile_image_url", length = 500)
+	private String profileImageUrl;
+
+	@Column(length = 300)
+	private String bio;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, columnDefinition = "enum('USER','ADMIN')")
+	private MemberRole role;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "verification_level", nullable = false, columnDefinition = "enum('PHONE','ID_CARD')")
+	private VerificationLevel verificationLevel;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, columnDefinition = "enum('ACTIVE','BANNED','WITHDRAWN')")
+	private MemberStatus status;
+
+	/** 참가·개설 제한 종료 시각 (sanction의 캐시) */
+	@Column(name = "restricted_until")
+	private LocalDateTime restrictedUntil;
+
+	/** 모임 개설만 막는 제한 종료 시각 (과도한 생성·취소) */
+	@Column(name = "create_restricted_until")
+	private LocalDateTime createRestrictedUntil;
+
+	@Column(name = "withdrawn_at")
+	private LocalDateTime withdrawnAt;
+
+	@Builder
+	private Member(String email, String passwordHash, String realName, Gender gender, LocalDate birthDate,
+			String ciHash, String nickname) {
+		this.email = email;
+		this.passwordHash = passwordHash;
+		this.realName = realName;
+		this.gender = gender;
+		this.birthDate = birthDate;
+		this.ciHash = ciHash;
+		this.nickname = nickname;
+		this.role = MemberRole.USER;
+		this.verificationLevel = VerificationLevel.PHONE;
+		this.status = MemberStatus.ACTIVE;
+	}
+}
