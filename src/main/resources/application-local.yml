@@ -1,0 +1,13 @@
+# 로컬 개발 전용. 운영에서는 환경 변수 JWT_SECRET 등으로 덮어쓴다
+jwt:
+  secret: ${JWT_SECRET:OxgZg6FJ+zorLDjtEJ6sqiy37pfqMXuuvWA0CH/i+Ak=}
+
+spring:
+  jpa:
+    properties:
+      hibernate:
+        format_sql: true
+
+logging:
+  level:
+    org.hibernate.SQL: debug

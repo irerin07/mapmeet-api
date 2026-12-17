@@ -1,0 +1,175 @@
+erDiagram
+    member ||--o{ refresh_token : 로그인
+    member ||--o| withdrawn_member_archive : 탈퇴_후_1년_보관
+    member ||--o{ meeting : 방장
+    member ||--o{ participation : 참가
+    member ||--o{ chat_message : 작성
+    member ||--o{ penalty_event : 위반
+    member ||--o{ sanction : 제재
+    member ||--o{ report : 신고
+    member ||--o{ cancel_vote : 투표
+    category ||--o{ category : 하위
+    category ||--o{ meeting : 분류
+    place ||--o{ meeting : 같은_장소_한_핀
+    meeting ||--o{ participation : 참가자
+    meeting ||--o{ chat_message : 채팅방
+    meeting ||--o{ cancel_request : 방장_취소
+    cancel_request ||--o{ cancel_vote : 동의
+    participation ||--o{ penalty_event : 노쇼_늦은취소
+    penalty_event |o--o{ sanction : 단계_제재
+    report |o--o{ sanction : 영구정지_근거
+    report }o--o| member : 대상_회원
+    report }o--o| meeting : 대상_모임
+    report }o--o| chat_message : 대상_메시지
+    report }o--o| participation : 출석_이의
+
+    member {
+        BIGINT id PK
+        VARCHAR email UK
+        VARCHAR password_hash
+        VARCHAR real_name
+        ENUM gender
+        DATE birth_date
+        CHAR ci_hash UK
+        VARCHAR nickname UK
+        ENUM role
+        ENUM verification_level
+        ENUM status
+        DATETIME restricted_until
+        DATETIME create_restricted_until
+        DATETIME withdrawn_at
+    }
+
+    withdrawn_member_archive {
+        BIGINT member_id PK
+        VARCHAR email
+        VARCHAR real_name
+        ENUM gender
+        DATE birth_date
+        VARCHAR nickname
+        VARCHAR profile_image_url
+        DATETIME withdrawn_at
+        DATETIME purge_at
+    }
+
+    rejoin_restriction {
+        BIGINT id PK
+        CHAR ci_hash UK
+        ENUM reason
+        DATETIME expires_at
+    }
+
+    refresh_token {
+        BIGINT id PK
+        BIGINT member_id FK
+        CHAR token_hash UK
+        DATETIME expires_at
+    }
+
+    category {
+        BIGINT id PK
+        BIGINT parent_id FK
+        VARCHAR code UK
+        VARCHAR name
+    }
+
+    place {
+        BIGINT id PK
+        ENUM source
+        VARCHAR source_id
+        VARCHAR name
+        CHAR sigungu_code
+        POINT location
+        VARCHAR data_version
+        BOOLEAN active
+    }
+
+    meeting {
+        BIGINT id PK
+        BIGINT host_id FK
+        BIGINT place_id FK
+        BIGINT category_id FK
+        VARCHAR title
+        DATETIME meet_at
+        TINYINT capacity
+        TINYINT approved_count
+        ENUM join_type
+        ENUM gender_condition
+        SET age_bands
+        DATETIME cancel_deadline_at
+        DATETIME checkin_start_at
+        DATETIME checkin_end_at
+        ENUM status
+        ENUM cancel_type
+        DATETIME canceled_at
+        DATETIME attendance_judged_at
+    }
+
+    participation {
+        BIGINT id PK
+        BIGINT meeting_id FK
+        BIGINT member_id FK
+        ENUM role
+        ENUM status
+        BOOLEAN auto_rejected
+        BOOLEAN late_cancel
+        ENUM attendance
+        DATETIME checked_in_at
+        SMALLINT checkin_distance_m
+    }
+
+    cancel_request {
+        BIGINT id PK
+        BIGINT meeting_id FK
+        VARCHAR reason
+        TINYINT eligible_count
+        ENUM status
+        DATETIME expires_at
+    }
+
+    cancel_vote {
+        BIGINT id PK
+        BIGINT cancel_request_id FK
+        BIGINT member_id FK
+        BOOLEAN agree
+    }
+
+    chat_message {
+        BIGINT id PK
+        BIGINT meeting_id FK
+        BIGINT sender_id FK
+        VARCHAR content
+        DATETIME hidden_at
+    }
+
+    penalty_event {
+        BIGINT id PK
+        BIGINT member_id FK
+        BIGINT participation_id FK
+        ENUM type
+        DATETIME occurred_at
+        DATETIME revoked_at
+    }
+
+    sanction {
+        BIGINT id PK
+        BIGINT member_id FK
+        BIGINT penalty_event_id FK
+        BIGINT report_id FK
+        ENUM type
+        DATETIME starts_at
+        DATETIME ends_at
+        DATETIME revoked_at
+    }
+
+    report {
+        BIGINT id PK
+        BIGINT reporter_id FK
+        ENUM type
+        BIGINT target_member_id FK
+        BIGINT target_meeting_id FK
+        BIGINT target_message_id FK
+        BIGINT target_participation_id FK
+        ENUM status
+        ENUM result
+    }

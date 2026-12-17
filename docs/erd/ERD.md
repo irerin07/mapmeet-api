@@ -1,0 +1,275 @@
+# 지도 기반 모임 앱 · ERD (프로토타입)
+
+기준: 「지도 기반 모임 앱 1차 기획」 v1.9 · 2026-12-17 · DDL은 [schema.sql](schema.sql) (MySQL 8.0.16+)
+
+테이블은 14개입니다. 프로토타입에서 제외한 기능 중 차단, 알림, 긍정 평가, 보증금은 테이블을 만들지 않았습니다. 대신 나중에 붙일 자리를 남겨 두었습니다(맨 아래 '확장').
+
+## 다이어그램
+
+![ERD](erd.svg)
+
+이미지가 보이지 않으면 아래 Mermaid 원본([erd.mmd](erd.mmd))을 쓰세요. 따옴표 없이 작성해 어느 Mermaid 뷰어에서도 그대로 그려집니다. 컬럼 설명은 [schema.sql](schema.sql)의 COMMENT에 있습니다.
+
+```mermaid
+erDiagram
+    member ||--o{ refresh_token : 로그인
+    member ||--o| withdrawn_member_archive : 탈퇴_후_1년_보관
+    member ||--o{ meeting : 방장
+    member ||--o{ participation : 참가
+    member ||--o{ chat_message : 작성
+    member ||--o{ penalty_event : 위반
+    member ||--o{ sanction : 제재
+    member ||--o{ report : 신고
+    member ||--o{ cancel_vote : 투표
+    category ||--o{ category : 하위
+    category ||--o{ meeting : 분류
+    place ||--o{ meeting : 같은_장소_한_핀
+    meeting ||--o{ participation : 참가자
+    meeting ||--o{ chat_message : 채팅방
+    meeting ||--o{ cancel_request : 방장_취소
+    cancel_request ||--o{ cancel_vote : 동의
+    participation ||--o{ penalty_event : 노쇼_늦은취소
+    penalty_event |o--o{ sanction : 단계_제재
+    report |o--o{ sanction : 영구정지_근거
+    report }o--o| member : 대상_회원
+    report }o--o| meeting : 대상_모임
+    report }o--o| chat_message : 대상_메시지
+    report }o--o| participation : 출석_이의
+
+    member {
+        BIGINT id PK
+        VARCHAR email UK
+        VARCHAR password_hash
+        VARCHAR real_name
+        ENUM gender
+        DATE birth_date
+        CHAR ci_hash UK
+        VARCHAR nickname UK
+        ENUM role
+        ENUM verification_level
+        ENUM status
+        DATETIME restricted_until
+        DATETIME create_restricted_until
+        DATETIME withdrawn_at
+    }
+
+    withdrawn_member_archive {
+        BIGINT member_id PK
+        VARCHAR email
+        VARCHAR real_name
+        ENUM gender
+        DATE birth_date
+        VARCHAR nickname
+        VARCHAR profile_image_url
+        DATETIME withdrawn_at
+        DATETIME purge_at
+    }
+
+    rejoin_restriction {
+        BIGINT id PK
+        CHAR ci_hash UK
+        ENUM reason
+        DATETIME expires_at
+    }
+
+    refresh_token {
+        BIGINT id PK
+        BIGINT member_id FK
+        CHAR token_hash UK
+        DATETIME expires_at
+    }
+
+    category {
+        BIGINT id PK
+        BIGINT parent_id FK
+        VARCHAR code UK
+        VARCHAR name
+    }
+
+    place {
+        BIGINT id PK
+        ENUM source
+        VARCHAR source_id
+        VARCHAR name
+        CHAR sigungu_code
+        POINT location
+        VARCHAR data_version
+        BOOLEAN active
+    }
+
+    meeting {
+        BIGINT id PK
+        BIGINT host_id FK
+        BIGINT place_id FK
+        BIGINT category_id FK
+        VARCHAR title
+        DATETIME meet_at
+        TINYINT capacity
+        TINYINT approved_count
+        ENUM join_type
+        ENUM gender_condition
+        SET age_bands
+        DATETIME cancel_deadline_at
+        DATETIME checkin_start_at
+        DATETIME checkin_end_at
+        ENUM status
+        ENUM cancel_type
+        DATETIME canceled_at
+        DATETIME attendance_judged_at
+    }
+
+    participation {
+        BIGINT id PK
+        BIGINT meeting_id FK
+        BIGINT member_id FK
+        ENUM role
+        ENUM status
+        BOOLEAN auto_rejected
+        BOOLEAN late_cancel
+        ENUM attendance
+        DATETIME checked_in_at
+        SMALLINT checkin_distance_m
+    }
+
+    cancel_request {
+        BIGINT id PK
+        BIGINT meeting_id FK
+        VARCHAR reason
+        TINYINT eligible_count
+        ENUM status
+        DATETIME expires_at
+    }
+
+    cancel_vote {
+        BIGINT id PK
+        BIGINT cancel_request_id FK
+        BIGINT member_id FK
+        BOOLEAN agree
+    }
+
+    chat_message {
+        BIGINT id PK
+        BIGINT meeting_id FK
+        BIGINT sender_id FK
+        VARCHAR content
+        DATETIME hidden_at
+    }
+
+    penalty_event {
+        BIGINT id PK
+        BIGINT member_id FK
+        BIGINT participation_id FK
+        ENUM type
+        DATETIME occurred_at
+        DATETIME revoked_at
+    }
+
+    sanction {
+        BIGINT id PK
+        BIGINT member_id FK
+        BIGINT penalty_event_id FK
+        BIGINT report_id FK
+        ENUM type
+        DATETIME starts_at
+        DATETIME ends_at
+        DATETIME revoked_at
+    }
+
+    report {
+        BIGINT id PK
+        BIGINT reporter_id FK
+        ENUM type
+        BIGINT target_member_id FK
+        BIGINT target_meeting_id FK
+        BIGINT target_message_id FK
+        BIGINT target_participation_id FK
+        ENUM status
+        ENUM result
+    }
+```
+
+`rejoin_restriction`은 회원과 FK로 잇지 않습니다. 탈퇴한 회원의 행과 관계없이 CI 해시만으로 재가입을 막기 때문입니다.
+
+## 기획 규칙이 스키마에 들어간 곳
+
+| 규칙 | 스키마 | 처리 방식 |
+|---|---|---|
+| CI 중복 가입 방지 | `member.ci_hash` UNIQUE | 원문 CI는 저장하지 않고 HMAC-SHA256만 저장 |
+| 재가입 제한 1년/5년 | `rejoin_restriction` | 탈퇴 시 `member.ci_hash`를 비우고, 제재 이력이 있으면 여기로 옮김. 가입 때 두 테이블을 모두 조회. 만료 행은 배치로 삭제 |
+| 제재 이력 = 7일 이상 참가 제한 | `sanction.type IN (RESTRICT_7D, RESTRICT_30D)` 이면서 `revoked_at IS NULL` | 경고만 받은 회원은 탈퇴 즉시 CI 파기 |
+| 같은 장소 모임 묶기 | `meeting.place_id` | 지도 핀 = 진행 중 모임이 있는 `place` |
+| 지도 영역 조회 | `place.location` SPATIAL | `MBRContains(영역, location)`과 진행 중 `meeting`을 조인 |
+| 장소 검색 | `place.name` FULLTEXT(ngram) | 한글 부분 일치 |
+| 상가정보 분기 재적재 | `place(source, source_id)` UNIQUE, `active` | upsert. 원본에서 사라진 장소는 삭제하지 않고 `active = FALSE` |
+| 비회원 지역별 모임 수 | `place.sigungu_code` | 시군구 단위 집계 |
+| 진행 중 모임 1인당 3개 | `meeting(host_id, status)` 인덱스 | 생성 시 `member` 행을 `FOR UPDATE`로 잠근 뒤 RECRUITING·FULL 개수 확인 |
+| 정원(방장 포함) 동시성 | `meeting.approved_count` | `UPDATE meeting SET approved_count = approved_count + 1 WHERE id = ? AND approved_count < capacity`. 영향 행이 0이면 정원 초과. 방장은 생성 시 HOST 참가 행과 함께 1로 시작 |
+| 신청 마감 = 취소 기한 | `meeting.cancel_deadline_at` | 마감이 지나면 신청을 거부하고, 스케줄러가 REQUESTED 상태를 REJECTED로 바꿈(`auto_rejected = TRUE`) |
+| 늦은 취소 | `participation.late_cancel`, `penalty_event(LATE_CANCEL)` | 기한 뒤 취소하면 두 곳에 기록 |
+| 모임 수정 범위 | 스키마 제약 없음 | 승인 참가자가 있으면 서비스 계층에서 `description`, `capacity`(≥ `approved_count`)만 수정 허용 |
+| 체크인 가능 시간 | `checkin_start_at`, `checkin_end_at`, `ck_meeting_checkin_window` | 집합 시간을 포함해야 하고, 집합 시간과의 차이가 10분 단위여야 함 (DB가 거부) |
+| QR 30초 갱신 | 테이블 없음 | `HMAC(meeting_id, 30초 구간 번호)`로 서버가 무상태 검증 |
+| 위치 확인 | `participation.checkin_distance_m` | 좌표 원본 대신 거리만 남겨 위치정보 보관 부담을 줄임 |
+| 노쇼 판정 | `checkin_end_at`, `attendance_judged_at` | 스케줄러가 마감된 모임을 처리하고 완료 시각을 기록해 중복 실행을 막음. 방장 미체크인이면 방장만 HOST_NO_SHOW |
+| 이의 제기 | `report(type = ATTENDANCE_APPEAL)` | 접수하면 `attendance = APPEALING`. 인정하면 `CORRECTED`로 바꾸고 `penalty_event`·`sanction`에 `revoked_at`. 기한(마감 후 48시간)은 애플리케이션에서 검증 |
+| 단계 제재 | `penalty_event` → `sanction` | 최근 90일, `revoked_at IS NULL`, 노쇼 + 방장 노쇼 + 취소 이의 인정(`HOST_CANCEL`) + ⌊늦은 취소 ÷ 3⌋ 횟수로 단계를 정함. 제한 종료 시각은 `member.restricted_until`에 캐시 |
+| 방장 1명 | `participation.host_meeting_id` UNIQUE, `ck_participation_host` | 모임당 HOST 행 1개. HOST 행은 APPROVED·CANCELED만 가능 |
+| 방장 취소 과반수 동의 | `cancel_request`, `cancel_vote`, `uk_cancel_request_pending` | 모임당 진행 중(PENDING) 요청은 1개, 1인 1표. 동의 = 명시적 동의 + 2시간 무응답. 동의가 `eligible_count`의 과반이 되면 즉시 승인. 반대가 과반이 되면 즉시 거절 |
+| 자동 종료 | `meeting.meet_at` | 스케줄러가 `meet_at + 48시간`이 지난 진행 중 모임을 ENDED로 바꿈 |
+| 신청 이력 보존 | `participation` 신청 1번 = 1행, `uk_participation_active` | 거절·취소 뒤 재신청하면 새 행(허용 범위는 아래 재신청 제한). 진행 중(REQUESTED·APPROVED) 기록만 회원·모임당 1개. 스팸 판단과 이의 검토 때 지난 신청을 조회 |
+| 재신청 제한 | `trg_participation_reapply` (BEFORE INSERT 트리거) | 거절된 모임에는 재신청 불가(`REAPPLY_REJECTED`). 같은 모임 취소는 3회까지, 3회 취소 뒤 재신청 불가(`REAPPLY_CANCEL_LIMIT`). 애플리케이션도 같은 검사를 해서 안내 문구를 보여 주고, 트리거는 마지막 안전장치 |
+| 과도한 생성·취소 | `meeting.cancel_type`, `ck_meeting_cancel`, `member.create_restricted_until`, `sanction(CREATE_RESTRICT_7D)` | 취소 유형(참가자 없음·동의·운영자)을 반드시 기록. 참가자 없는 취소가 최근 24시간 3회면 마지막 취소 + 24시간까지 개설 불가(기록 없음). 동의 취소가 최근 30일 3회면 개설만 7일 제한(단계 제재와 별도). 취소 이의가 인정되면 방장 참가 행에 `HOST_CANCEL` 1건(한 모임 1회) |
+| 탈퇴 처리 | `withdraw_member` 프로시저, `withdrawn_member_archive`, `ck_member_profile` | 이메일·실명·성별·생년월일·닉네임·프로필 사진은 보관 테이블로 옮겨 1년 보관(운영자만 조회, 사진 파일도 파기 때 함께 삭제). 회원 행은 비우고 화면에는 '탈퇴한 회원'. 소개·비밀번호·CI·리프레시 토큰은 즉시 삭제(CI는 제재 이력이 있으면 재가입 제한 테이블로). 참가·출석·모임·채팅 기록은 유지 |
+| 탈퇴 1년 뒤 파기 | `purge_withdrawn_member` 프로시저 | 배치가 `purge_at`이 지난 회원마다 호출. 보관 개인정보, 위반·제재 기록, 처리가 끝난 관련 신고를 삭제. 처리 중인 신고는 남기고 다음 실행 때 지움. 지워지는 신고를 근거로 한 다른 회원의 제재는 근거 링크만 끊고 유지 |
+| 탈퇴 조건 | `participation(member_id, status)` | 참가한 모임 중 RECRUITING·FULL 상태에서 REQUESTED·APPROVED인 것이 하나라도 있으면 거부 |
+| 신고 대상 1개 | `ck_report_one_target` | 대상 FK 4개 중 정확히 하나만 채움 |
+| 이의 종류별 대상 | `ck_report_type_target` | 출석 이의는 참가 행, 취소 이의는 모임이 대상 |
+| 이의 1회 | `uk_report_attendance_appeal`, `uk_report_cancel_appeal` | 참가 1건당 출석 이의 1번, 참가자 1명당 모임 취소 이의 1번 |
+| 제재 기간 | `ck_sanction_period` | 7일·30일 제한은 종료 시각 필수, 경고·영구 정지는 종료 시각 없음 |
+
+## 실행 검증 (MySQL 8.4.8, 2026-12-17)
+
+Docker의 MySQL 8 컨테이너에 [schema.sql](schema.sql)을 적용했습니다. 테이블 14개, FK 25개, CHECK 9개, 트리거 1개, 프로시저 2개가 오류 없이 생성됐고, 한글 초기 데이터도 정상 저장됐습니다.
+
+[verify_schema.py](verify_schema.py)로 데이터를 넣어 규칙 75개를 검사했고 **75개 모두 통과**했습니다. 거부 테스트 28개는 모두 의도한 제약·트리거에 막힌 것을 오류 메시지로 확인했습니다. 매번 빈 DB에서 다시 시작합니다.
+
+| 영역 | 확인한 것 |
+|---|---|
+| 회원 | CI 중복 가입 거부, 탈퇴 회원(CI NULL)은 여러 명 허용 |
+| 장소 | 위도·경도 순서로 적재, 순서를 뒤집으면 거부, 원본 레코드 중복 거부, 반경 3km 검색, ngram 한글 검색 |
+| 모임 | 체크인 10분 단위·집합 시간 포함 검사, 정원 2 미만 거부, 없는 연령대 값 거부, 진행 중 모임 수 집계 |
+| 참가·정원 | 방장 행 1개, 진행 중 신청이 있으면 중복 신청 거부, 거절된 모임 재신청 거부, 같은 모임 취소 3회 뒤 재신청 거부, 다른 모임 신청은 영향 없음, 같은 모임 늦은 취소 2번 모두 기록, FK 검사, 조건부 UPDATE로 정원 3/3 이후 승인 0건, 정원 초과 직접 갱신 거부 |
+| 방장 취소 | 진행 중 요청 1개, 재투표 거부, 부결 후 새 요청 가능 |
+| 제재 | 노쇼 중복 기록 거부, 90일 환산(노쇼 + ⌊늦은 취소 ÷ 3⌋), 이의 인정 후 환산 0, 제재 기간 규칙 |
+| 과도한 생성·취소 | 취소 유형 없는 취소 거부, 24시간 참가자 없는 취소 3회와 개설 가능 시각 계산, 30일 동의 취소 3회 집계, 개설 제한 7일(참가 제한과 별도), 취소 이의 인정 1회 환산과 중복 거부 |
+| 탈퇴·파기 | 진행 중 신청이 있으면 탈퇴 거부, 탈퇴 아닌 회원의 개인정보 비우기 거부, 탈퇴 후 회원 행 비움(프로필 사진·소개·비밀번호 포함)·개인정보와 프로필 사진 1년 분리 보관·CI 1년 재가입 제한, 참가 기록 유지, 같은 이메일·닉네임 새 가입, 파기 시 처리 중 신고만 남김, 처리 후 재파기, 다른 회원 제재 유지 |
+| 신고·이의 | 대상 1개, 이의 종류별 대상, 출석·취소 이의 1회 제한, 메시지 신고, 신고 근거 영구 정지 |
+
+**DB로 막지 않고 애플리케이션이 지켜야 하는 것:** 진행 중 모임 3개 제한, 신청 마감 후 자동 거절, 모임 수정 범위, 이의 기한 48시간, 2시간 무응답 = 동의, 투표자가 승인 참가자인지 확인, 성별·연령 조건 검사.
+
+`ST_Distance_Sphere`만으로는 SPATIAL 인덱스를 타지 않습니다. 반경 검색은 `MBRContains`로 범위를 먼저 좁힌 다음 거리로 거르세요.
+
+## 제가 정한 설계 가정
+
+기획서에 없어서 제가 정한 것들입니다. 바꾸셔도 테이블 구조는 거의 그대로입니다.
+
+1. **모임 제목(`title`)을 추가했습니다.** 기획서의 모임 정보 항목에는 없지만, 목록과 핀 팝업에 보여 줄 짧은 이름이 필요합니다.
+2. **마감 상태는 FULL(정원 찼음)만 뜻합니다.** 신청 마감 시각이 지났는지는 `cancel_deadline_at`으로 판단합니다. 그래서 신청 마감 뒤에도 상태 값은 RECRUITING일 수 있습니다.
+3. **노쇼 4회째부터는 30일 제한을 다시 적용합니다.** 기획서의 단계 제재가 3회까지만 정해져 있어서입니다.
+4. **방장 노쇼는 별도 유형(HOST_NO_SHOW)으로 기록합니다.** 제재 횟수에는 참가자 노쇼와 똑같이 셉니다.
+
+## 남은 미정 사항이 걸리는 곳
+
+스키마에 걸리는 미정 사항은 현재 없습니다. 탈퇴 회원 기록 처리와 과도한 생성·취소 기준은 v1.13에서 결정되어 위 규칙 표에 반영했습니다.
+
+## 확장 (프로토타입 이후)
+
+| 기능 | 붙이는 방법 |
+|---|---|
+| 차단 | `member_block(blocker_id, blocked_id)` 추가 |
+| 알림 | `notification(member_id, type, meeting_id, read_at)` 추가 |
+| 긍정 평가 | `meet_again(meeting_id, from_member_id, to_member_id)` 추가 |
+| 보증금 | `meeting.deposit_amount` 컬럼과 `deposit(participation_id, status, refunded_at)`, `payment` 추가. 몰수금 분배는 이의 기한이 끝난 뒤 정산 |
+| 주소 입력 | `place.source = 'ADDRESS'` 그대로 사용 |
+| 신분증 인증 | `member.verification_level`과 `meeting`의 참가 조건 컬럼 하나 추가 |
+| 행동 이벤트 기록 | `activity_log(member_id, event_type, meeting_id, created_at)` 추가 |

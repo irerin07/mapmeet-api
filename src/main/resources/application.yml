@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: mapmeet-api
+  profiles:
+    default: local
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/mapmeet?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+    username: ${DB_USERNAME:mapmeet}
+    password: ${DB_PASSWORD:mapmeet}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # 스키마는 Flyway가 만든다. JPA는 엔티티와 테이블이 맞는지만 확인
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Seoul
+        default_batch_fetch_size: 100
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+jwt:
+  secret: ${JWT_SECRET}
+  issuer: mapmeet-api
+  access-token-ttl: 30m
+  refresh-token-ttl: 14d
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
