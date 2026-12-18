@@ -46,6 +46,8 @@ docker compose up -d
 
 오류 응답은 모두 `{"code": "...", "message": "..."}` 모양이다. 입력값 오류(`VALIDATION_FAILED`)는 `fieldErrors: [{field, message}]`가 붙는다.
 
+목록 API의 페이징은 쿼리 파라미터 `page`(1부터, 기본 1)와 `size`(기본 20, 최대 100)로 한다. 범위를 벗어나면 `VALIDATION_FAILED` 400, 숫자가 아니면 `INVALID_REQUEST` 400이다.
+
 ### 회원가입
 
 1. `POST /api/auth/identity-verifications/mock` (프로토타입용 가짜 본인인증)
