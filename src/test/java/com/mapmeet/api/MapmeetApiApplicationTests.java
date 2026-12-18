@@ -52,7 +52,7 @@ class MapmeetApiApplicationTests extends IntegrationTestSupport {
 	void 카테고리_API는_로그인_없이_열린다() throws Exception {
 		mockMvc.perform(get("/api/categories"))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.content.resources[0].code").value("FOOD"));
+			.andExpect(jsonPath("$.data[0].code").value("FOOD"));
 	}
 
 	@Test

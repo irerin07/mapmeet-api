@@ -61,7 +61,7 @@
   - `domain`: 엔티티, enum, 값 객체, 컨버터
   - `repository`: Spring Data·Querydsl 리포지토리
   - `infra`: 외부 연동 구현체 (예: 본인인증 mock)
-  - 도메인을 가리지 않는 것은 `global/` 아래에 둔다: `config`, `security`, `error`, `response`(성공 응답 틀), `paging`, `common`(공통 엔티티 컬럼)
+  - 도메인을 가리지 않는 것은 `global/` 아래에 둔다: `config`, `security`, `error`, `response`(성공 응답 틀 `ApiResponse`), `paging`, `common`(공통 엔티티 컬럼)
 - 레이어를 절대 건너뛰지 않는다: Controller(`api`) → Service(`application`) → Repository(`repository`)
   - 컨트롤러는 리포지토리와 `infra` 구현체를 직접 쓰지 않는다. 조회 한 줄이라도 서비스를 거친다
   - 트랜잭션(`@Transactional`)은 서비스에 건다. 컨트롤러에 걸지 않는다
@@ -79,15 +79,16 @@
 - 페이징: Spring Data의 `Pageable`(·`PageRequest`·`Page`·`Slice`)을 쓰지 않는다. 컨트롤러는 `page`와 `size`를 각각 `int`로 받고, 서비스·리포지토리에도 int 그대로 넘긴다
   - `page`는 1부터, `size`는 기본 20·최대 100. 범위를 벗어나면 400 `VALIDATION_FAILED`, 숫자가 아니면 400 `INVALID_REQUEST`
   - 상수·메시지·`offset(page, size)`은 `global.paging.Paging`에 있다. 파라미터 선언은 `Paging`의 Javadoc 예시를 그대로 쓴다
-  - 쿼리에서는 `.offset(Paging.offset(page, size)).limit(size)`로 자른다
-  - 서비스는 `PagedResult(items, totalElements)`를 돌려준다 (전체 개수는 count 쿼리로). 컨트롤러는 `ResourcesResponse.of(result.map(XResponse::from), page, size)`로 응답한다
+  - 기본은 count 쿼리 없이 다음 페이지 여부만 안다: 쿼리는 `.offset(Paging.offset(page, size)).limit(Paging.fetchSize(size))`(size + 1개)로 자르고, 서비스는 `PagedResult.fromFetched(rows, page, size)`를 돌려준다
+  - 전체 개수가 꼭 필요한 화면(페이지 번호 버튼, 관리자 목록)만 `.limit(size)` + count 쿼리 후 `PagedResult.withTotal(rows, page, size, total)`. 무한 스크롤·지도 목록에는 count를 붙이지 않는다
+  - 컨트롤러는 `ApiResponse.paged(result.map(XResponse::from))`로 응답한다
   - `PagingRuleTest`(ArchUnit)가 Spring Data 페이징 타입 사용을 막는다
 - 요청·응답 DTO는 컨트롤러 안에 중첩하지 않고 `api` 패키지에 파일 하나씩 둔다 (`SignupRequest`, `SignupResponse`). 요청을 커맨드·도메인 값으로 바꾸는 메서드(`toCommand()`)는 DTO에 package-private으로 둔다. 다른 타입 안에 record·클래스를 중첩하지 않는다
 - 개인정보(실명, 생년월일, 이메일, CI)는 로그에 남기지 않는다
-- 응답 형식: 성공은 `{"content": {"resource": {...}}}`(단건) 또는 `{"content": {"resources": [...]}}`(목록), 오류는 `{"error": {...}}`다. 프론트는 최상위 키로 성공·실패를 가른다
-  - 컨트롤러는 `ResourceResponse.of(dto)` / `ResourcesResponse.of(list)`로 감싸서 돌려준다. 본문이 없으면 `void`. DTO를 그대로 반환하지 않는다 (`ResponseEnvelopeRuleTest`가 막는다)
-  - 페이징 목록은 `page`(`PageInfo`: number·size·numberOfElements·totalElements·totalPages·hasNext·hasPrevious, number는 1부터)가 `content` 옆에 붙는다
-  - 검색 조건(필터·검색어)을 받는 목록만 `ResourcesResponse.of(result, page, size, search)`로 실제 적용 조건(기본값을 채운 값)을 `search`에 돌려준다. `search`용 record는 `api`에 `XSearch`로 둔다
+- 응답 형식: 성공은 `{"data": ...}`(단건은 객체, 목록은 배열), 오류는 `{"error": {...}}`다. 성공·실패는 HTTP 상태 코드로 정한다. 오류를 200으로 내보내지 않는다
+  - 컨트롤러는 `ApiResponse.of(dto)` / `ApiResponse.of(list)` / `ApiResponse.paged(result)`로 감싸서 돌려준다. 헤더·상태가 필요하면 `ResponseEntity<ApiResponse<…>>`, 본문이 없으면 `void`나 `ResponseEntity<Void>`. DTO를 그대로 반환하지 않는다 (`ResponseEnvelopeRuleTest`가 막는다)
+  - 페이징 목록은 `page`(`PageInfo`: number(1부터)·size·hasNext, count한 목록만 totalElements)가 `data` 옆에 붙는다. 다른 값에서 계산되는 필드(totalPages, hasPrevious 등)는 넣지 않는다
+  - 요청한 검색 조건을 응답에 되돌려주지 않는다. 서버가 조건을 바꾸는(기본값 채움, 보정) API가 실제로 생기면 그때 정한다
 - 오류: 규칙 위반은 `ApiException(ErrorCode.X)`로 던진다. 응답은 `GlobalExceptionHandler`가 `{"error": {code, message[, fieldErrors]}}`로 만든다. Spring Security의 401·403도 `SecurityErrorHandler`가 같은 핸들러로 넘긴다. 새 오류는 `ErrorCode`에 상태와 사용자용 문장을 함께 추가한다
 - 입력 형식(길이, 패턴)은 요청 record의 Bean Validation으로, DB 상태가 필요한 규칙은 서비스에서 검사한다. 유니크 중복은 미리 조회하지 말고 제약 위반을 잡아 `ErrorCode`로 바꾼다
 - CI 원문은 저장하지 않는다. `CiHasher`(HMAC-SHA256) 결과만 저장·비교한다

@@ -23,11 +23,11 @@ class MockIdentityVerificationApiTest extends IntegrationTestSupport {
 	@Test
 	void 가짜_본인인증으로_받은_ID로_가입할_수_있다() throws Exception {
 		String response = verify("홍길동", "FEMALE", "1995-03-15", "01012345678").andExpect(status().isCreated())
-			.andExpect(jsonPath("$.content.resource.identityVerificationId").isString())
+			.andExpect(jsonPath("$.data.identityVerificationId").isString())
 			.andReturn()
 			.getResponse()
 			.getContentAsString();
-		String verificationId = JsonPath.read(response, "$.content.resource.identityVerificationId");
+		String verificationId = JsonPath.read(response, "$.data.identityVerificationId");
 
 		this.mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON).content("""
 				{"identityVerificationId": "%s", "email": "andy@test.dev", "password": "password123", "nickname": "앤디"}
