@@ -19,8 +19,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 탈퇴 회원 개인정보 분리 보관 (분쟁 대응, 탈퇴 후 1년). 운영자만 조회한다.
- * 행은 withdraw_member 프로시저가 만들고 purge_withdrawn_member가 지운다. 애플리케이션은 읽기만 한다.
+ * 탈퇴 회원 개인정보 분리 보관 (분쟁 대응, 탈퇴 후 1년). 운영자만 조회한다. 행은 withdraw_member 프로시저가 만들고
+ * purge_withdrawn_member가 지운다. 애플리케이션은 읽기만 한다.
  */
 @Entity
 @Table(name = "withdrawn_member_archive")
@@ -63,4 +63,5 @@ public class WithdrawnMemberArchive {
 	/** withdrawn_at + 1년 */
 	@Column(name = "purge_at", nullable = false)
 	private LocalDateTime purgeAt;
+
 }

@@ -19,8 +19,9 @@ public class CategoryQueryRepository {
 	/** 사용 중인 최상위 카테고리를 정렬 순서대로 */
 	public List<Category> findActiveRoots() {
 		return queryFactory.selectFrom(category)
-				.where(category.active.isTrue(), category.parent.isNull())
-				.orderBy(category.sortOrder.asc())
-				.fetch();
+			.where(category.active.isTrue(), category.parent.isNull())
+			.orderBy(category.sortOrder.asc())
+			.fetch();
 	}
+
 }

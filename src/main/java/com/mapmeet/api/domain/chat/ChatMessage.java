@@ -51,4 +51,5 @@ public class ChatMessage extends BaseCreatedEntity {
 		this.sender = sender;
 		this.content = content;
 	}
+
 }

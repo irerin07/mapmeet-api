@@ -7,7 +7,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
 
-import com.mapmeet.api.TestcontainersConfiguration;
 import com.mapmeet.api.domain.category.Category;
 import com.mapmeet.api.domain.chat.ChatMessage;
 import com.mapmeet.api.domain.meeting.AgeBand;
@@ -34,8 +33,7 @@ import com.mapmeet.api.domain.sanction.PenaltyEvent;
 import com.mapmeet.api.domain.sanction.PenaltyType;
 import com.mapmeet.api.domain.sanction.Sanction;
 import com.mapmeet.api.domain.sanction.SanctionType;
-
-import jakarta.persistence.EntityManager;
+import com.mapmeet.api.support.RepositoryTestSupport;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,26 +41,23 @@ import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.PrecisionModel;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.context.annotation.Import;
 
 /**
- * 엔티티를 실제 MySQL(Flyway V1 스키마)에 저장했다가 다시 읽어 매핑을 확인한다.
- * 저장 후 flush·clear로 영속성 컨텍스트를 비워 DB 값으로 다시 읽는다.
+ * 엔티티를 실제 MySQL(Flyway V1 스키마)에 저장했다가 다시 읽어 매핑을 확인한다. 저장 후 flush·clear로 영속성 컨텍스트를 비워 DB
+ * 값으로 다시 읽는다.
  */
-@DataJpaTest
-@Import(TestcontainersConfiguration.class)
-class EntityMappingTest {
+class EntityMappingTest extends RepositoryTestSupport {
 
 	private static final GeometryFactory WGS84 = new GeometryFactory(new PrecisionModel(), 4326);
+
 	private static final LocalDateTime MEET_AT = LocalDateTime.of(2027, 1, 10, 19, 0);
 
-	@Autowired EntityManager em;
-
 	private Member host;
+
 	private Member guest;
+
 	private Place place;
+
 	private Category food;
 
 	@BeforeEach
@@ -71,9 +66,13 @@ class EntityMappingTest {
 		guest = em.merge(member("guest@test.dev", "참가자", Gender.FEMALE, "2"));
 		// JTS 좌표는 (경도, 위도) 순서
 		place = em.merge(Place.builder()
-				.source(PlaceSource.SANGGA).sourceId("S-1").name("스타벅스 시청점").sigunguCode("11140")
-				.location(WGS84.createPoint(new Coordinate(126.9780, 37.5665))).dataVersion("202609")
-				.build());
+			.source(PlaceSource.SANGGA)
+			.sourceId("S-1")
+			.name("스타벅스 시청점")
+			.sigunguCode("11140")
+			.location(WGS84.createPoint(new Coordinate(126.9780, 37.5665)))
+			.dataVersion("202609")
+			.build());
 		food = em.createQuery("select c from Category c where c.code = 'FOOD'", Category.class).getSingleResult();
 	}
 
@@ -95,11 +94,12 @@ class EntityMappingTest {
 		reload();
 		Point location = em.find(Place.class, id).getLocation();
 		assertThat(location.getX()).isEqualTo(126.9780); // 경도
-		assertThat(location.getY()).isEqualTo(37.5665);  // 위도
+		assertThat(location.getY()).isEqualTo(37.5665); // 위도
 		// MySQL이 보는 위도·경도도 같아야 한다 (SRID 4326은 MySQL에서 위도가 먼저)
-		Object[] latLng = (Object[]) em.createNativeQuery(
-				"select ST_Latitude(location), ST_Longitude(location) from place where id = :id")
-				.setParameter("id", id).getSingleResult();
+		Object[] latLng = (Object[]) em
+			.createNativeQuery("select ST_Latitude(location), ST_Longitude(location) from place where id = :id")
+			.setParameter("id", id)
+			.getSingleResult();
 		assertThat(((Number) latLng[0]).doubleValue()).isEqualTo(37.5665);
 		assertThat(((Number) latLng[1]).doubleValue()).isEqualTo(126.9780);
 	}
@@ -109,7 +109,7 @@ class EntityMappingTest {
 		em.createNativeQuery("""
 				insert into place (source, source_id, name, location, data_version)
 				values ('PARK', 'P-1', '서울숲공원', ST_GeomFromText('POINT(37.5444 127.0374)', 4326), '202609')""")
-				.executeUpdate();
+			.executeUpdate();
 		reload();
 		Place park = em.createQuery("select p from Place p where p.sourceId = 'P-1'", Place.class).getSingleResult();
 		assertThat(park.getLocation().getX()).isEqualTo(127.0374);
@@ -129,12 +129,14 @@ class EntityMappingTest {
 		assertThat(found.getApprovedCount()).isEqualTo(1);
 		assertThat(found.getHost().getNickname()).isEqualTo("방장");
 		String raw = (String) em.createNativeQuery("select age_bands from meeting where id = :id")
-				.setParameter("id", id).getSingleResult();
+			.setParameter("id", id)
+			.getSingleResult();
 		assertThat(raw).isEqualTo("20S,30S");
 
-		Participation hostRow = em.createQuery(
-				"select p from Participation p where p.meeting.id = :id", Participation.class)
-				.setParameter("id", id).getSingleResult();
+		Participation hostRow = em
+			.createQuery("select p from Participation p where p.meeting.id = :id", Participation.class)
+			.setParameter("id", id)
+			.getSingleResult();
 		assertThat(hostRow.getRole()).isEqualTo(ParticipationRole.HOST);
 		assertThat(hostRow.getStatus()).isEqualTo(ParticipationStatus.APPROVED);
 		assertThat(hostRow.getRequestedAt()).isNotNull();
@@ -146,7 +148,8 @@ class EntityMappingTest {
 		reload();
 		assertThat(em.find(Meeting.class, id).getAgeBands()).isEmpty();
 		Object raw = em.createNativeQuery("select age_bands from meeting where id = :id")
-				.setParameter("id", id).getSingleResult();
+			.setParameter("id", id)
+			.getSingleResult();
 		assertThat(raw).isNull();
 	}
 
@@ -156,11 +159,12 @@ class EntityMappingTest {
 		em.persist(Participation.request(meeting, guest));
 		em.flush();
 		em.createNativeQuery("update participation set status = 'REJECTED' where member_id = :m")
-				.setParameter("m", guest.getId()).executeUpdate();
+			.setParameter("m", guest.getId())
+			.executeUpdate();
 
 		// IDENTITY 전략이라 persist 시점에 INSERT가 바로 나간다
 		assertThatThrownBy(() -> em.persist(Participation.request(meeting, guest)))
-				.hasStackTraceContaining("REAPPLY_REJECTED");
+			.hasStackTraceContaining("REAPPLY_REJECTED");
 	}
 
 	@Test
@@ -175,10 +179,18 @@ class EntityMappingTest {
 		em.persist(new RefreshToken(host, "a".repeat(64), MEET_AT.plusDays(14)));
 
 		PenaltyEvent noShow = em.merge(new PenaltyEvent(guest, PenaltyType.NO_SHOW, guestRow, MEET_AT.plusMinutes(40)));
-		em.persist(Sanction.builder().member(guest).type(SanctionType.WARNING).penaltyEvent(noShow)
-				.startsAt(MEET_AT.plusMinutes(40)).build());
-		em.persist(Sanction.builder().member(host).type(SanctionType.CREATE_RESTRICT_7D)
-				.startsAt(MEET_AT).endsAt(MEET_AT.plusDays(7)).build());
+		em.persist(Sanction.builder()
+			.member(guest)
+			.type(SanctionType.WARNING)
+			.penaltyEvent(noShow)
+			.startsAt(MEET_AT.plusMinutes(40))
+			.build());
+		em.persist(Sanction.builder()
+			.member(host)
+			.type(SanctionType.CREATE_RESTRICT_7D)
+			.startsAt(MEET_AT)
+			.endsAt(MEET_AT.plusDays(7))
+			.build());
 
 		em.persist(Report.attendanceAppeal(guest, guestRow, "도착했는데 QR이 안 찍혔어요"));
 		em.persist(Report.cancelAppeal(guest, meeting, "사유가 납득되지 않아요"));
@@ -191,12 +203,11 @@ class EntityMappingTest {
 		assertThat(count("PenaltyEvent")).isEqualTo(1);
 		assertThat(count("Sanction")).isEqualTo(2);
 		assertThat(em.createQuery("select r from Report r order by r.id", Report.class).getResultList())
-				.extracting(Report::getType, Report::getStatus)
-				.containsExactly(
-						org.assertj.core.groups.Tuple.tuple(ReportType.ATTENDANCE_APPEAL, ReportStatus.RECEIVED),
-						org.assertj.core.groups.Tuple.tuple(ReportType.CANCEL_APPEAL, ReportStatus.RECEIVED),
-						org.assertj.core.groups.Tuple.tuple(ReportType.GENERAL, ReportStatus.RECEIVED),
-						org.assertj.core.groups.Tuple.tuple(ReportType.GENERAL, ReportStatus.RECEIVED));
+			.extracting(Report::getType, Report::getStatus)
+			.containsExactly(org.assertj.core.groups.Tuple.tuple(ReportType.ATTENDANCE_APPEAL, ReportStatus.RECEIVED),
+					org.assertj.core.groups.Tuple.tuple(ReportType.CANCEL_APPEAL, ReportStatus.RECEIVED),
+					org.assertj.core.groups.Tuple.tuple(ReportType.GENERAL, ReportStatus.RECEIVED),
+					org.assertj.core.groups.Tuple.tuple(ReportType.GENERAL, ReportStatus.RECEIVED));
 		assertThat(em.find(Participation.class, hostRow.getId()).getRole()).isEqualTo(ParticipationRole.HOST);
 	}
 
@@ -204,7 +215,8 @@ class EntityMappingTest {
 	void 탈퇴_프로시저가_만든_보관_정보를_엔티티로_읽는다() {
 		em.flush();
 		em.createNativeQuery("call withdraw_member(:id, '2027-01-20 00:00:00')")
-				.setParameter("id", guest.getId()).executeUpdate();
+			.setParameter("id", guest.getId())
+			.executeUpdate();
 		Long id = guest.getId();
 		reload();
 
@@ -218,15 +230,32 @@ class EntityMappingTest {
 	}
 
 	private Member member(String email, String nickname, Gender gender, String ciSeed) {
-		return Member.builder().email(email).passwordHash("{bcrypt}x").realName("홍길동").gender(gender)
-				.birthDate(LocalDate.of(1995, 1, 1)).ciHash(ciSeed.repeat(64)).nickname(nickname).build();
+		return Member.builder()
+			.email(email)
+			.passwordHash("{bcrypt}x")
+			.realName("홍길동")
+			.gender(gender)
+			.birthDate(LocalDate.of(1995, 1, 1))
+			.ciHash(ciSeed.repeat(64))
+			.nickname(nickname)
+			.build();
 	}
 
 	private Meeting meeting(EnumSet<AgeBand> ageBands) {
-		return Meeting.builder().host(host).place(place).category(food).title("저녁 모임").description("같이 저녁 먹어요")
-				.meetAt(MEET_AT).capacity(4).joinType(JoinType.APPROVAL).ageBands(ageBands)
-				.cancelDeadlineAt(MEET_AT.minusHours(2)).checkinStartAt(MEET_AT.minusMinutes(20))
-				.checkinEndAt(MEET_AT.plusMinutes(40)).build();
+		return Meeting.builder()
+			.host(host)
+			.place(place)
+			.category(food)
+			.title("저녁 모임")
+			.description("같이 저녁 먹어요")
+			.meetAt(MEET_AT)
+			.capacity(4)
+			.joinType(JoinType.APPROVAL)
+			.ageBands(ageBands)
+			.cancelDeadlineAt(MEET_AT.minusHours(2))
+			.checkinStartAt(MEET_AT.minusMinutes(20))
+			.checkinEndAt(MEET_AT.plusMinutes(40))
+			.build();
 	}
 
 	private long count(String entity) {
@@ -237,4 +266,5 @@ class EntityMappingTest {
 		em.flush();
 		em.clear();
 	}
+
 }

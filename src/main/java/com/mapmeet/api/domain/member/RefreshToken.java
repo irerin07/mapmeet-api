@@ -44,4 +44,5 @@ public class RefreshToken extends BaseCreatedEntity {
 		this.tokenHash = tokenHash;
 		this.expiresAt = expiresAt;
 	}
+
 }

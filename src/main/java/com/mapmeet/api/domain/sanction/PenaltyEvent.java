@@ -22,8 +22,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 위반 원장. 최근 90일, 취소되지 않은 건으로 노쇼 환산 횟수를 센다:
- * 노쇼 + 방장 노쇼 + 취소 이의 인정 + ⌊늦은 취소 ÷ 3⌋. 참가 1건당 유형별 1번.
+ * 위반 원장. 최근 90일, 취소되지 않은 건으로 노쇼 환산 횟수를 센다: 노쇼 + 방장 노쇼 + 취소 이의 인정 + ⌊늦은 취소 ÷ 3⌋. 참가 1건당
+ * 유형별 1번.
  */
 @Entity
 @Table(name = "penalty_event")
@@ -61,4 +61,5 @@ public class PenaltyEvent {
 		this.participation = participation;
 		this.occurredAt = occurredAt;
 	}
+
 }

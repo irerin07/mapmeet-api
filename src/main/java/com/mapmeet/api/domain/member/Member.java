@@ -20,8 +20,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 회원. 탈퇴하면 행은 남기고 개인정보 컬럼을 비운다(withdraw_member 프로시저).
- * 탈퇴 회원이 아니면 비밀번호·실명·성별·생년월일·닉네임이 반드시 있어야 한다(ck_member_profile).
+ * 회원. 탈퇴하면 행은 남기고 개인정보 컬럼을 비운다(withdraw_member 프로시저). 탈퇴 회원이 아니면 비밀번호·실명·성별·생년월일·닉네임이 반드시
+ * 있어야 한다(ck_member_profile).
  */
 @Entity
 @Table(name = "member")
@@ -102,4 +102,5 @@ public class Member extends BaseTimeEntity {
 		this.verificationLevel = VerificationLevel.PHONE;
 		this.status = MemberStatus.ACTIVE;
 	}
+
 }

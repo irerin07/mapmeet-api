@@ -14,8 +14,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Authorization: Bearer {토큰} 헤더가 있으면 검증해서 SecurityContext에 넣는다.
- * 토큰이 없거나 잘못되면 그대로 통과시키고, 접근 거부는 SecurityConfig의 규칙이 처리한다.
+ * Authorization: Bearer {토큰} 헤더가 있으면 검증해서 SecurityContext에 넣는다. 토큰이 없거나 잘못되면 그대로 통과시키고,
+ * 접근 거부는 SecurityConfig의 규칙이 처리한다.
  */
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -30,8 +30,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 		String header = request.getHeader(HttpHeaders.AUTHORIZATION);
 		if (header != null && header.startsWith(BEARER_PREFIX)) {
 			tokenProvider.authenticate(header.substring(BEARER_PREFIX.length()))
-					.ifPresent(auth -> SecurityContextHolder.getContext().setAuthentication(auth));
+				.ifPresent(auth -> SecurityContextHolder.getContext().setAuthentication(auth));
 		}
 		chain.doFilter(request, response);
 	}
+
 }

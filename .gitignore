@@ -16,3 +16,6 @@ bin/
 ### 로컬 비밀값 ###
 .env
 src/main/resources/application-secret.yml
+
+# Claude Code 개인 설정
+.claude/settings.local.json

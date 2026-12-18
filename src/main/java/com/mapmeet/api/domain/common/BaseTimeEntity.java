@@ -17,4 +17,5 @@ public abstract class BaseTimeEntity extends BaseCreatedEntity {
 	@UpdateTimestamp
 	@Column(name = "updated_at", nullable = false)
 	private LocalDateTime updatedAt;
+
 }

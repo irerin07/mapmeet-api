@@ -44,10 +44,36 @@ docker compose up -d
 ## 테스트
 
 ```powershell
-.\gradlew.bat test
+.\gradlew.bat build
 ```
 
-Testcontainers가 MySQL 8.4 컨테이너를 띄워 Flyway 마이그레이션, 엔티티 검증, Querydsl 조회, 보안 설정을 실제 DB로 확인한다. Docker Desktop이 켜져 있어야 한다.
+`build`는 포맷 검사, 컴파일, 전체 테스트를 한 번에 돈다. Testcontainers가 MySQL 8.4 컨테이너를 띄워 실제 DB로 검증하므로 Docker Desktop이 켜져 있어야 한다. 컨테이너는 JVM당 하나만 떠서 모든 테스트가 같이 쓴다.
+
+### 테스트 하네스 (`src/test/java/com/mapmeet/api/support/`)
+
+| 부모 클래스 | 용도 | 데이터 |
+|---|---|---|
+| `IntegrationTestSupport` | API·서비스 테스트 (전체 앱 + MockMvc) | 실제로 커밋, 테스트 뒤 `DatabaseCleaner`가 비움 (카테고리 시드는 유지) |
+| `RepositoryTestSupport` | 엔티티·리포지토리·Querydsl 테스트 | 테스트마다 롤백 |
+
+- `fixtures`: 제약을 통과하는 기본값으로 데이터를 만든다. `member()`, `admin()`, `place()`, `meeting(host)`, `requested(meeting, member)`, `approved(meeting, member)`, `find(type, id)`. 바꿀 값만 지정한다: `fixtures.meeting(host, m -> m.capacity(2))`
+- `auth`: `mockMvc.perform(get("/api/...").with(auth.as(member)))`
+- `clock`: 규칙에 쓰는 시각은 `Clock` 빈에서 가져오고, 테스트에서는 `TestClock`(기본 2027-01-04 10:00 KST)으로 바뀐다. `clock.set(...)`, `clock.advance(Duration.ofMinutes(31))`로 마감·만료를 검증한다.
+
+## 개발 자동화
+
+| 장치 | 하는 일 |
+|---|---|
+| Spring Java Format | `.\gradlew.bat format`으로 정리, `build`가 포맷을 검사 |
+| pre-commit 훅 (`.githooks/`) | 커밋 전 포맷 검사, 커밋된 마이그레이션 수정·삭제 차단 |
+| GitHub Actions (`.github/workflows/ci.yml`) | main push와 PR마다 `build` 실행, 실패하면 테스트 리포트 첨부 |
+| Claude Code (`CLAUDE.md`, `.claude/`) | 작업 규칙, 커밋된 마이그레이션 수정·강제 push·볼륨 삭제를 막는 훅, `/verify`·`/new-migration` 스킬, `rule-reviewer` 검토 에이전트 |
+
+새로 클론했으면 훅을 한 번 켠다:
+
+```powershell
+git config core.hooksPath .githooks
+```
 
 ## 스키마 관리
 
@@ -61,7 +87,7 @@ Testcontainers가 MySQL 8.4 컨테이너를 띄워 Flyway 마이그레이션, �
 
 ```
 com.mapmeet.api
-├── config      Querydsl, Security 설정
+├── config      Querydsl, Security, Clock 설정
 ├── security    JWT 발급·검증, 인증 필터
 └── domain
     ├── common    생성·수정 시각 공통 컬럼

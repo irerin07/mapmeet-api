@@ -28,8 +28,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 모임. 정원(capacity)과 승인 인원(approved_count)은 방장을 포함한다.
- * 승인은 approved_count를 조건부 UPDATE로 올려 정원 초과를 막는다 (엔티티 값을 직접 올리지 않는다).
+ * 모임. 정원(capacity)과 승인 인원(approved_count)은 방장을 포함한다. 승인은 approved_count를 조건부 UPDATE로 올려
+ * 정원 초과를 막는다 (엔티티 값을 직접 올리지 않는다).
  */
 @Entity
 @Table(name = "meeting")
@@ -117,10 +117,10 @@ public class Meeting extends BaseTimeEntity {
 	private CancelType cancelType;
 
 	@Builder
-	private Meeting(Member host, Place place, Category category, String title, String description,
-			LocalDateTime meetAt, int capacity, JoinType joinType, GenderCondition genderCondition,
-			Set<AgeBand> ageBands, LocalDateTime cancelDeadlineAt, LocalDateTime checkinStartAt,
-			LocalDateTime checkinEndAt, String kakaoMapUrl) {
+	private Meeting(Member host, Place place, Category category, String title, String description, LocalDateTime meetAt,
+			int capacity, JoinType joinType, GenderCondition genderCondition, Set<AgeBand> ageBands,
+			LocalDateTime cancelDeadlineAt, LocalDateTime checkinStartAt, LocalDateTime checkinEndAt,
+			String kakaoMapUrl) {
 		this.host = host;
 		this.place = place;
 		this.category = category;
@@ -138,4 +138,5 @@ public class Meeting extends BaseTimeEntity {
 		this.status = MeetingStatus.RECRUITING;
 		this.kakaoMapUrl = kakaoMapUrl;
 	}
+
 }

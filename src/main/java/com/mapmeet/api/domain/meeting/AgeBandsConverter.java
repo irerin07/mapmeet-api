@@ -26,7 +26,8 @@ public class AgeBandsConverter implements AttributeConverter<Set<AgeBand>, Strin
 			return EnumSet.noneOf(AgeBand.class);
 		}
 		return Arrays.stream(value.split(","))
-				.map(AgeBand::fromCode)
-				.collect(Collectors.toCollection(() -> EnumSet.noneOf(AgeBand.class)));
+			.map(AgeBand::fromCode)
+			.collect(Collectors.toCollection(() -> EnumSet.noneOf(AgeBand.class)));
 	}
+
 }

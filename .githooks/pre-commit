@@ -1,0 +1,22 @@
+#!/usr/bin/env sh
+# 커밋 전 검사: 스테이징된 Java 파일이 있으면 포맷을 확인한다.
+# 활성화(클론마다 한 번): git config core.hooksPath .githooks
+# 포맷이 틀리면 ./gradlew format 으로 고친 뒤 다시 git add 한다.
+
+if git diff --cached --name-only --diff-filter=ACMR | grep -q '\.java$'; then
+	echo "[pre-commit] 코드 포맷 검사 (checkFormat)"
+	if ! ./gradlew checkFormat --quiet --console=plain; then
+		echo ""
+		echo "[pre-commit] 포맷이 맞지 않습니다. ./gradlew format 실행 후 다시 git add 하세요."
+		exit 1
+	fi
+fi
+
+# 이미 커밋된 Flyway 마이그레이션은 고치지 않는다 (새 V 파일을 추가한다)
+changed=$(git diff --cached --name-only --diff-filter=MDR -- 'src/main/resources/db/migration/')
+if [ -n "$changed" ]; then
+	echo "[pre-commit] 이미 커밋된 마이그레이션을 수정·삭제했습니다:"
+	echo "$changed"
+	echo "새 버전(V{n}__설명.sql)을 추가하세요."
+	exit 1
+fi

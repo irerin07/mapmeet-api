@@ -23,8 +23,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
 /**
- * 참가 신청 1번 = 1행. 거절·취소 뒤 다시 신청하면 새 행으로 이력을 남긴다.
- * DB가 막는 것: 모임당 방장 1명, 진행 중 신청은 회원·모임당 1개,
+ * 참가 신청 1번 = 1행. 거절·취소 뒤 다시 신청하면 새 행으로 이력을 남긴다. DB가 막는 것: 모임당 방장 1명, 진행 중 신청은 회원·모임당 1개,
  * 거절된 모임 재신청과 같은 모임 4번째 신청(trg_participation_reapply).
  */
 @Entity
@@ -96,9 +95,9 @@ public class Participation {
 
 	/** 참가 신청. 바로 입장 모임은 정원 확인 뒤 승인 상태로 넣는다 */
 	public static Participation request(Meeting meeting, Member member) {
-		ParticipationStatus status = meeting.getJoinType() == JoinType.INSTANT
-				? ParticipationStatus.APPROVED
+		ParticipationStatus status = meeting.getJoinType() == JoinType.INSTANT ? ParticipationStatus.APPROVED
 				: ParticipationStatus.REQUESTED;
 		return new Participation(meeting, member, ParticipationRole.PARTICIPANT, status);
 	}
+
 }

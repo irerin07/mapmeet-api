@@ -24,8 +24,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 실제로 내려진 제재. 기간 제한(7일·30일·개설 7일)은 종료 시각이 있어야 하고,
- * 경고·영구 정지는 종료 시각이 없다(ck_sanction_period).
+ * 실제로 내려진 제재. 기간 제한(7일·30일·개설 7일)은 종료 시각이 있어야 하고, 경고·영구 정지는 종료 시각이
+ * 없다(ck_sanction_period).
  */
 @Entity
 @Table(name = "sanction")
@@ -42,7 +42,8 @@ public class Sanction extends BaseCreatedEntity {
 	private Member member;
 
 	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, columnDefinition = "enum('WARNING','RESTRICT_7D','RESTRICT_30D','BAN','CREATE_RESTRICT_7D')")
+	@Column(nullable = false,
+			columnDefinition = "enum('WARNING','RESTRICT_7D','RESTRICT_30D','BAN','CREATE_RESTRICT_7D')")
 	private SanctionType type;
 
 	/** 단계 제재를 촉발한 위반 */
@@ -74,8 +75,8 @@ public class Sanction extends BaseCreatedEntity {
 	private String reason;
 
 	@Builder
-	private Sanction(Member member, SanctionType type, PenaltyEvent penaltyEvent, Report report,
-			LocalDateTime startsAt, LocalDateTime endsAt, Member issuedBy, String reason) {
+	private Sanction(Member member, SanctionType type, PenaltyEvent penaltyEvent, Report report, LocalDateTime startsAt,
+			LocalDateTime endsAt, Member issuedBy, String reason) {
 		this.member = member;
 		this.type = type;
 		this.penaltyEvent = penaltyEvent;
@@ -85,4 +86,5 @@ public class Sanction extends BaseCreatedEntity {
 		this.issuedBy = issuedBy;
 		this.reason = reason;
 	}
+
 }

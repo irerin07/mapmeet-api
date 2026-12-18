@@ -15,4 +15,5 @@ public class MapmeetApiApplication {
 		TimeZone.setDefault(TimeZone.getTimeZone("Asia/Seoul"));
 		SpringApplication.run(MapmeetApiApplication.class, args);
 	}
+
 }

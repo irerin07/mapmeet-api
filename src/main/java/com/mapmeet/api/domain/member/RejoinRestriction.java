@@ -18,8 +18,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 탈퇴 후 재가입 제한. 회원 행과 FK로 잇지 않고 CI 해시만으로 막는다.
- * 행은 withdraw_member 프로시저가 만들고, 기간이 지나면 배치가 지운다.
+ * 탈퇴 후 재가입 제한. 회원 행과 FK로 잇지 않고 CI 해시만으로 막는다. 행은 withdraw_member 프로시저가 만들고, 기간이 지나면 배치가
+ * 지운다.
  */
 @Entity
 @Table(name = "rejoin_restriction")
@@ -40,4 +40,5 @@ public class RejoinRestriction extends BaseCreatedEntity {
 
 	@Column(name = "expires_at", nullable = false)
 	private LocalDateTime expiresAt;
+
 }

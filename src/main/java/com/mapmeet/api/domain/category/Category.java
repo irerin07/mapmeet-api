@@ -42,4 +42,5 @@ public class Category {
 
 	@Column(nullable = false)
 	private boolean active;
+
 }

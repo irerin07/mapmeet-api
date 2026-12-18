@@ -19,8 +19,8 @@ import lombok.NoArgsConstructor;
 import org.locationtech.jts.geom.Point;
 
 /**
- * 공공데이터에서 적재한 장소. (source, source_id)가 원본 레코드 하나다.
- * 원본에서 사라지면 지우지 않고 active = false (모임이 참조하므로).
+ * 공공데이터에서 적재한 장소. (source, source_id)가 원본 레코드 하나다. 원본에서 사라지면 지우지 않고 active = false (모임이
+ * 참조하므로).
  */
 @Entity
 @Table(name = "place")
@@ -86,4 +86,5 @@ public class Place extends BaseTimeEntity {
 		this.dataVersion = dataVersion;
 		this.active = true;
 	}
+
 }

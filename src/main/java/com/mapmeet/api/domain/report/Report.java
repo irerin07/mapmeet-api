@@ -25,9 +25,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 신고와 이의 제기. 대상은 회원·모임·메시지·참가 중 정확히 하나(ck_report_one_target).
- * 출석 이의는 참가 기록, 취소 이의는 모임이 대상이고 각각 1번만 가능하다.
- * 생성은 대상별 정적 팩터리로만 해서 대상 규칙을 코드에서도 지킨다.
+ * 신고와 이의 제기. 대상은 회원·모임·메시지·참가 중 정확히 하나(ck_report_one_target). 출석 이의는 참가 기록, 취소 이의는 모임이
+ * 대상이고 각각 1번만 가능하다. 생성은 대상별 정적 팩터리로만 해서 대상 규칙을 코드에서도 지킨다.
  */
 @Entity
 @Table(name = "report")
@@ -109,7 +108,8 @@ public class Report extends BaseCreatedEntity {
 		return report;
 	}
 
-	public static Report againstMessage(Member reporter, ChatMessage target, ReportReasonCode reasonCode, String content) {
+	public static Report againstMessage(Member reporter, ChatMessage target, ReportReasonCode reasonCode,
+			String content) {
 		Report report = new Report(reporter, ReportType.GENERAL, reasonCode, content);
 		report.targetMessage = target;
 		return report;
@@ -128,4 +128,5 @@ public class Report extends BaseCreatedEntity {
 		report.targetMeeting = target;
 		return report;
 	}
+
 }

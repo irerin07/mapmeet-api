@@ -27,4 +27,5 @@ public class CategoryController {
 	public List<CategoryResponse> list() {
 		return categoryQueryRepository.findActiveRoots().stream().map(CategoryResponse::from).toList();
 	}
+
 }

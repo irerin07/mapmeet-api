@@ -13,9 +13,6 @@ import org.springframework.validation.annotation.Validated;
  */
 @Validated
 @ConfigurationProperties(prefix = "jwt")
-public record JwtProperties(
-		@NotBlank String secret,
-		@NotBlank String issuer,
-		@NotNull Duration accessTokenTtl,
+public record JwtProperties(@NotBlank String secret, @NotBlank String issuer, @NotNull Duration accessTokenTtl,
 		@NotNull Duration refreshTokenTtl) {
 }

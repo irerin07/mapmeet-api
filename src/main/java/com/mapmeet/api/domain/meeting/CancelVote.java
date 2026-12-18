@@ -51,4 +51,5 @@ public class CancelVote {
 		this.member = member;
 		this.agree = agree;
 	}
+
 }
