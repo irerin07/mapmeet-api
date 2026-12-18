@@ -74,9 +74,25 @@
 - 테스트가 운영 코드보다 먼저다 (위 TDD 절차). 테스트 이름은 한국어로 규칙을 설명한다
 - 새 컨텍스트를 만드는 설정(@MockitoBean, @TestPropertySource)은 테스트를 느리게 하니 꼭 필요할 때만 쓴다
 
-## Git
+## Git: 기본 Git Flow
 
-- 작업 브랜치는 `main` 하나다. 커밋과 push는 사용자가 요청할 때만 한다
+| 브랜치 | 역할 | 만드는 곳 → 합치는 곳 |
+|---|---|---|
+| `main` | 배포된 버전만. 합칠 때마다 버전 태그 `vX.Y.Z` | 직접 커밋·push 금지 |
+| `develop` | 다음 배포를 모으는 통합 브랜치 | 직접 커밋·push 금지 |
+| `feature/<기능>` | 기능 하나 | `develop` → `develop` |
+| `release/<X.Y.Z>` | 배포 준비 (버전, 문서, 막판 버그만. 새 기능 금지) | `develop` → `main`, 그리고 `develop` |
+| `hotfix/<X.Y.Z>` | 운영 긴급 수정 | `main` → `main`, 그리고 `develop` |
+
+- 작업을 시작하면 먼저 알맞은 브랜치를 만든다: `git switch -c feature/<기능> develop`. `main`·`develop`에서 바로 작업하지 않는다
+- 브랜치 이름은 영어 소문자·숫자·하이픈: `feature/meeting-cancel-vote`, `release/0.1.0`, `hotfix/0.1.1`
+- 합치기는 **항상 GitHub PR**로 하고, 방식은 **병합 커밋**(Create a merge commit)이다. 로컬에서 `main`·`develop`으로 merge하지 않는다
+  - PR 만들기: `gh pr create --base develop --head feature/<기능>` (release·hotfix는 `--base main`으로 만든 뒤, 합쳐지면 `develop`으로 PR을 하나 더 만든다)
+  - CI(빌드 · 포맷 검사 · 테스트)가 통과한 PR만 합친다. 무료 비공개 저장소라 GitHub 브랜치 보호를 쓸 수 없어 강제되지 않으므로, 합치기 전에 `gh pr checks <번호> --watch`로 직접 확인한다
+  - 저장소 설정에서 PR 병합 방식은 병합 커밋만 켜져 있다 (스쿼시·리베이스 꺼짐)
+- 버전은 SemVer, 프로토타입은 `0.x`. `main`에 release·hotfix가 합쳐지면 그 병합 커밋에 `vX.Y.Z` 태그를 붙여 push한다
+- 합친 뒤에는 로컬을 맞춘다: `git switch develop && git pull --ff-only`
+- 커밋, push, PR 생성, PR 병합은 사용자가 요청할 때만 한다
 - 커밋 메시지는 한국어로, 첫 줄에 무엇을 했는지 쓰고 본문에 항목을 정리한다
-- pre-commit 훅(`.githooks/pre-commit`)이 포맷과 마이그레이션 수정을 검사한다. 새로 클론했으면 `git config core.hooksPath .githooks`
+- git 훅(`.githooks/`)이 브랜치 규칙, 포맷, 마이그레이션 수정을 검사한다. 새로 클론했으면 `git config core.hooksPath .githooks`
 - `--no-verify`, 강제 push, 볼륨 삭제는 하지 않는다 (훅이 막는다)
