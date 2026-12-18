@@ -60,6 +60,12 @@ docker compose up -d
 - `auth`: `mockMvc.perform(get("/api/...").with(auth.as(member)))`
 - `clock`: 규칙에 쓰는 시각은 `Clock` 빈에서 가져오고, 테스트에서는 `TestClock`(기본 2027-01-04 10:00 KST)으로 바뀐다. `clock.set(...)`, `clock.advance(Duration.ofMinutes(31))`로 마감·만료를 검증한다.
 
+## 개발 방식: TDD
+
+모든 기능은 Red → Green → Refactor로 만든다. 실패하는 테스트를 먼저 쓰고 실패를 확인한 뒤, 통과시키는 가장 작은 코드를 쓰고, 통과한 상태에서만 정리한다. 자세한 규칙은 `CLAUDE.md`, 절차는 `.claude/skills/tdd/SKILL.md`에 있다.
+
+Claude Code에서는 테스트 변경 없이 운영 코드를 고치려 하면 훅이 사용자 승인을 요청하고, 셸로 운영 코드를 쓰는 것은 막는다.
+
 ## 개발 자동화
 
 | 장치 | 하는 일 |
@@ -67,7 +73,7 @@ docker compose up -d
 | Spring Java Format | `.\gradlew.bat format`으로 정리, `build`가 포맷을 검사 |
 | pre-commit 훅 (`.githooks/`) | 커밋 전 포맷 검사, 커밋된 마이그레이션 수정·삭제 차단 |
 | GitHub Actions (`.github/workflows/ci.yml`) | main push와 PR마다 `build` 실행, 실패하면 테스트 리포트 첨부 |
-| Claude Code (`CLAUDE.md`, `.claude/`) | 작업 규칙, 커밋된 마이그레이션 수정·강제 push·볼륨 삭제를 막는 훅, `/verify`·`/new-migration` 스킬, `rule-reviewer` 검토 에이전트 |
+| Claude Code (`CLAUDE.md`, `.claude/`) | 작업 규칙, 커밋된 마이그레이션 수정·강제 push·볼륨 삭제를 막는 훅, TDD 훅, `/tdd`·`/verify`·`/new-migration` 스킬, `rule-reviewer` 검토 에이전트 |
 
 새로 클론했으면 훅을 한 번 켠다:
 
