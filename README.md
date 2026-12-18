@@ -66,6 +66,8 @@ docker compose up -d
 
 Claude Code에서는 테스트 변경 없이 운영 코드를 고치려 하면 훅이 사용자 승인을 요청하고, 셸로 운영 코드를 쓰는 것은 막는다.
 
+Claude Code가 작업을 끝내려 하면 테스트 게이트(Stop 훅)가 `build`를 돌린다. 실패하면 종료를 막고 실패 목록을 돌려줘 전체가 통과할 때까지 고치게 한다. 코드 변경이 없으면 건너뛰고, Docker가 꺼져 있거나 연속 5번 실패하면 루프를 멈추고 알린다.
+
 ## 개발 자동화
 
 | 장치 | 하는 일 |
@@ -73,7 +75,7 @@ Claude Code에서는 테스트 변경 없이 운영 코드를 고치려 하면 �
 | Spring Java Format | `.\gradlew.bat format`으로 정리, `build`가 포맷을 검사 |
 | pre-commit 훅 (`.githooks/`) | 커밋 전 포맷 검사, 커밋된 마이그레이션 수정·삭제 차단 |
 | GitHub Actions (`.github/workflows/ci.yml`) | main push와 PR마다 `build` 실행, 실패하면 테스트 리포트 첨부 |
-| Claude Code (`CLAUDE.md`, `.claude/`) | 작업 규칙, 커밋된 마이그레이션 수정·강제 push·볼륨 삭제를 막는 훅, TDD 훅, `/tdd`·`/verify`·`/new-migration` 스킬, `rule-reviewer` 검토 에이전트 |
+| Claude Code (`CLAUDE.md`, `.claude/`) | 작업 규칙, 커밋된 마이그레이션 수정·강제 push·볼륨 삭제를 막는 훅, TDD 훅, 테스트 게이트, `/tdd`·`/verify`·`/new-migration` 스킬, `rule-reviewer` 검토 에이전트 |
 
 새로 클론했으면 훅을 한 번 켠다:
 
