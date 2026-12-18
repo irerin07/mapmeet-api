@@ -62,7 +62,13 @@
   - `repository`: Spring Data·Querydsl 리포지토리
   - `infra`: 외부 연동 구현체 (예: 본인인증 mock)
   - 도메인을 가리지 않는 것은 `global/` 아래에 둔다: `config`, `security`, `error`, `common`(공통 엔티티 컬럼)
-- 의존 방향은 `api → application → domain`, `application → repository → domain`. `domain`은 다른 계층을 알지 못한다
+- 레이어를 절대 건너뛰지 않는다: Controller(`api`) → Service(`application`) → Repository(`repository`)
+  - 컨트롤러는 리포지토리와 `infra` 구현체를 직접 쓰지 않는다. 조회 한 줄이라도 서비스를 거친다
+  - 트랜잭션(`@Transactional`)은 서비스에 건다. 컨트롤러에 걸지 않는다
+  - 서비스는 `api`와 `infra`를 모른다. 외부 연동은 `application`에 인터페이스를 두고 `infra`가 구현한다 (예: `IdentityVerificationClient`, `MockIdentityIssuer`)
+  - 리포지토리는 `domain`만, `domain`은 다른 계층을 알지 못한다. `global`은 `domain`을 모른다
+  - 컨트롤러가 서비스가 돌려준 엔티티를 응답 DTO로 바꾸는 것은 된다 (`CategoryResponse.from(category)`)
+  - `LayerDependencyTest`(ArchUnit)가 이 규칙을 검사한다. 테스트가 깨지면 규칙을 고치지 말고 코드를 고친다
 - 테스트는 대상 클래스와 같은 패키지에 둔다 (API 테스트는 `domain/<도메인>/api`)
 - 엔티티: setter 금지. 생성은 빌더나 정적 팩터리, 상태 변경은 규칙 이름을 딴 메서드(`approve()`, `cancel(now)`)로 한다
 - 연관관계는 `@ManyToOne(fetch = LAZY)` 단방향이 기본이다. 컬렉션 매핑은 꼭 필요할 때만 추가한다

@@ -1,4 +1,4 @@
-package com.mapmeet.api.domain.identity.infra;
+package com.mapmeet.api.domain.identity.application;
 
 import java.time.LocalDate;
 
