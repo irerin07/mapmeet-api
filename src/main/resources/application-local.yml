@@ -1,4 +1,8 @@
 # 로컬 개발 전용. 운영에서는 환경 변수 JWT_SECRET 등으로 덮어쓴다
+mapmeet:
+  identity:
+    ci-hash-secret: ${CI_HASH_SECRET:local-only-ci-hash-secret-do-not-use-in-prod}
+
 jwt:
   secret: ${JWT_SECRET:OxgZg6FJ+zorLDjtEJ6sqiy37pfqMXuuvWA0CH/i+Ak=}
 

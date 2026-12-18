@@ -31,6 +31,7 @@ docker compose up -d
 
 - 기본 프로필은 `local`이다. DB 접속 정보는 `compose.yaml`과 같은 값이 기본값이고, 환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`로 바꿀 수 있다.
 - JWT 비밀키는 `application-local.yml`에 로컬 전용 값이 들어 있다. 운영에서는 반드시 환경 변수 `JWT_SECRET`(Base64, 256비트 이상)으로 넣는다.
+- CI 해시 비밀키도 같다. 운영에서는 환경 변수 `CI_HASH_SECRET`으로 넣고, 한 번 정하면 바꾸지 않는다 (바꾸면 기존 회원·재가입 제한과 비교할 수 없다).
 - 8080 포트를 이미 다른 프로그램이 쓰고 있으면 포트를 바꿔 실행한다: `.\gradlew.bat bootRun --args='--server.port=8090'`
 
 확인:
@@ -40,6 +41,32 @@ docker compose up -d
 | `GET /actuator/health` | `{"status":"UP"}` |
 | `GET /api/categories` | 카테고리 4개 (로그인 불필요) |
 | 그 밖의 `/api/**` | 토큰 없으면 401 |
+
+## API
+
+오류 응답은 모두 `{"code": "...", "message": "..."}` 모양이다. 입력값 오류(`VALIDATION_FAILED`)는 `fieldErrors: [{field, message}]`가 붙는다.
+
+### 회원가입
+
+1. `POST /api/auth/identity-verifications/mock` (프로토타입용 가짜 본인인증)
+   `{"realName", "gender": "MALE|FEMALE", "birthDate": "1995-03-15", "phoneNumber": "01012345678"}` → `201 {"identityVerificationId"}`
+   같은 휴대폰 번호는 같은 사람(같은 CI)으로 본다. 결과는 메모리에만 있어 서버를 다시 켜면 사라진다.
+2. `POST /api/auth/signup`
+   `{"identityVerificationId", "email", "password", "nickname"}` → `201 {"memberId"}`
+   실명·성별·생년월일·CI는 본인인증 결과에서만 가져온다.
+
+| 규칙 | 오류 코드 |
+|---|---|
+| 본인인증 ID가 없거나 만료됨 | `IDENTITY_VERIFICATION_NOT_FOUND` 400 |
+| 만 19세 미만 (생일 당일부터 가입 가능, 2월 29일생은 평년에 3월 1일부터) | `UNDERAGE` 403 |
+| 재가입 제한 기간 (`rejoin_restriction.expires_at` 전) | `REJOIN_RESTRICTED` 403 |
+| 같은 본인인증(CI)으로 이미 가입 | `ALREADY_REGISTERED` 409 |
+| 이메일·닉네임 중복 (대소문자 구분 없음) | `DUPLICATE_EMAIL` / `DUPLICATE_NICKNAME` 409 |
+| 비밀번호 8~64자, 영문+숫자 필수, 공백·한글 불가 | `VALIDATION_FAILED` 400 |
+| 비밀번호가 이메일과 같음 | `PASSWORD_SAME_AS_EMAIL` 400 |
+| 닉네임 2~12자, 한글·영문·숫자 | `VALIDATION_FAILED` 400 |
+
+이메일은 앞뒤 공백을 지우고 소문자로 저장한다.
 
 ## 테스트
 
@@ -108,9 +135,11 @@ git config core.hooksPath .githooks
 com.mapmeet.api
 ├── config      Querydsl, Security, Clock 설정
 ├── security    JWT 발급·검증, 인증 필터
+├── common      공통 오류 응답 (ErrorCode, ApiException)
 └── domain
     ├── common    생성·수정 시각 공통 컬럼
-    ├── member    회원, 리프레시 토큰, 재가입 제한, 탈퇴 회원 보관
+    ├── identity  본인인증 인터페이스, 프로토타입용 mock, CI 해시
+    ├── member    회원가입, 회원, 리프레시 토큰, 재가입 제한, 탈퇴 회원 보관
     ├── category  카테고리 (Querydsl 리포지토리, API 포함)
     ├── place     장소 (공공데이터)
     ├── meeting   모임, 참가, 방장 취소 요청·투표
@@ -133,5 +162,5 @@ com.mapmeet.api
 ## 아직 없는 것
 
 - 카테고리 외 리포지토리와 서비스, 엔티티 상태 변경 메서드
-- 회원가입·로그인·토큰 재발급 API (`refresh_token` 테이블 사용)
-- 공통 예외 응답 형식
+- 로그인·토큰 재발급 API (`refresh_token` 테이블 사용)
+- 실제 본인인증 업체 연동 (지금은 mock)

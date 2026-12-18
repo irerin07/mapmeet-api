@@ -3,6 +3,7 @@ package com.mapmeet.api.config;
 import java.time.Clock;
 import java.time.ZoneId;
 
+import org.springframework.boot.validation.autoconfigure.ValidationConfigurationCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -18,6 +19,12 @@ public class ClockConfig {
 	@Bean
 	Clock clock() {
 		return Clock.system(ZONE);
+	}
+
+	/** @Past·@Future 같은 입력 검사도 같은 Clock을 기준으로 삼는다 */
+	@Bean
+	ValidationConfigurationCustomizer validationClock(Clock clock) {
+		return (configuration) -> configuration.clockProvider(() -> clock);
 	}
 
 }

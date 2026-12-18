@@ -20,6 +20,11 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+mapmeet:
+  identity:
+    # CI를 HMAC-SHA256으로 해시하는 비밀키. 운영에서는 환경 변수로 넣고 바꾸지 않는다
+    ci-hash-secret: ${CI_HASH_SECRET}
+
 jwt:
   secret: ${JWT_SECRET}
   issuer: mapmeet-api
