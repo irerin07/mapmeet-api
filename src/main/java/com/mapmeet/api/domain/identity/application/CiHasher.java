@@ -28,6 +28,7 @@ public class CiHasher {
 		try {
 			Mac mac = Mac.getInstance(ALGORITHM);
 			mac.init(this.key);
+
 			return HexFormat.of().formatHex(mac.doFinal(ci.getBytes(StandardCharsets.UTF_8)));
 		}
 		catch (GeneralSecurityException ex) {
