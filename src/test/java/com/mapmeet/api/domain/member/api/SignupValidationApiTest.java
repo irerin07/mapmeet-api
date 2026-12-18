@@ -34,14 +34,14 @@ class SignupValidationApiTest extends IntegrationTestSupport {
 	@ValueSource(strings = { "pass123", "abcdefgh", "12345678", "password 123", "비밀번호abc123" })
 	void 비밀번호_규칙에_맞지_않으면_가입할_수_없다(String password) throws Exception {
 		signup("andy@test.dev", password, "앤디").andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-			.andExpect(jsonPath("$.fieldErrors[0].field").value("password"));
+			.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+			.andExpect(jsonPath("$.error.fieldErrors[0].field").value("password"));
 	}
 
 	@Test
 	void 비밀번호는_65자부터_가입할_수_없다() throws Exception {
 		signup("andy@test.dev", LONGEST_PASSWORD + "b", "앤디").andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.fieldErrors[0].field").value("password"));
+			.andExpect(jsonPath("$.error.fieldErrors[0].field").value("password"));
 	}
 
 	@ParameterizedTest
@@ -53,15 +53,15 @@ class SignupValidationApiTest extends IntegrationTestSupport {
 	@Test
 	void 비밀번호가_이메일과_같으면_가입할_수_없다() throws Exception {
 		signup("andy1234@test.dev", "ANDY1234@test.dev", "앤디").andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.code").value("PASSWORD_SAME_AS_EMAIL"));
+			.andExpect(jsonPath("$.error.code").value("PASSWORD_SAME_AS_EMAIL"));
 	}
 
 	@ParameterizedTest
 	@ValueSource(strings = { "가", "가나다라마바사아자차카타파", "앤 디", "앤디!", "ㄱㄴ" })
 	void 닉네임_규칙에_맞지_않으면_가입할_수_없다(String nickname) throws Exception {
 		signup("andy@test.dev", "password123", nickname).andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-			.andExpect(jsonPath("$.fieldErrors[0].field").value("nickname"));
+			.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+			.andExpect(jsonPath("$.error.fieldErrors[0].field").value("nickname"));
 	}
 
 	@ParameterizedTest
@@ -74,7 +74,7 @@ class SignupValidationApiTest extends IntegrationTestSupport {
 	@ValueSource(strings = { "not-an-email", "andy@", " " })
 	void 이메일_형식이_아니면_가입할_수_없다(String email) throws Exception {
 		signup(email, "password123", "앤디").andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.fieldErrors[0].field").value("email"));
+			.andExpect(jsonPath("$.error.fieldErrors[0].field").value("email"));
 	}
 
 	@Test
@@ -82,12 +82,13 @@ class SignupValidationApiTest extends IntegrationTestSupport {
 		send("""
 				{"email": "andy@test.dev", "password": "password123", "nickname": "앤디"}
 				""").andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.fieldErrors[0].field").value("identityVerificationId"));
+			.andExpect(jsonPath("$.error.fieldErrors[0].field").value("identityVerificationId"));
 	}
 
 	@Test
 	void 요청_본문이_JSON이_아니면_400으로_알린다() throws Exception {
-		send("{ 깨진 json").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+		send("{ 깨진 json").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
 	}
 
 	private ResultActions signup(String email, String password, String nickname) throws Exception {

@@ -61,7 +61,7 @@
   - `domain`: 엔티티, enum, 값 객체, 컨버터
   - `repository`: Spring Data·Querydsl 리포지토리
   - `infra`: 외부 연동 구현체 (예: 본인인증 mock)
-  - 도메인을 가리지 않는 것은 `global/` 아래에 둔다: `config`, `security`, `error`, `common`(공통 엔티티 컬럼)
+  - 도메인을 가리지 않는 것은 `global/` 아래에 둔다: `config`, `security`, `error`, `response`(성공 응답 틀), `paging`, `common`(공통 엔티티 컬럼)
 - 레이어를 절대 건너뛰지 않는다: Controller(`api`) → Service(`application`) → Repository(`repository`)
   - 컨트롤러는 리포지토리와 `infra` 구현체를 직접 쓰지 않는다. 조회 한 줄이라도 서비스를 거친다
   - 트랜잭션(`@Transactional`)은 서비스에 건다. 컨트롤러에 걸지 않는다
@@ -80,10 +80,15 @@
   - `page`는 1부터, `size`는 기본 20·최대 100. 범위를 벗어나면 400 `VALIDATION_FAILED`, 숫자가 아니면 400 `INVALID_REQUEST`
   - 상수·메시지·`offset(page, size)`은 `global.paging.Paging`에 있다. 파라미터 선언은 `Paging`의 Javadoc 예시를 그대로 쓴다
   - 쿼리에서는 `.offset(Paging.offset(page, size)).limit(size)`로 자른다
+  - 서비스는 `PagedResult(items, totalElements)`를 돌려준다 (전체 개수는 count 쿼리로). 컨트롤러는 `ResourcesResponse.of(result.map(XResponse::from), page, size)`로 응답한다
   - `PagingRuleTest`(ArchUnit)가 Spring Data 페이징 타입 사용을 막는다
 - 요청·응답 DTO는 컨트롤러 안에 중첩하지 않고 `api` 패키지에 파일 하나씩 둔다 (`SignupRequest`, `SignupResponse`). 요청을 커맨드·도메인 값으로 바꾸는 메서드(`toCommand()`)는 DTO에 package-private으로 둔다. 다른 타입 안에 record·클래스를 중첩하지 않는다
 - 개인정보(실명, 생년월일, 이메일, CI)는 로그에 남기지 않는다
-- 오류: 규칙 위반은 `ApiException(ErrorCode.X)`로 던진다. 응답은 `GlobalExceptionHandler`가 `{code, message[, fieldErrors]}`로 만든다. 새 오류는 `ErrorCode`에 상태와 사용자용 문장을 함께 추가한다
+- 응답 형식: 성공은 `{"content": {"resource": {...}}}`(단건) 또는 `{"content": {"resources": [...]}}`(목록), 오류는 `{"error": {...}}`다. 프론트는 최상위 키로 성공·실패를 가른다
+  - 컨트롤러는 `ResourceResponse.of(dto)` / `ResourcesResponse.of(list)`로 감싸서 돌려준다. 본문이 없으면 `void`. DTO를 그대로 반환하지 않는다 (`ResponseEnvelopeRuleTest`가 막는다)
+  - 페이징 목록은 `page`(`PageInfo`: number·size·numberOfElements·totalElements·totalPages·hasNext·hasPrevious, number는 1부터)가 `content` 옆에 붙는다
+  - 검색 조건(필터·검색어)을 받는 목록만 `ResourcesResponse.of(result, page, size, search)`로 실제 적용 조건(기본값을 채운 값)을 `search`에 돌려준다. `search`용 record는 `api`에 `XSearch`로 둔다
+- 오류: 규칙 위반은 `ApiException(ErrorCode.X)`로 던진다. 응답은 `GlobalExceptionHandler`가 `{"error": {code, message[, fieldErrors]}}`로 만든다. Spring Security의 401·403도 `SecurityErrorHandler`가 같은 핸들러로 넘긴다. 새 오류는 `ErrorCode`에 상태와 사용자용 문장을 함께 추가한다
 - 입력 형식(길이, 패턴)은 요청 record의 Bean Validation으로, DB 상태가 필요한 규칙은 서비스에서 검사한다. 유니크 중복은 미리 조회하지 말고 제약 위반을 잡아 `ErrorCode`로 바꾼다
 - CI 원문은 저장하지 않는다. `CiHasher`(HMAC-SHA256) 결과만 저장·비교한다
 - 줄바꿈과 들여쓰기는 Spring Java Format(`format`)에 맡긴다. 손으로 정렬하지 않는다 (record 컴포넌트 정렬 등은 `checkFormat`에서 걸린다)

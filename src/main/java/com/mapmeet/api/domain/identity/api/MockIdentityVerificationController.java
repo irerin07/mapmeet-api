@@ -1,6 +1,7 @@
 package com.mapmeet.api.domain.identity.api;
 
 import com.mapmeet.api.domain.identity.application.MockIdentityVerificationService;
+import com.mapmeet.api.global.response.ResourceResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -23,8 +24,9 @@ public class MockIdentityVerificationController {
 
 	@PostMapping("/api/auth/identity-verifications/mock")
 	@ResponseStatus(HttpStatus.CREATED)
-	public MockVerificationResponse verify(@Valid @RequestBody MockVerificationRequest request) {
-		return new MockVerificationResponse(this.mockIdentityVerificationService.verify(request.toIdentity()));
+	public ResourceResponse<MockVerificationResponse> verify(@Valid @RequestBody MockVerificationRequest request) {
+		return ResourceResponse
+			.of(new MockVerificationResponse(this.mockIdentityVerificationService.verify(request.toIdentity())));
 	}
 
 }

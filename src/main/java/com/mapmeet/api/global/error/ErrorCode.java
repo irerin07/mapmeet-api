@@ -6,7 +6,11 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
 
 	INVALID_REQUEST(HttpStatus.BAD_REQUEST, "요청 형식이 올바르지 않습니다."),
-	VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값을 다시 확인해 주세요."),
+	VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값을 다시 확인해 주세요."), UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+	ACCESS_DENIED(HttpStatus.FORBIDDEN, "권한이 없습니다."), NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 주소를 찾을 수 없습니다."),
+	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
+	UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 본문 형식입니다."),
+	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."),
 	PASSWORD_SAME_AS_EMAIL(HttpStatus.BAD_REQUEST, "비밀번호는 이메일과 다르게 정해 주세요."),
 	IDENTITY_VERIFICATION_NOT_FOUND(HttpStatus.BAD_REQUEST, "본인인증 정보를 찾을 수 없습니다. 본인인증을 다시 진행해 주세요."),
 	UNDERAGE(HttpStatus.FORBIDDEN, "만 19세 이상만 가입할 수 있습니다."),

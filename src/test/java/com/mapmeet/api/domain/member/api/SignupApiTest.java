@@ -47,7 +47,7 @@ class SignupApiTest extends IntegrationTestSupport {
 			.create(new MockIdentity("홍길동", Gender.FEMALE, LocalDate.of(1995, 3, 15), "01012345678"));
 
 		signup(verificationId, "andy@test.dev", "password123", "앤디").andExpect(status().isCreated())
-			.andExpect(jsonPath("$.memberId").isNumber());
+			.andExpect(jsonPath("$.content.resource.memberId").isNumber());
 
 		Map<String, Object> member = this.jdbcTemplate.queryForMap("select * from member where nickname = '앤디'");
 		assertThat(member.get("email")).isEqualTo("andy@test.dev");
@@ -65,8 +65,8 @@ class SignupApiTest extends IntegrationTestSupport {
 	@Test
 	void 없는_본인인증_ID로는_가입할_수_없다() throws Exception {
 		signup("mock-unknown", "andy@test.dev", "password123", "앤디").andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.code").value("IDENTITY_VERIFICATION_NOT_FOUND"))
-			.andExpect(jsonPath("$.message").isNotEmpty());
+			.andExpect(jsonPath("$.error.code").value("IDENTITY_VERIFICATION_NOT_FOUND"))
+			.andExpect(jsonPath("$.error.message").isNotEmpty());
 		assertThat(memberCount()).isZero();
 	}
 
@@ -76,7 +76,7 @@ class SignupApiTest extends IntegrationTestSupport {
 		String verificationId = verification(LocalDate.of(2008, 1, 5), "01000000001");
 
 		signup(verificationId, "young@test.dev", "password123", "미성년").andExpect(status().isForbidden())
-			.andExpect(jsonPath("$.code").value("UNDERAGE"));
+			.andExpect(jsonPath("$.error.code").value("UNDERAGE"));
 		assertThat(memberCount()).isZero();
 	}
 
@@ -94,7 +94,7 @@ class SignupApiTest extends IntegrationTestSupport {
 		String verificationId = verification(LocalDate.of(2008, 2, 29), "01000000003");
 
 		signup(verificationId, "leap@test.dev", "password123", "윤년생").andExpect(status().isForbidden())
-			.andExpect(jsonPath("$.code").value("UNDERAGE"));
+			.andExpect(jsonPath("$.error.code").value("UNDERAGE"));
 	}
 
 	@Test
@@ -113,7 +113,7 @@ class SignupApiTest extends IntegrationTestSupport {
 		// 같은 휴대폰 = 같은 사람(같은 CI). 이메일·닉네임을 바꿔도 막는다
 		signup(verification(ADULT_BIRTH, "01011112222"), "second@test.dev", "password123", "두번째")
 			.andExpect(status().isConflict())
-			.andExpect(jsonPath("$.code").value("ALREADY_REGISTERED"));
+			.andExpect(jsonPath("$.error.code").value("ALREADY_REGISTERED"));
 		assertThat(memberCount()).isOne();
 	}
 
@@ -124,7 +124,7 @@ class SignupApiTest extends IntegrationTestSupport {
 
 		signup(verification(ADULT_BIRTH, "01033334444"), "ANDY@test.dev", "password123", "다른사람")
 			.andExpect(status().isConflict())
-			.andExpect(jsonPath("$.code").value("DUPLICATE_EMAIL"));
+			.andExpect(jsonPath("$.error.code").value("DUPLICATE_EMAIL"));
 		assertThat(memberCount()).isOne();
 	}
 
@@ -135,7 +135,7 @@ class SignupApiTest extends IntegrationTestSupport {
 
 		signup(verification(ADULT_BIRTH, "01055556666"), "two@test.dev", "password123", "andy")
 			.andExpect(status().isConflict())
-			.andExpect(jsonPath("$.code").value("DUPLICATE_NICKNAME"));
+			.andExpect(jsonPath("$.error.code").value("DUPLICATE_NICKNAME"));
 		assertThat(memberCount()).isOne();
 	}
 
@@ -154,7 +154,7 @@ class SignupApiTest extends IntegrationTestSupport {
 		restrictRejoin(verificationId, this.clock.now().plusSeconds(1));
 
 		signup(verificationId, "back@test.dev", "password123", "돌아옴").andExpect(status().isForbidden())
-			.andExpect(jsonPath("$.code").value("REJOIN_RESTRICTED"));
+			.andExpect(jsonPath("$.error.code").value("REJOIN_RESTRICTED"));
 		assertThat(memberCount()).isZero();
 	}
 
@@ -176,7 +176,7 @@ class SignupApiTest extends IntegrationTestSupport {
 
 		signup(verification(ADULT_BIRTH, "01099990000"), "bad2@test.dev", "password123", "다시옴")
 			.andExpect(status().isForbidden())
-			.andExpect(jsonPath("$.code").value("REJOIN_RESTRICTED"));
+			.andExpect(jsonPath("$.error.code").value("REJOIN_RESTRICTED"));
 	}
 
 	@Test

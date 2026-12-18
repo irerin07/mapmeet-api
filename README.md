@@ -44,17 +44,50 @@ docker compose up -d
 
 ## API
 
-오류 응답은 모두 `{"code": "...", "message": "..."}` 모양이다. 입력값 오류(`VALIDATION_FAILED`)는 `fieldErrors: [{field, message}]`가 붙는다.
+### 응답 형식
 
-목록 API의 페이징은 쿼리 파라미터 `page`(1부터, 기본 1)와 `size`(기본 20, 최대 100)로 한다. 범위를 벗어나면 `VALIDATION_FAILED` 400, 숫자가 아니면 `INVALID_REQUEST` 400이다.
+성공 응답은 모두 `content` 아래에 담긴다. 단건은 `resource`, 목록은 `resources`다.
+
+```json
+{"content": {"resource": {"memberId": 1}}}
+{"content": {"resources": [{"id": 1, "code": "FOOD", "name": "맛집"}]}}
+```
+
+페이징 목록은 `content` 옆에 `page`가, 검색 조건을 받는 목록은 `search`(기본값까지 채운 실제 적용 조건)가 붙는다. 둘 다 해당하지 않으면 빠진다.
+
+```json
+{
+  "content": {"resources": [...]},
+  "search": {"keyword": "감자탕"},
+  "page": {"number": 2, "size": 20, "numberOfElements": 20, "totalElements": 734, "totalPages": 37, "hasNext": true, "hasPrevious": true}
+}
+```
+
+목록 API의 페이징은 쿼리 파라미터 `page`(1부터, 기본 1)와 `size`(기본 20, 최대 100)로 한다. 범위를 벗어나면 `VALIDATION_FAILED` 400, 숫자가 아니면 `INVALID_REQUEST` 400이다. `page.number`도 1부터 센다.
+
+오류 응답은 모두 `error` 아래에 담긴다. 입력값 오류(`VALIDATION_FAILED`)는 `fieldErrors`가 붙는다. 성공 응답과 오류 응답은 최상위 키(`content` / `error`)로 구분한다.
+
+```json
+{"error": {"code": "VALIDATION_FAILED", "message": "입력값을 다시 확인해 주세요.", "fieldErrors": [{"field": "size", "message": "size는 1부터 100 사이여야 합니다."}]}}
+```
+
+| 상태 | code | 언제 |
+|---|---|---|
+| 400 | `INVALID_REQUEST`, `VALIDATION_FAILED` | 본문·파라미터를 읽을 수 없음 / 입력값 규칙 위반 |
+| 401 | `UNAUTHORIZED` | 토큰이 없거나 잘못됨 |
+| 403 | `ACCESS_DENIED` | 권한 없음 |
+| 404 | `NOT_FOUND` | 없는 주소 |
+| 405 | `METHOD_NOT_ALLOWED` | 받지 않는 HTTP 메서드 |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | JSON이 아닌 본문 |
+| 500 | `INTERNAL_ERROR` | 예상 못 한 오류 (내부 메시지는 응답에 드러내지 않음) |
 
 ### 회원가입
 
 1. `POST /api/auth/identity-verifications/mock` (프로토타입용 가짜 본인인증)
-   `{"realName", "gender": "MALE|FEMALE", "birthDate": "1995-03-15", "phoneNumber": "01012345678"}` → `201 {"identityVerificationId"}`
+   `{"realName", "gender": "MALE|FEMALE", "birthDate": "1995-03-15", "phoneNumber": "01012345678"}` → `201 {"content": {"resource": {"identityVerificationId"}}}`
    같은 휴대폰 번호는 같은 사람(같은 CI)으로 본다. 결과는 메모리에만 있어 서버를 다시 켜면 사라진다.
 2. `POST /api/auth/signup`
-   `{"identityVerificationId", "email", "password", "nickname"}` → `201 {"memberId"}`
+   `{"identityVerificationId", "email", "password", "nickname"}` → `201 {"content": {"resource": {"memberId"}}}`
    실명·성별·생년월일·CI는 본인인증 결과에서만 가져온다.
 
 | 규칙 | 오류 코드 |
@@ -139,8 +172,10 @@ git config core.hooksPath .githooks
 com.mapmeet.api
 ├── global
 │   ├── config      Querydsl, Security, Clock 설정
-│   ├── security    JWT 발급·검증, 인증 필터
+│   ├── security    JWT 발급·검증, 인증 필터, 401·403 응답 연결
 │   ├── error       공통 오류 응답 (ErrorCode, ApiException, GlobalExceptionHandler)
+│   ├── response    공통 성공 응답 (ResourceResponse, ResourcesResponse, PageInfo)
+│   ├── paging      페이징 상수·offset 계산, PagedResult
 │   └── common      생성·수정 시각 공통 컬럼
 └── domain
     ├── member      회원가입, 회원, 리프레시 토큰, 재가입 제한, 탈퇴 회원 보관
