@@ -148,9 +148,9 @@ com.mapmeet.api
     │   └── repository    MemberRepository, RejoinRestrictionRepository
     ├── identity    본인인증
     │   ├── api           mock 본인인증 API
-    │   ├── application   IdentityVerificationClient(인터페이스), VerifiedIdentity, CiHasher
+    │   ├── application   IdentityVerificationClient·MockIdentityIssuer(인터페이스), mock 인증 서비스, CiHasher
     │   └── infra         mock 구현체 (실제 업체 연동 시 여기만 바꾼다)
-    ├── category    카테고리 (api, domain, repository)
+    ├── category    카테고리 (api, application, domain, repository)
     ├── place       장소 (공공데이터)
     ├── meeting     모임, 참가, 방장 취소 요청·투표
     ├── chat        채팅 메시지
@@ -166,7 +166,7 @@ com.mapmeet.api
 | `repository` | Spring Data·Querydsl 리포지토리 |
 | `infra` | 외부 연동 구현체 |
 
-의존 방향은 `api → application → domain`, `application → repository → domain`이다. `domain`은 다른 계층을 알지 못한다.
+레이어는 건너뛰지 않는다: Controller(`api`) → Service(`application`) → Repository(`repository`). 컨트롤러는 리포지토리와 `infra` 구현체를 직접 쓰지 않고, 서비스는 `api`와 `infra`를 모른다(외부 연동은 `application`의 인터페이스를 `infra`가 구현). `domain`은 다른 계층을 알지 못한다. 이 규칙은 `LayerDependencyTest`(ArchUnit)가 빌드 때마다 검사한다.
 
 ### 엔티티 매핑 원칙
 

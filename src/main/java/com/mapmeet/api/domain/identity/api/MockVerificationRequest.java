@@ -2,7 +2,7 @@ package com.mapmeet.api.domain.identity.api;
 
 import java.time.LocalDate;
 
-import com.mapmeet.api.domain.identity.infra.MockIdentity;
+import com.mapmeet.api.domain.identity.application.MockIdentity;
 import com.mapmeet.api.domain.member.domain.Gender;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

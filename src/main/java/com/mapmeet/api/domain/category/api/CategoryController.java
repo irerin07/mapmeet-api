@@ -2,10 +2,9 @@ package com.mapmeet.api.domain.category.api;
 
 import java.util.List;
 
-import com.mapmeet.api.domain.category.repository.CategoryQueryRepository;
+import com.mapmeet.api.domain.category.application.CategoryService;
 import lombok.RequiredArgsConstructor;
 
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -15,12 +14,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class CategoryController {
 
-	private final CategoryQueryRepository categoryQueryRepository;
+	private final CategoryService categoryService;
 
 	@GetMapping
-	@Transactional(readOnly = true)
 	public List<CategoryResponse> list() {
-		return this.categoryQueryRepository.findActiveRoots().stream().map(CategoryResponse::from).toList();
+		return this.categoryService.findActiveRoots().stream().map(CategoryResponse::from).toList();
 	}
 
 }

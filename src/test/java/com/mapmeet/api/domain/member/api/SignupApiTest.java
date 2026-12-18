@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 import java.util.Map;
 
 import com.mapmeet.api.domain.identity.application.CiHasher;
-import com.mapmeet.api.domain.identity.infra.MockIdentity;
+import com.mapmeet.api.domain.identity.application.MockIdentity;
 import com.mapmeet.api.domain.identity.infra.MockIdentityVerificationClient;
 import com.mapmeet.api.domain.member.domain.Gender;
 import com.mapmeet.api.support.IntegrationTestSupport;
