@@ -76,6 +76,11 @@
 - 시간: 규칙에 쓰는 "지금"은 반드시 주입받은 `Clock`에서 가져온다 (`LocalDateTime.now(clock)`). `LocalDateTime.now()` 직접 호출 금지. 시간대는 Asia/Seoul
 - 승인 인원(`approved_count`)처럼 동시성이 걸린 값은 조건부 UPDATE로 바꾼다 (읽고 더해서 저장하지 않는다)
 - 조회 API에서 엔티티를 그대로 반환하지 않는다. 응답은 record DTO로 만든다
+- 페이징: Spring Data의 `Pageable`(·`PageRequest`·`Page`·`Slice`)을 쓰지 않는다. 컨트롤러는 `page`와 `size`를 각각 `int`로 받고, 서비스·리포지토리에도 int 그대로 넘긴다
+  - `page`는 1부터, `size`는 기본 20·최대 100. 범위를 벗어나면 400 `VALIDATION_FAILED`, 숫자가 아니면 400 `INVALID_REQUEST`
+  - 상수·메시지·`offset(page, size)`은 `global.paging.Paging`에 있다. 파라미터 선언은 `Paging`의 Javadoc 예시를 그대로 쓴다
+  - 쿼리에서는 `.offset(Paging.offset(page, size)).limit(size)`로 자른다
+  - `PagingRuleTest`(ArchUnit)가 Spring Data 페이징 타입 사용을 막는다
 - 요청·응답 DTO는 컨트롤러 안에 중첩하지 않고 `api` 패키지에 파일 하나씩 둔다 (`SignupRequest`, `SignupResponse`). 요청을 커맨드·도메인 값으로 바꾸는 메서드(`toCommand()`)는 DTO에 package-private으로 둔다. 다른 타입 안에 record·클래스를 중첩하지 않는다
 - 개인정보(실명, 생년월일, 이메일, CI)는 로그에 남기지 않는다
 - 오류: 규칙 위반은 `ApiException(ErrorCode.X)`로 던진다. 응답은 `GlobalExceptionHandler`가 `{code, message[, fieldErrors]}`로 만든다. 새 오류는 `ErrorCode`에 상태와 사용자용 문장을 함께 추가한다
