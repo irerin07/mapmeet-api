@@ -2,7 +2,6 @@ package com.mapmeet.api.domain.category.api;
 
 import java.util.List;
 
-import com.mapmeet.api.domain.category.domain.Category;
 import com.mapmeet.api.domain.category.repository.CategoryQueryRepository;
 import lombok.RequiredArgsConstructor;
 
@@ -18,16 +17,10 @@ public class CategoryController {
 
 	private final CategoryQueryRepository categoryQueryRepository;
 
-	public record CategoryResponse(Long id, String code, String name) {
-		static CategoryResponse from(Category category) {
-			return new CategoryResponse(category.getId(), category.getCode(), category.getName());
-		}
-	}
-
 	@GetMapping
 	@Transactional(readOnly = true)
 	public List<CategoryResponse> list() {
-		return categoryQueryRepository.findActiveRoots().stream().map(CategoryResponse::from).toList();
+		return this.categoryQueryRepository.findActiveRoots().stream().map(CategoryResponse::from).toList();
 	}
 
 }
