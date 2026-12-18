@@ -63,6 +63,9 @@
 - 승인 인원(`approved_count`)처럼 동시성이 걸린 값은 조건부 UPDATE로 바꾼다 (읽고 더해서 저장하지 않는다)
 - 조회 API에서 엔티티를 그대로 반환하지 않는다. 응답은 record DTO로 만든다
 - 개인정보(실명, 생년월일, 이메일, CI)는 로그에 남기지 않는다
+- 오류: 규칙 위반은 `ApiException(ErrorCode.X)`로 던진다. 응답은 `GlobalExceptionHandler`가 `{code, message[, fieldErrors]}`로 만든다. 새 오류는 `ErrorCode`에 상태와 사용자용 문장을 함께 추가한다
+- 입력 형식(길이, 패턴)은 요청 record의 Bean Validation으로, DB 상태가 필요한 규칙은 서비스에서 검사한다. 유니크 중복은 미리 조회하지 말고 제약 위반을 잡아 `ErrorCode`로 바꾼다
+- CI 원문은 저장하지 않는다. `CiHasher`(HMAC-SHA256) 결과만 저장·비교한다
 
 ## 테스트 규칙
 
