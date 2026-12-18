@@ -1,6 +1,6 @@
 package com.mapmeet.api.support;
 
-import com.mapmeet.api.config.QuerydslConfig;
+import com.mapmeet.api.global.config.QuerydslConfig;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 
