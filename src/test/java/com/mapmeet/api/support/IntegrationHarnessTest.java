@@ -6,11 +6,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Duration;
 
-import com.mapmeet.api.domain.meeting.Meeting;
-import com.mapmeet.api.domain.meeting.MeetingStatus;
-import com.mapmeet.api.domain.meeting.ParticipationStatus;
-import com.mapmeet.api.domain.member.Member;
-import com.mapmeet.api.domain.member.MemberRole;
+import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
+import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
+import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.domain.member.domain.MemberRole;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;

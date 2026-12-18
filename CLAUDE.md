@@ -55,7 +55,15 @@
 
 ## 코드 규칙
 
-- 패키지: `domain/<도메인>` 아래에 엔티티·enum·리포지토리·서비스·API를 함께 둔다. 설정은 `config`, 인증은 `security`
+- 패키지: 도메인으로 먼저 나누고, 도메인 안은 역할별 하위 패키지로 나눈다 (`domain/<도메인>/<계층>`). 필요한 계층만 만든다
+  - `api`: 컨트롤러, 요청·응답 record
+  - `application`: 서비스(유스케이스), 커맨드, 외부 연동 인터페이스
+  - `domain`: 엔티티, enum, 값 객체, 컨버터
+  - `repository`: Spring Data·Querydsl 리포지토리
+  - `infra`: 외부 연동 구현체 (예: 본인인증 mock)
+  - 도메인을 가리지 않는 것은 `global/` 아래에 둔다: `config`, `security`, `error`, `common`(공통 엔티티 컬럼)
+- 의존 방향은 `api → application → domain`, `application → repository → domain`. `domain`은 다른 계층을 알지 못한다
+- 테스트는 대상 클래스와 같은 패키지에 둔다 (API 테스트는 `domain/<도메인>/api`)
 - 엔티티: setter 금지. 생성은 빌더나 정적 팩터리, 상태 변경은 규칙 이름을 딴 메서드(`approve()`, `cancel(now)`)로 한다
 - 연관관계는 `@ManyToOne(fetch = LAZY)` 단방향이 기본이다. 컬렉션 매핑은 꼭 필요할 때만 추가한다
 - enum 컬럼은 `@Enumerated(STRING)` + 스키마와 같은 `columnDefinition`

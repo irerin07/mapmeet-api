@@ -2,8 +2,8 @@ package com.mapmeet.api.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.mapmeet.api.domain.meeting.Meeting;
-import com.mapmeet.api.domain.meeting.QMeeting;
+import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.QMeeting;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import org.junit.jupiter.api.Test;
 

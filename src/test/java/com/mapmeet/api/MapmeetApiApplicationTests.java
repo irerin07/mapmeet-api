@@ -5,12 +5,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.mapmeet.api.domain.category.Category;
-import com.mapmeet.api.domain.category.CategoryQueryRepository;
-import com.mapmeet.api.security.JwtTokenProvider;
+import com.mapmeet.api.domain.category.domain.Category;
+import com.mapmeet.api.domain.category.repository.CategoryQueryRepository;
+import com.mapmeet.api.global.security.JwtTokenProvider;
 import com.mapmeet.api.support.IntegrationTestSupport;
-
 import org.junit.jupiter.api.Test;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;

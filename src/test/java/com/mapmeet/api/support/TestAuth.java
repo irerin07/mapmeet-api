@@ -1,7 +1,7 @@
 package com.mapmeet.api.support;
 
-import com.mapmeet.api.domain.member.Member;
-import com.mapmeet.api.security.JwtTokenProvider;
+import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.global.security.JwtTokenProvider;
 
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 

@@ -1,10 +1,11 @@
 package com.mapmeet.api.support;
 
+import org.testcontainers.mysql.MySQLContainer;
+import org.testcontainers.utility.DockerImageName;
+
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
-import org.testcontainers.mysql.MySQLContainer;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * 테스트용 MySQL 8.4. 운영과 같은 utf8mb4 설정을 쓰고, 트리거·프로시저 생성을 허용한다. 컨테이너는 static 하나라서 테스트 컨텍스트가

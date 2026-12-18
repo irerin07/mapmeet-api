@@ -131,22 +131,42 @@ git config core.hooksPath .githooks
 
 ## 패키지 구조
 
+도메인으로 먼저 나누고, 도메인 안은 역할별 하위 패키지로 나눈다. 필요한 계층만 만든다.
+
 ```
 com.mapmeet.api
-├── config      Querydsl, Security, Clock 설정
-├── security    JWT 발급·검증, 인증 필터
-├── common      공통 오류 응답 (ErrorCode, ApiException)
+├── global
+│   ├── config      Querydsl, Security, Clock 설정
+│   ├── security    JWT 발급·검증, 인증 필터
+│   ├── error       공통 오류 응답 (ErrorCode, ApiException, GlobalExceptionHandler)
+│   └── common      생성·수정 시각 공통 컬럼
 └── domain
-    ├── common    생성·수정 시각 공통 컬럼
-    ├── identity  본인인증 인터페이스, 프로토타입용 mock, CI 해시
-    ├── member    회원가입, 회원, 리프레시 토큰, 재가입 제한, 탈퇴 회원 보관
-    ├── category  카테고리 (Querydsl 리포지토리, API 포함)
-    ├── place     장소 (공공데이터)
-    ├── meeting   모임, 참가, 방장 취소 요청·투표
-    ├── chat      채팅 메시지
-    ├── sanction  위반 원장, 제재
-    └── report    신고·이의 제기
+    ├── member      회원가입, 회원, 리프레시 토큰, 재가입 제한, 탈퇴 회원 보관
+    │   ├── api           SignupController
+    │   ├── application   SignupService, SignupCommand
+    │   ├── domain        Member, RefreshToken, RejoinRestriction, enum
+    │   └── repository    MemberRepository, RejoinRestrictionRepository
+    ├── identity    본인인증
+    │   ├── api           mock 본인인증 API
+    │   ├── application   IdentityVerificationClient(인터페이스), VerifiedIdentity, CiHasher
+    │   └── infra         mock 구현체 (실제 업체 연동 시 여기만 바꾼다)
+    ├── category    카테고리 (api, domain, repository)
+    ├── place       장소 (공공데이터)
+    ├── meeting     모임, 참가, 방장 취소 요청·투표
+    ├── chat        채팅 메시지
+    ├── sanction    위반 원장, 제재
+    └── report      신고·이의 제기
 ```
+
+| 하위 패키지 | 담는 것 |
+|---|---|
+| `api` | 컨트롤러, 요청·응답 record |
+| `application` | 서비스(유스케이스), 커맨드, 외부 연동 인터페이스 |
+| `domain` | 엔티티, enum, 값 객체, 컨버터 |
+| `repository` | Spring Data·Querydsl 리포지토리 |
+| `infra` | 외부 연동 구현체 |
+
+의존 방향은 `api → application → domain`, `application → repository → domain`이다. `domain`은 다른 계층을 알지 못한다.
 
 ### 엔티티 매핑 원칙
 
