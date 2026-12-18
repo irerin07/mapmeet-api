@@ -68,13 +68,24 @@ Claude Code에서는 테스트 변경 없이 운영 코드를 고치려 하면 �
 
 Claude Code가 작업을 끝내려 하면 테스트 게이트(Stop 훅)가 `build`를 돌린다. 실패하면 종료를 막고 실패 목록을 돌려줘 전체가 통과할 때까지 고치게 한다. 코드 변경이 없으면 건너뛴다. 수정 루프는 코드 오류(테스트·컴파일·포맷)에만 최대 3번 돌고, 그 뒤에도 실패하면 멈추고 사용자에게 알린다. 환경 문제(Docker, 네트워크, 디스크, 파일 잠금, JDK)나 원인 불명 실패는 루프 없이 바로 알린다.
 
+## 브랜치 전략: Git Flow
+
+`main`(배포 버전, `vX.Y.Z` 태그) · `develop`(통합) · `feature/*` · `release/X.Y.Z` · `hotfix/X.Y.Z`를 쓴다. `main`과 `develop`에는 직접 커밋·push하지 않고, 모든 합치기는 GitHub PR의 병합 커밋으로 한다. 자세한 규칙은 `CLAUDE.md`의 "Git: 기본 Git Flow"에 있다.
+
+```powershell
+git switch -c feature/<기능> develop
+# 작업, 커밋
+git push -u origin feature/<기능>
+gh pr create --base develop
+```
+
 ## 개발 자동화
 
 | 장치 | 하는 일 |
 |---|---|
 | Spring Java Format | `.\gradlew.bat format`으로 정리, `build`가 포맷을 검사 |
-| pre-commit 훅 (`.githooks/`) | 커밋 전 포맷 검사, 커밋된 마이그레이션 수정·삭제 차단 |
-| GitHub Actions (`.github/workflows/ci.yml`) | main push와 PR마다 `build` 실행, 실패하면 테스트 리포트 첨부 |
+| git 훅 (`.githooks/`) | pre-commit: 브랜치 규칙(main·develop 직접 커밋 금지, 이름 규칙), 포맷 검사, 커밋된 마이그레이션 수정·삭제 차단. pre-push: main·develop 직접 push 차단 |
+| GitHub Actions (`.github/workflows/ci.yml`) | main·develop push와 모든 PR마다 `build` 실행, 실패하면 테스트 리포트 첨부 |
 | Claude Code (`CLAUDE.md`, `.claude/`) | 작업 규칙, 커밋된 마이그레이션 수정·강제 push·볼륨 삭제를 막는 훅, TDD 훅, 테스트 게이트, `/tdd`·`/verify`·`/new-migration` 스킬, `rule-reviewer` 검토 에이전트 |
 
 새로 클론했으면 훅을 한 번 켠다:
