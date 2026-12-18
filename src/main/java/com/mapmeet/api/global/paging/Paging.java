@@ -38,4 +38,9 @@ public final class Paging {
 		return (long) (page - FIRST_PAGE) * size;
 	}
 
+	/** 다음 페이지가 있는지 알기 위해 쿼리에서 가져올 개수 (size + 1). 결과는 PagedResult.fromFetched로 넘긴다 */
+	public static int fetchSize(int size) {
+		return size + 1;
+	}
+
 }

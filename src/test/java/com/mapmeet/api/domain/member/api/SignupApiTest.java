@@ -47,7 +47,7 @@ class SignupApiTest extends IntegrationTestSupport {
 			.create(new MockIdentity("홍길동", Gender.FEMALE, LocalDate.of(1995, 3, 15), "01012345678"));
 
 		signup(verificationId, "andy@test.dev", "password123", "앤디").andExpect(status().isCreated())
-			.andExpect(jsonPath("$.content.resource.memberId").isNumber());
+			.andExpect(jsonPath("$.data.memberId").isNumber());
 
 		Map<String, Object> member = this.jdbcTemplate.queryForMap("select * from member where nickname = '앤디'");
 		assertThat(member.get("email")).isEqualTo("andy@test.dev");

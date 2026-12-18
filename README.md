@@ -46,26 +46,23 @@ docker compose up -d
 
 ### 응답 형식
 
-성공 응답은 모두 `content` 아래에 담긴다. 단건은 `resource`, 목록은 `resources`다.
+성공 응답은 모두 `data` 아래에 담긴다. 단건은 객체, 목록은 배열이다.
 
 ```json
-{"content": {"resource": {"memberId": 1}}}
-{"content": {"resources": [{"id": 1, "code": "FOOD", "name": "맛집"}]}}
+{"data": {"memberId": 1}}
+{"data": [{"id": 1, "code": "FOOD", "name": "맛집"}]}
 ```
 
-페이징 목록은 `content` 옆에 `page`가, 검색 조건을 받는 목록은 `search`(기본값까지 채운 실제 적용 조건)가 붙는다. 둘 다 해당하지 않으면 빠진다.
+페이징 목록은 `data` 옆에 `page`가 붙는다. 기본은 다음 페이지가 있는지(`hasNext`)만 알린다. 전체 개수(`totalElements`)는 페이지 번호 버튼처럼 꼭 필요한 화면의 API에만 붙는다 (count 쿼리가 한 번 더 들기 때문).
 
 ```json
-{
-  "content": {"resources": [...]},
-  "search": {"keyword": "감자탕"},
-  "page": {"number": 2, "size": 20, "numberOfElements": 20, "totalElements": 734, "totalPages": 37, "hasNext": true, "hasPrevious": true}
-}
+{"data": [...], "page": {"number": 2, "size": 20, "hasNext": true}}
+{"data": [...], "page": {"number": 2, "size": 20, "hasNext": true, "totalElements": 734}}
 ```
 
 목록 API의 페이징은 쿼리 파라미터 `page`(1부터, 기본 1)와 `size`(기본 20, 최대 100)로 한다. 범위를 벗어나면 `VALIDATION_FAILED` 400, 숫자가 아니면 `INVALID_REQUEST` 400이다. `page.number`도 1부터 센다.
 
-오류 응답은 모두 `error` 아래에 담긴다. 입력값 오류(`VALIDATION_FAILED`)는 `fieldErrors`가 붙는다. 성공 응답과 오류 응답은 최상위 키(`content` / `error`)로 구분한다.
+오류 응답은 모두 `error` 아래에 담긴다. 입력값 오류(`VALIDATION_FAILED`)는 `fieldErrors`가 붙는다. 성공·실패는 HTTP 상태 코드로 판단한다 (`data` / `error` 키는 상태 코드와 항상 짝이 맞는다).
 
 ```json
 {"error": {"code": "VALIDATION_FAILED", "message": "입력값을 다시 확인해 주세요.", "fieldErrors": [{"field": "size", "message": "size는 1부터 100 사이여야 합니다."}]}}
@@ -84,10 +81,10 @@ docker compose up -d
 ### 회원가입
 
 1. `POST /api/auth/identity-verifications/mock` (프로토타입용 가짜 본인인증)
-   `{"realName", "gender": "MALE|FEMALE", "birthDate": "1995-03-15", "phoneNumber": "01012345678"}` → `201 {"content": {"resource": {"identityVerificationId"}}}`
+   `{"realName", "gender": "MALE|FEMALE", "birthDate": "1995-03-15", "phoneNumber": "01012345678"}` → `201 {"data": {"identityVerificationId"}}`
    같은 휴대폰 번호는 같은 사람(같은 CI)으로 본다. 결과는 메모리에만 있어 서버를 다시 켜면 사라진다.
 2. `POST /api/auth/signup`
-   `{"identityVerificationId", "email", "password", "nickname"}` → `201 {"content": {"resource": {"memberId"}}}`
+   `{"identityVerificationId", "email", "password", "nickname"}` → `201 {"data": {"memberId"}}`
    실명·성별·생년월일·CI는 본인인증 결과에서만 가져온다.
 
 | 규칙 | 오류 코드 |
@@ -174,8 +171,8 @@ com.mapmeet.api
 │   ├── config      Querydsl, Security, Clock 설정
 │   ├── security    JWT 발급·검증, 인증 필터, 401·403 응답 연결
 │   ├── error       공통 오류 응답 (ErrorCode, ApiException, GlobalExceptionHandler)
-│   ├── response    공통 성공 응답 (ResourceResponse, ResourcesResponse, PageInfo)
-│   ├── paging      페이징 상수·offset 계산, PagedResult
+│   ├── response    공통 성공 응답 (ApiResponse)
+│   ├── paging      페이징 상수·offset 계산, PagedResult, PageInfo
 │   └── common      생성·수정 시각 공통 컬럼
 └── domain
     ├── member      회원가입, 회원, 리프레시 토큰, 재가입 제한, 탈퇴 회원 보관

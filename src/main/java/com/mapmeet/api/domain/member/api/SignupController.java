@@ -1,7 +1,7 @@
 package com.mapmeet.api.domain.member.api;
 
 import com.mapmeet.api.domain.member.application.SignupService;
-import com.mapmeet.api.global.response.ResourceResponse;
+import com.mapmeet.api.global.response.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -19,8 +19,8 @@ public class SignupController {
 
 	@PostMapping("/api/auth/signup")
 	@ResponseStatus(HttpStatus.CREATED)
-	public ResourceResponse<SignupResponse> signup(@Valid @RequestBody SignupRequest request) {
-		return ResourceResponse.of(new SignupResponse(this.signupService.signup(request.toCommand())));
+	public ApiResponse<SignupResponse> signup(@Valid @RequestBody SignupRequest request) {
+		return ApiResponse.of(new SignupResponse(this.signupService.signup(request.toCommand())));
 	}
 
 }
