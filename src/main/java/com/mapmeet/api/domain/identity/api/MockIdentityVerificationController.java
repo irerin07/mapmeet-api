@@ -1,16 +1,7 @@
 package com.mapmeet.api.domain.identity.api;
 
-import java.time.LocalDate;
-
-import com.mapmeet.api.domain.identity.infra.MockIdentity;
 import com.mapmeet.api.domain.identity.infra.MockIdentityVerificationClient;
-import com.mapmeet.api.domain.member.domain.Gender;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Past;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
@@ -32,17 +23,7 @@ public class MockIdentityVerificationController {
 	@PostMapping("/api/auth/identity-verifications/mock")
 	@ResponseStatus(HttpStatus.CREATED)
 	public MockVerificationResponse verify(@Valid @RequestBody MockVerificationRequest request) {
-		String id = this.mockIdentityVerificationClient.create(new MockIdentity(request.realName().strip(),
-				request.gender(), request.birthDate(), request.phoneNumber()));
-		return new MockVerificationResponse(id);
-	}
-
-	public record MockVerificationRequest(@NotBlank @Size(max = 50) String realName, @NotNull Gender gender,
-			@NotNull @Past LocalDate birthDate, @NotNull @Pattern(regexp = "^010\\d{8}$",
-					message = "휴대폰 번호는 010으로 시작하는 숫자 11자리로 입력해 주세요.") String phoneNumber) {
-	}
-
-	public record MockVerificationResponse(String identityVerificationId) {
+		return new MockVerificationResponse(this.mockIdentityVerificationClient.create(request.toIdentity()));
 	}
 
 }

@@ -20,10 +20,10 @@ public class GlobalExceptionHandler {
 	/** @Valid 검사 실패. 어느 필드가 왜 틀렸는지 함께 알린다 */
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
-		List<ErrorResponse.FieldError> fieldErrors = ex.getBindingResult()
+		List<FieldErrorResponse> fieldErrors = ex.getBindingResult()
 			.getFieldErrors()
 			.stream()
-			.map((error) -> new ErrorResponse.FieldError(error.getField(), error.getDefaultMessage()))
+			.map((error) -> new FieldErrorResponse(error.getField(), error.getDefaultMessage()))
 			.toList();
 		return respond(ErrorResponse.of(ErrorCode.VALIDATION_FAILED, fieldErrors), ErrorCode.VALIDATION_FAILED);
 	}
