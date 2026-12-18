@@ -2,15 +2,25 @@ package com.mapmeet.api.global.error;
 
 import java.util.List;
 
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-/** 예외를 ErrorResponse 형식으로 바꾼다 */
+/**
+ * 예외를 ErrorResponse 형식으로 바꾼다. Spring Security의 401·403도 SecurityErrorHandler를 거쳐 여기로 온다
+ */
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -57,6 +67,44 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
 	ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
 		return respond(ErrorResponse.of(ErrorCode.INVALID_REQUEST), ErrorCode.INVALID_REQUEST);
+	}
+
+	/** 토큰이 없거나 잘못된 요청 */
+	@ExceptionHandler(AuthenticationException.class)
+	ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex) {
+		return respond(ErrorResponse.of(ErrorCode.UNAUTHORIZED), ErrorCode.UNAUTHORIZED);
+	}
+
+	/** 로그인했지만 권한이 없는 요청 */
+	@ExceptionHandler(AccessDeniedException.class)
+	ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
+		return respond(ErrorResponse.of(ErrorCode.ACCESS_DENIED), ErrorCode.ACCESS_DENIED);
+	}
+
+	/** 없는 주소 */
+	@ExceptionHandler(NoResourceFoundException.class)
+	ResponseEntity<ErrorResponse> handleNotFound(NoResourceFoundException ex) {
+		return respond(ErrorResponse.of(ErrorCode.NOT_FOUND), ErrorCode.NOT_FOUND);
+	}
+
+	/** 주소는 있지만 그 HTTP 메서드는 받지 않는다 */
+	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+	ResponseEntity<ErrorResponse> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex) {
+		return respond(ErrorResponse.of(ErrorCode.METHOD_NOT_ALLOWED), ErrorCode.METHOD_NOT_ALLOWED);
+	}
+
+	/** JSON이 아닌 본문 형식 */
+	@ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+	ResponseEntity<ErrorResponse> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex) {
+		return respond(ErrorResponse.of(ErrorCode.UNSUPPORTED_MEDIA_TYPE), ErrorCode.UNSUPPORTED_MEDIA_TYPE);
+	}
+
+	/** 예상 못 한 오류. 내부 메시지는 로그에만 남기고 응답에는 드러내지 않는다 */
+	@ExceptionHandler(Exception.class)
+	ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {
+		log.error("처리하지 못한 예외", ex);
+
+		return respond(ErrorResponse.of(ErrorCode.INTERNAL_ERROR), ErrorCode.INTERNAL_ERROR);
 	}
 
 	private static ResponseEntity<ErrorResponse> respond(ErrorResponse body, ErrorCode errorCode) {

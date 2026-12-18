@@ -23,11 +23,11 @@ class MockIdentityVerificationApiTest extends IntegrationTestSupport {
 	@Test
 	void 가짜_본인인증으로_받은_ID로_가입할_수_있다() throws Exception {
 		String response = verify("홍길동", "FEMALE", "1995-03-15", "01012345678").andExpect(status().isCreated())
-			.andExpect(jsonPath("$.identityVerificationId").isString())
+			.andExpect(jsonPath("$.content.resource.identityVerificationId").isString())
 			.andReturn()
 			.getResponse()
 			.getContentAsString();
-		String verificationId = JsonPath.read(response, "$.identityVerificationId");
+		String verificationId = JsonPath.read(response, "$.content.resource.identityVerificationId");
 
 		this.mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON).content("""
 				{"identityVerificationId": "%s", "email": "andy@test.dev", "password": "password123", "nickname": "앤디"}
@@ -38,14 +38,14 @@ class MockIdentityVerificationApiTest extends IntegrationTestSupport {
 	@ValueSource(strings = { "0101234567", "02012345678", "010-1234-5678" })
 	void 휴대폰_번호는_010으로_시작하는_숫자_11자리여야_한다(String phoneNumber) throws Exception {
 		verify("홍길동", "FEMALE", "1995-03-15", phoneNumber).andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.fieldErrors[0].field").value("phoneNumber"));
+			.andExpect(jsonPath("$.error.fieldErrors[0].field").value("phoneNumber"));
 	}
 
 	@Test
 	void 생년월일은_오늘_이전이어야_한다() throws Exception {
 		// 기준일 2027-01-04
 		verify("홍길동", "FEMALE", "2027-01-05", "01012345678").andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.fieldErrors[0].field").value("birthDate"));
+			.andExpect(jsonPath("$.error.fieldErrors[0].field").value("birthDate"));
 	}
 
 	@Test
@@ -59,13 +59,13 @@ class MockIdentityVerificationApiTest extends IntegrationTestSupport {
 	@Test
 	void 실명이_비어_있으면_인증할_수_없다() throws Exception {
 		verify(" ", "MALE", "1995-03-15", "01012345678").andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.fieldErrors[0].field").value("realName"));
+			.andExpect(jsonPath("$.error.fieldErrors[0].field").value("realName"));
 	}
 
 	@Test
 	void 성별_값이_틀리면_400으로_알린다() throws Exception {
 		verify("홍길동", "UNKNOWN", "1995-03-15", "01012345678").andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+			.andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
 	}
 
 	private ResultActions verify(String realName, String gender, String birthDate, String phoneNumber)
