@@ -9,6 +9,9 @@
 - Docker가 꺼져 있으면 테스트를 돌릴 수 없으므로 막지 않고 사용자에게 알린다.
 - 실패 후 코드를 바꾸지 않고 다시 끝내려 하면(테스트가 틀렸거나 사용자 결정이 필요한 경우) 종료를 허용하고 경고만 띄운다.
 - 수정 시도는 최대 MAX_ATTEMPTS번(기본 3번)이다. 세 번째 수정 뒤에도 실패하면 루프를 멈추고 사용자에게 알린다.
+- 실패가 기능·로직·알고리즘(코드) 오류가 아니면 루프에 넣지 않고 바로 사용자에게 알린다.
+    · 환경 문제: Docker/Testcontainers, 네트워크, 디스크, 파일 잠금, JDK, 권한 등 → Claude가 코드로 고칠 수 없다
+    · 원인 불명: 실패한 테스트·컴파일 오류·포맷 오류 중 무엇도 확인되지 않음 → 추측으로 코드를 고치지 않는다
 """
 import glob
 import hashlib
@@ -16,6 +19,7 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -87,9 +91,12 @@ if data.get("stop_hook_active") and last.get("failed_fingerprint") == fingerprin
 if subprocess.run(["docker", "info"], capture_output=True).returncode != 0:
     emit({"systemMessage": "테스트 게이트: Docker가 꺼져 있어 테스트를 확인하지 못했습니다. Docker Desktop을 켜고 다시 확인하세요."})
 
-# 4. 전체 빌드 (포맷 검사 + 컴파일 + 테스트)
+# 4. 전체 빌드 (포맷 검사 + 컴파일 + 테스트). --continue로 실패를 한 번에 모은다.
+#    이전 실행의 테스트 결과가 남아 있으면 컴파일 실패 때 옛 실패를 보고하게 되므로 먼저 지운다.
+results_dir = os.path.join(root, "build", "test-results", "test")
+shutil.rmtree(results_dir, ignore_errors=True)
 gradlew = os.path.join(root, "gradlew.bat") if os.name == "nt" else "./gradlew"
-build = subprocess.run([gradlew, "build", "--console=plain"], cwd=root, capture_output=True,
+build = subprocess.run([gradlew, "build", "--continue", "--console=plain"], cwd=root, capture_output=True,
                        text=True, encoding="utf-8", errors="replace")
 if build.returncode == 0:
     state["green_fingerprint"] = fingerprint
@@ -97,23 +104,66 @@ if build.returncode == 0:
     save_state(state)
     sys.exit(0)
 
-# 5. 실패 요약: 실패한 테스트, 컴파일 오류, 포맷 오류
-lines = []
-for report in sorted(glob.glob(os.path.join(root, "build", "test-results", "test", "*.xml"))):
+output = build.stdout + build.stderr
+reports = []
+for report in sorted(glob.glob(os.path.join(results_dir, "*.xml"))):
     with open(report, encoding="utf-8") as f:
-        xml = f.read()
+        reports.append(f.read())
+# 환경 문제는 실패 메시지·스택 트레이스와 Gradle 출력에서만 찾는다. 테스트의 일반 로그(system-out/err)에는
+# "Found Docker environment ..." 같은 정상 메시지가 있어 잘못 걸리기 때문이다.
+failures_only = [re.sub(r"<system-(?:out|err)>.*?</system-(?:out|err)>", "", xml, flags=re.S) for xml in reports]
+everything = output + "\n".join(failures_only)
+
+# 5. 코드 오류가 아닌 실패(환경 문제)는 루프 없이 바로 사용자에게 알린다
+#    (분류, 찾을 문구, 사용자가 할 일). 위에서부터 먼저 맞는 것을 쓴다.
+ENVIRONMENT = [
+    ("Docker·Testcontainers", r"Could not find a valid Docker environment|Cannot connect to the Docker daemon|"
+     r"ContainerLaunchException|ContainerFetchException|DockerClientException|toomanyrequests",
+     "Docker Desktop이 켜져 있는지, 이미지를 받을 수 있는지 확인하세요."),
+    ("네트워크", r"UnknownHostException|Could not (?:GET|HEAD|resolve) '?https?://|Connect(?:ion)? timed out|Read timed out|"
+     r"SSLHandshakeException|PKIX path building failed|Network is unreachable",
+     "인터넷 연결이나 프록시·방화벽 설정을 확인하세요 (의존성·이미지 다운로드 실패)."),
+    ("디스크 공간", r"No space left on device|not enough space on the disk",
+     "디스크 공간을 확보하세요."),
+    ("파일 잠금·권한", r"being used by another process|Timeout waiting to lock|Unable to delete (?:file|directory)|"
+     r"Permission denied|Access is denied",
+     "IDE나 다른 Gradle·Java 프로세스가 파일을 잡고 있는지 확인하세요."),
+    ("JDK·Gradle 환경", r"No matching toolchains|Could not determine java version|Unsupported class file major version|"
+     r"Gradle build daemon disappeared unexpectedly|Could not create the Java Virtual Machine",
+     "JDK 21 설치와 Gradle 데몬 상태를 확인하세요 (./gradlew --stop 후 재시도)."),
+]
+for label, pattern, action in ENVIRONMENT:
+    hits = [l.strip() for l in everything.splitlines() if re.search(pattern, l)]
+    if hits:
+        cleaned = [re.sub(r"<[^>]*>", "", html.unescape(h)).strip()[:200] for h in hits]
+        evidence = "\n".join(f"  {c}" for c in list(dict.fromkeys(cleaned))[:3])
+        sessions.pop(session, None)
+        save_state(state)
+        emit({"systemMessage": f"테스트 게이트: 코드 오류가 아니라 환경 문제({label})로 빌드가 실패해 수정 루프를 돌리지 않았습니다.\n"
+              f"{action}\n근거:\n{evidence}"})
+
+# 6. 코드 오류 모으기: 실패한 테스트, 컴파일 오류, 의존성 설정 오류, 포맷 오류
+lines = []
+for xml in reports:
     suite = re.search(r'<testsuite name="([^"]+)"', xml)
     for case in re.finditer(r'<testcase name="([^"]+)"[^>]*>\s*<(?:failure|error) message="([^"]{0,300})', xml):
         message = " ".join(html.unescape(case.group(2)).split())
         lines.append(f"- {suite.group(1).split('.')[-1]}.{case.group(1)}: {message}")
-output = build.stdout + build.stderr
 lines += [f"- 컴파일: {m.strip()}" for m in re.findall(r"^.*\.java:\d+: error: .*$", output, re.M)[:10]]
-if "checkFormat" in output and "FAILED" in output and re.search(r"Task :checkFormat\w* FAILED", output):
+lines += [f"- 의존성 설정: {m.strip()}" for m in re.findall(r"^\s*> Could not find [\w.\-]+:[\w.\-]+:\S+.*$", output, re.M)[:5]]
+if re.search(r"Task :checkFormat\w* FAILED", output):
     lines.append("- 포맷 검사 실패: ./gradlew format 실행")
-if not lines:
-    lines = [l for l in output.splitlines() if "FAILED" in l or "What went wrong" in l][:10] or ["- (원인을 찾지 못함: ./gradlew build 출력 확인)"]
 
-summary = "\n".join(lines[:20])
+if not lines:
+    # 코드 오류로 확인되지 않음 → 추측으로 고치지 않고 사용자에게 알린다
+    detail = [l.strip() for l in output.splitlines() if "What went wrong" in l or l.strip().startswith(">")][:8]
+    sessions.pop(session, None)
+    save_state(state)
+    emit({"systemMessage": "테스트 게이트: 빌드가 실패했지만 실패한 테스트·컴파일 오류·포맷 오류가 확인되지 않아 "
+          "코드 문제로 판단할 수 없습니다. 수정 루프를 돌리지 않았습니다. ./gradlew build 출력을 확인하세요.\n"
+          + "\n".join(f"  {d}" for d in detail)})
+
+summary = "\n".join(list(dict.fromkeys(lines))[:20])
 streak = last.get("streak", 0) + 1  # 연속 실패한 빌드 수 = 지금까지 한 수정 시도 + 1
 sessions[session] = {"streak": streak, "failed_fingerprint": fingerprint, "summary": summary}
 save_state(state)
@@ -127,7 +177,7 @@ if streak > MAX_ATTEMPTS:
 emit({
     "decision": "block",
     "reason": (
-        f"테스트 게이트 (수정 시도 {streak}/{MAX_ATTEMPTS}): 빌드가 실패해 아직 끝낼 수 없습니다. 전체 테스트가 통과하도록 고치세요.\n"
+        f"테스트 게이트 (수정 시도 {streak}/{MAX_ATTEMPTS}): 코드 오류로 빌드가 실패해 아직 끝낼 수 없습니다. 전체 테스트가 통과하도록 고치세요.\n"
         f"{summary}\n"
         "규칙: 테스트를 통과시키려고 테스트를 고치거나 지우지 마세요. 테스트가 틀렸거나 사용자 결정이 필요하면 "
         "코드를 바꾸지 말고 이유와 남은 실패를 사용자에게 설명한 뒤 끝내세요. 그때는 게이트가 종료를 허용합니다. "
