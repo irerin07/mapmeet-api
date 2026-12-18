@@ -23,6 +23,7 @@ public class MockIdentityVerificationClient implements IdentityVerificationClien
 		String id = "mock-" + UUID.randomUUID();
 		this.verifications.put(id, new VerifiedIdentity(identity.realName(), identity.gender(), identity.birthDate(),
 				"MOCK-CI-" + identity.phoneNumber()));
+
 		return id;
 	}
 

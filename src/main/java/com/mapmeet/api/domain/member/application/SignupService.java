@@ -45,15 +45,19 @@ public class SignupService {
 		if (command.password().equalsIgnoreCase(command.email())) {
 			throw new ApiException(ErrorCode.PASSWORD_SAME_AS_EMAIL);
 		}
+
 		VerifiedIdentity identity = this.identityVerificationClient.find(command.identityVerificationId())
 			.orElseThrow(() -> new ApiException(ErrorCode.IDENTITY_VERIFICATION_NOT_FOUND));
+
 		if (adultFrom(identity.birthDate()).isAfter(LocalDate.now(this.clock))) {
 			throw new ApiException(ErrorCode.UNDERAGE);
 		}
+
 		String ciHash = this.ciHasher.hash(identity.ci());
 		if (this.rejoinRestrictionRepository.existsByCiHashAndExpiresAtAfter(ciHash, LocalDateTime.now(this.clock))) {
 			throw new ApiException(ErrorCode.REJOIN_RESTRICTED);
 		}
+
 		Member member = Member.builder()
 			.email(command.email())
 			.passwordHash(this.passwordEncoder.encode(command.password()))
@@ -63,6 +67,7 @@ public class SignupService {
 			.ciHash(ciHash)
 			.nickname(command.nickname())
 			.build();
+
 		try {
 			return this.memberRepository.saveAndFlush(member).getId();
 		}
@@ -78,15 +83,19 @@ public class SignupService {
 	private static RuntimeException duplicateError(DataIntegrityViolationException ex) {
 		String constraint = (ex.getCause() instanceof ConstraintViolationException violation)
 				? String.valueOf(violation.getConstraintName()) : "";
+
 		if (constraint.endsWith("uk_member_ci_hash")) {
 			return new ApiException(ErrorCode.ALREADY_REGISTERED);
 		}
+
 		if (constraint.endsWith("uk_member_email")) {
 			return new ApiException(ErrorCode.DUPLICATE_EMAIL);
 		}
+
 		if (constraint.endsWith("uk_member_nickname")) {
 			return new ApiException(ErrorCode.DUPLICATE_NICKNAME);
 		}
+
 		return ex;
 	}
 
