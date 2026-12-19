@@ -20,7 +20,7 @@ public class SignupController {
 	@PostMapping("/api/auth/signup")
 	@ResponseStatus(HttpStatus.CREATED)
 	public ApiResponse<SignupResponse> signup(@Valid @RequestBody SignupRequest request) {
-		return ApiResponse.of(new SignupResponse(this.signupService.signup(request.toCommand())));
+		return ApiResponse.of(SignupResponse.from(this.signupService.signup(request.toCommand())));
 	}
 
 }
