@@ -81,6 +81,15 @@ class PasswordResetApiTest extends IntegrationTestSupport {
 		login(member.getEmail(), TestFixtures.RAW_PASSWORD).andExpect(status().isOk());
 	}
 
+	@Test
+	void 본인인증한_사람으로_가입한_회원이_없으면_404_MEMBER_NOT_FOUND() throws Exception {
+		memberVerifiedBy(PHONE);
+
+		reset(verification("01099999999"), NEW_PASSWORD).andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("MEMBER_NOT_FOUND"))
+			.andExpect(jsonPath("$.error.message").isNotEmpty());
+	}
+
 	/** 이 휴대폰 번호로 본인인증하면 나오는 CI로 가입한 회원 */
 	private Member memberVerifiedBy(String phone) {
 		String ciHash = this.ciHasher.hash("MOCK-CI-" + phone);

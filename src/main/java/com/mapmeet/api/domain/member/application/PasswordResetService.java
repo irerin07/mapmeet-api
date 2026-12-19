@@ -45,7 +45,8 @@ public class PasswordResetService {
 			throw new ApiException(ErrorCode.IDENTITY_VERIFICATION_EXPIRED);
 		}
 
-		Member member = this.memberRepository.findByCiHash(this.ciHasher.hash(identity.ci())).orElseThrow();
+		Member member = this.memberRepository.findByCiHash(this.ciHasher.hash(identity.ci()))
+			.orElseThrow(() -> new ApiException(ErrorCode.MEMBER_NOT_FOUND));
 
 		member.changePassword(this.passwordEncoder.encode(newPassword));
 		this.refreshTokenRepository.deleteByMemberId(member.getId());
