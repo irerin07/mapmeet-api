@@ -65,16 +65,19 @@ CREATE TABLE rejoin_restriction (
     KEY idx_rejoin_expires (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- JWT 리프레시 토큰 (원문 대신 해시 저장)
+-- JWT 리프레시 토큰 (원문 대신 해시 저장). family_id·used_at은 Flyway V3: 회전 + 재사용 감지
 CREATE TABLE refresh_token (
     id          BIGINT    NOT NULL AUTO_INCREMENT,
     member_id   BIGINT    NOT NULL,
     token_hash  CHAR(64)  NOT NULL,
+    family_id   CHAR(36)  NOT NULL COMMENT '로그인 한 번에서 이어지는 토큰 묶음 (UUID)',
     expires_at  DATETIME  NOT NULL,
+    used_at     DATETIME  NULL     COMMENT '재발급에 쓴 시각. NULL이면 아직 쓰지 않은 토큰',
     created_at  DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uk_refresh_token_hash (token_hash),
     KEY idx_refresh_member (member_id),
+    KEY idx_refresh_token_family_id (family_id),
     CONSTRAINT fk_refresh_member FOREIGN KEY (member_id) REFERENCES member (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

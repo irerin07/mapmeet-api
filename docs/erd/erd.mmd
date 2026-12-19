@@ -64,7 +64,9 @@ erDiagram
         BIGINT id PK
         BIGINT member_id FK
         CHAR token_hash UK
+        CHAR family_id
         DATETIME expires_at
+        DATETIME used_at
     }
 
     member_agreement {

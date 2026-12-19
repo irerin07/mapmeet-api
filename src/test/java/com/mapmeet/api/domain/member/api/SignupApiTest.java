@@ -10,10 +10,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Map;
 
+import com.jayway.jsonpath.JsonPath;
 import com.mapmeet.api.domain.identity.application.CiHasher;
 import com.mapmeet.api.domain.identity.application.MockIdentity;
 import com.mapmeet.api.domain.identity.infra.MockIdentityVerificationClient;
 import com.mapmeet.api.domain.member.domain.Gender;
+import com.mapmeet.api.global.security.JwtTokenProvider;
 import com.mapmeet.api.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
 
@@ -41,6 +43,9 @@ class SignupApiTest extends IntegrationTestSupport {
 
 	@Autowired
 	JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	JwtTokenProvider jwtTokenProvider;
 
 	@Test
 	void 본인인증한_성인은_가입하고_실명_성별_생년월일은_인증값으로_저장된다() throws Exception {
@@ -227,6 +232,22 @@ class SignupApiTest extends IntegrationTestSupport {
 		// 탈퇴하면 이메일·닉네임·CI가 회원 행에서 지워지므로 같은 값으로 다시 가입할 수 있다
 		signup(verification(ADULT_BIRTH, "01012121212"), "again@test.dev", "password123", "재가입")
 			.andExpect(status().isCreated());
+	}
+
+	@Test
+	void 가입하면_바로_로그인된_상태로_액세스_토큰과_리프레시_토큰을_준다() throws Exception {
+		String body = signup(verification(ADULT_BIRTH, "01034343434"), "auto@test.dev", "password123", "자동")
+			.andExpect(status().isCreated())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+		long memberId = ((Number) JsonPath.read(body, "$.data.memberId")).longValue();
+		String accessToken = JsonPath.read(body, "$.data.accessToken");
+		String refreshToken = JsonPath.read(body, "$.data.refreshToken");
+
+		assertThat(this.jwtTokenProvider.authenticate(accessToken).orElseThrow().getPrincipal()).isEqualTo(memberId);
+		this.mockMvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON).content("""
+				{"refreshToken": "%s"}""".formatted(refreshToken))).andExpect(status().isOk());
 	}
 
 	private void restrictRejoin(String verificationId, LocalDateTime expiresAt) {

@@ -3,6 +3,7 @@ package com.mapmeet.api.domain.member.application;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 import com.mapmeet.api.domain.identity.application.CiHasher;
 import com.mapmeet.api.domain.identity.application.IdentityVerificationClient;
@@ -23,7 +24,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 회원가입. 실명·성별·생년월일은 본인인증 결과만 믿는다 */
+/** 회원가입. 실명·성별·생년월일은 본인인증 결과만 믿는다. 가입하면 바로 로그인된 상태가 되도록 새 로그인 묶음의 토큰을 발급한다 */
 @Service
 @RequiredArgsConstructor
 public class SignupService {
@@ -45,8 +46,10 @@ public class SignupService {
 
 	private final MemberAgreementRepository memberAgreementRepository;
 
+	private final TokenIssuer tokenIssuer;
+
 	@Transactional
-	public long signup(SignupCommand command) {
+	public SignupResult signup(SignupCommand command) {
 		if (command.password().equalsIgnoreCase(command.email())) {
 			throw new ApiException(ErrorCode.PASSWORD_SAME_AS_EMAIL);
 		}
@@ -91,7 +94,9 @@ public class SignupService {
 		this.memberAgreementRepository
 			.saveAll(command.agreements().stream().map((type) -> MemberAgreement.agree(member, type, now)).toList());
 
-		return member.getId();
+		IssuedTokens tokens = this.tokenIssuer.issue(member, UUID.randomUUID().toString());
+
+		return new SignupResult(member.getId(), tokens);
 	}
 
 	/**

@@ -6,6 +6,7 @@ description: mapmeet-api의 브랜치 만들기, 커밋, push, PR 생성·병합
 # Git Flow
 
 커밋, push, PR 생성, PR 병합, 브랜치 삭제는 사용자가 요청할 때만 한다.
+예외: `feature/` 브랜치에서 TDD 사이클 하나가 끝나면(체크리스트에 `[x]`) 묻지 않고 그 사이클을 커밋한다 (`/tdd` 4단계).
 
 ## 브랜치
 

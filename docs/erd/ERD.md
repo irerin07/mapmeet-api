@@ -79,7 +79,9 @@ erDiagram
         BIGINT id PK
         BIGINT member_id FK
         CHAR token_hash UK
+        CHAR family_id
         DATETIME expires_at
+        DATETIME used_at
     }
 
     member_agreement {
@@ -237,11 +239,13 @@ erDiagram
 | 신고 대상 1개 | `ck_report_one_target` | 대상 FK 4개 중 정확히 하나만 채움 |
 | 이의 종류별 대상 | `ck_report_type_target` | 출석 이의는 참가 행, 취소 이의는 모임이 대상 |
 | 이의 1회 | `uk_report_attendance_appeal`, `uk_report_cancel_appeal` | 참가 1건당 출석 이의 1번, 참가자 1명당 모임 취소 이의 1번 |
+| 리프레시 토큰 회전 | `refresh_token.family_id`, `used_at`, `uk_refresh_token_hash` (Flyway V3) | 재발급할 때마다 같은 묶음에 새 토큰(만료는 그때부터 14일, 연장형)을 만들고 옛 토큰은 `used_at`을 남김. 이미 쓴 토큰이 다시 오면 탈취로 보고 묶음 전체 삭제. 로그아웃도 묶음 단위라 다른 기기 로그인은 유지. 사용된 토큰도 만료 전까지는 재사용 감지에 필요해서 지우지 않음. 사용 표시는 `used_at IS NULL` 조건부 UPDATE라, 같은 토큰으로 동시에 재발급하면 늦은 요청이 재사용으로 처리되어 먼저 받은 새 토큰까지 묶음 전체가 무효가 됨(앱은 재발급을 한 번에 하나씩 보내야 함) |
+| 로그인 | `member.email`(ci 콜레이션), `member.status`, `password_hash` | 이메일은 앞뒤 공백을 지우고 소문자로 비교. 틀린 비밀번호와 없는 이메일은 같은 401(없는 이메일도 bcrypt 비교를 해서 응답 시간 차이를 없앰). 비밀번호가 맞을 때만 영구 정지(`BANNED`)를 403으로 알림. 7일·30일 기간 제한 회원은 로그인 가능. 탈퇴 회원은 이메일이 비워져 로그인 불가. 가입하면 바로 로그인된 상태(토큰 발급) |
 | 제재 기간 | `ck_sanction_period` | 7일·30일 제한은 종료 시각 필수, 경고·영구 정지는 종료 시각 없음 |
 
 ## 실행 검증 (MySQL 8.4.8, 2026-12-17)
 
-Docker의 MySQL 8 컨테이너에 [schema.sql](schema.sql)을 적용했습니다. 테이블 14개, FK 25개, CHECK 9개, 트리거 1개, 프로시저 2개가 오류 없이 생성됐고, 한글 초기 데이터도 정상 저장됐습니다. 이후 추가한 `member_agreement`(Flyway V2)는 이 스크립트가 아니라 통합 테스트(`MapmeetApiApplicationTests`, 테이블 15개)로 확인합니다.
+Docker의 MySQL 8 컨테이너에 [schema.sql](schema.sql)을 적용했습니다. 테이블 14개, FK 25개, CHECK 9개, 트리거 1개, 프로시저 2개가 오류 없이 생성됐고, 한글 초기 데이터도 정상 저장됐습니다. 이후 추가한 `member_agreement`(Flyway V2)와 `refresh_token`의 `family_id`·`used_at`(Flyway V3)은 이 스크립트가 아니라 통합 테스트(`MapmeetApiApplicationTests` 테이블 15개, `EntityMappingTest` 컬럼 매핑)로 확인합니다.
 
 [verify_schema.py](verify_schema.py)로 데이터를 넣어 규칙 75개를 검사했고 **75개 모두 통과**했습니다. 거부 테스트 28개는 모두 의도한 제약·트리거에 막힌 것을 오류 메시지로 확인했습니다. 매번 빈 DB에서 다시 시작합니다.
 

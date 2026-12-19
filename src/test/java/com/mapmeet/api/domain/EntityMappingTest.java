@@ -175,7 +175,7 @@ class EntityMappingTest extends RepositoryTestSupport {
 		CancelRequest request = em.merge(new CancelRequest(meeting, "개인 사정", 1, MEET_AT.minusHours(5)));
 		em.persist(new CancelVote(request, guest, true));
 		ChatMessage message = em.merge(new ChatMessage(meeting, guest, "안녕하세요"));
-		em.persist(new RefreshToken(host, "a".repeat(64), MEET_AT.plusDays(14)));
+		em.persist(new RefreshToken(host, "a".repeat(64), "f".repeat(36), MEET_AT.plusDays(14)));
 
 		PenaltyEvent noShow = em.merge(new PenaltyEvent(guest, PenaltyType.NO_SHOW, guestRow, MEET_AT.plusMinutes(40)));
 		em.persist(Sanction.builder()
@@ -208,6 +208,25 @@ class EntityMappingTest extends RepositoryTestSupport {
 					org.assertj.core.groups.Tuple.tuple(ReportType.GENERAL, ReportStatus.RECEIVED),
 					org.assertj.core.groups.Tuple.tuple(ReportType.GENERAL, ReportStatus.RECEIVED));
 		assertThat(em.find(Participation.class, hostRow.getId()).getRole()).isEqualTo(ParticipationRole.HOST);
+	}
+
+	@Test
+	void 리프레시_토큰의_로그인_묶음과_사용_시각이_저장된다() {
+		String familyId = "0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f";
+		RefreshToken unused = em.merge(new RefreshToken(host, "b".repeat(64), familyId, MEET_AT.plusDays(14)));
+		RefreshToken used = em.merge(new RefreshToken(host, "c".repeat(64), familyId, MEET_AT.plusDays(14)));
+		em.flush();
+		// 사용 표시는 운영 코드에서 조건부 UPDATE(RefreshTokenRepository.markUsedIfUnused)로만 한다
+		em.createNativeQuery("update refresh_token set used_at = :now where id = :id")
+			.setParameter("now", MEET_AT)
+			.setParameter("id", used.getId())
+			.executeUpdate();
+		reload();
+
+		RefreshToken foundUnused = em.find(RefreshToken.class, unused.getId());
+		assertThat(foundUnused.getFamilyId()).isEqualTo(familyId);
+		assertThat(foundUnused.getUsedAt()).isNull();
+		assertThat(em.find(RefreshToken.class, used.getId()).getUsedAt()).isEqualTo(MEET_AT);
 	}
 
 	@Test
