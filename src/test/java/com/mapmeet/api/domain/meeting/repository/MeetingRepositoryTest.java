@@ -39,4 +39,25 @@ class MeetingRepositoryTest extends RepositoryTestSupport {
 		assertThat(count).isZero();
 	}
 
+	@Test
+	void 종료되거나_취소된_모임은_진행_중_모임_수에_세지_않는다() {
+		Member host = fixtures.member();
+		Meeting ended = fixtures.meeting(host);
+		Meeting canceled = fixtures.meeting(host);
+		fixtures.meeting(host);
+		em.createNativeQuery("update meeting set status = 'ENDED', ended_at = :now where id = :id")
+			.setParameter("now", clock.now())
+			.setParameter("id", ended.getId())
+			.executeUpdate();
+		em.createNativeQuery(
+				"update meeting set status = 'CANCELED', cancel_type = 'NO_PARTICIPANTS', canceled_at = :now where id = :id")
+			.setParameter("now", clock.now())
+			.setParameter("id", canceled.getId())
+			.executeUpdate();
+
+		long count = this.meetingRepository.countActiveHostedMeetings(host.getId(), clock.now());
+
+		assertThat(count).isEqualTo(1);
+	}
+
 }
