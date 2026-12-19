@@ -9,15 +9,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.time.Clock;
 import java.util.Optional;
 
 import com.mapmeet.api.domain.member.repository.MemberRepository;
-import com.mapmeet.api.domain.member.repository.RefreshTokenRepository;
 import com.mapmeet.api.global.error.ApiException;
-import com.mapmeet.api.global.security.JwtProperties;
-import com.mapmeet.api.global.security.JwtTokenProvider;
-import com.mapmeet.api.global.security.RefreshTokenGenerator;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
@@ -33,9 +28,7 @@ class LoginServiceTest {
 		PasswordEncoder passwordEncoder = spy(PasswordEncoderFactories.createDelegatingPasswordEncoder());
 		MemberRepository memberRepository = mock(MemberRepository.class);
 		when(memberRepository.findByEmail("nobody@test.dev")).thenReturn(Optional.empty());
-		LoginService loginService = new LoginService(Clock.systemUTC(), mock(JwtProperties.class),
-				mock(JwtTokenProvider.class), new RefreshTokenGenerator(), passwordEncoder, memberRepository,
-				mock(RefreshTokenRepository.class));
+		LoginService loginService = new LoginService(passwordEncoder, memberRepository, mock(TokenIssuer.class));
 
 		assertThatThrownBy(() -> loginService.login("nobody@test.dev", "password1!")).isInstanceOf(ApiException.class);
 		verify(passwordEncoder, times(1)).matches(eq("password1!"), anyString());

@@ -1,0 +1,83 @@
+package com.mapmeet.api.domain.member.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.HexFormat;
+import java.util.Map;
+
+import com.jayway.jsonpath.JsonPath;
+import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.global.security.JwtTokenProvider;
+import com.mapmeet.api.support.IntegrationTestSupport;
+import com.mapmeet.api.support.TestFixtures;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * 리프레시 토큰 재발급(회전). 기준 시각은 TestClock 기본값 2027-01-04 10:00, 리프레시 토큰 만료는 14일.
+ */
+class TokenRefreshApiTest extends IntegrationTestSupport {
+
+	@Autowired
+	JwtTokenProvider jwtTokenProvider;
+
+	@Autowired
+	JdbcTemplate jdbcTemplate;
+
+	@Test
+	void 유효한_리프레시_토큰이면_같은_묶음에_새_토큰을_주고_만료를_다시_14일로_잡고_옛_토큰은_사용됨이_된다() throws Exception {
+		Member member = this.fixtures.member();
+		String oldToken = loginRefreshToken(member);
+		this.clock.advance(Duration.ofDays(1));
+
+		String body = refresh(oldToken).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		String accessToken = JsonPath.read(body, "$.data.accessToken");
+		String newToken = JsonPath.read(body, "$.data.refreshToken");
+
+		assertThat(newToken).isNotEqualTo(oldToken);
+		assertThat(this.jwtTokenProvider.authenticate(accessToken).orElseThrow().getPrincipal())
+			.isEqualTo(member.getId());
+		Map<String, Object> oldRow = row(oldToken);
+		Map<String, Object> newRow = row(newToken);
+		assertThat(oldRow.get("used_at")).isEqualTo(LocalDateTime.of(2027, 1, 5, 10, 0));
+		assertThat(newRow.get("family_id")).isEqualTo(oldRow.get("family_id"));
+		assertThat(newRow.get("member_id")).isEqualTo(member.getId());
+		assertThat(newRow.get("expires_at")).isEqualTo(LocalDateTime.of(2027, 1, 19, 10, 0));
+		assertThat(newRow.get("used_at")).isNull();
+	}
+
+	private String loginRefreshToken(Member member) throws Exception {
+		String body = this.mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
+				{"email": "%s", "password": "%s"}""".formatted(member.getEmail(), TestFixtures.RAW_PASSWORD)))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+		return JsonPath.read(body, "$.data.refreshToken");
+	}
+
+	private ResultActions refresh(String refreshToken) throws Exception {
+		return this.mockMvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON).content("""
+				{"refreshToken": "%s"}""".formatted(refreshToken)));
+	}
+
+	private Map<String, Object> row(String refreshToken) throws Exception {
+		return this.jdbcTemplate.queryForMap("select * from refresh_token where token_hash = ?", sha256(refreshToken));
+	}
+
+	private static String sha256(String value) throws Exception {
+		byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+		return HexFormat.of().formatHex(digest);
+	}
+
+}
