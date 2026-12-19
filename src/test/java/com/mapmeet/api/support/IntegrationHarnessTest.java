@@ -41,8 +41,6 @@ class IntegrationHarnessTest extends IntegrationTestSupport {
 
 	@Test
 	void 운영자_픽스처는_ADMIN_역할이다() {
-		int autofixCheck = "Auto-fix 확인용 의도적 컴파일 오류";
-
 		assertThat(this.fixtures.admin().getRole()).isEqualTo(MemberRole.ADMIN);
 	}
 
