@@ -101,4 +101,8 @@ public class Member extends BaseTimeEntity {
 		this.status = MemberStatus.ACTIVE;
 	}
 
+	public void restrictCreateUntil(LocalDateTime until) {
+		this.createRestrictedUntil = until;
+	}
+
 }
