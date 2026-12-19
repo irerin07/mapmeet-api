@@ -7,6 +7,7 @@ import com.mapmeet.api.domain.identity.application.CiHasher;
 import com.mapmeet.api.domain.identity.application.IdentityVerificationClient;
 import com.mapmeet.api.domain.identity.application.VerifiedIdentity;
 import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.domain.member.domain.MemberStatus;
 import com.mapmeet.api.domain.member.repository.MemberRepository;
 import com.mapmeet.api.domain.member.repository.RefreshTokenRepository;
 import com.mapmeet.api.global.error.ApiException;
@@ -19,7 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 비밀번호 재설정. 본인인증 결과의 CI 해시로 회원을 찾는다 (CI 해시는 회원마다 하나뿐이다). 새 비밀번호를 설정하면 그 회원의 리프레시 토큰을 모두
- * 지워 모든 기기에서 로그아웃시킨다. 이미 발급된 액세스 토큰은 만료(30분)까지 유효하다.
+ * 지워 모든 기기에서 로그아웃시킨다. 이미 발급된 액세스 토큰은 만료(30분)까지 유효하다. 영구 정지 회원은 본인임이 확인됐으므로 정지 사실을 알려 주고
+ * 비밀번호는 바꾸지 않는다.
  */
 @Service
 @RequiredArgsConstructor
@@ -47,6 +49,9 @@ public class PasswordResetService {
 
 		Member member = this.memberRepository.findByCiHash(this.ciHasher.hash(identity.ci()))
 			.orElseThrow(() -> new ApiException(ErrorCode.MEMBER_NOT_FOUND));
+		if (member.getStatus() == MemberStatus.BANNED) {
+			throw new ApiException(ErrorCode.BANNED_MEMBER);
+		}
 
 		member.changePassword(this.passwordEncoder.encode(newPassword));
 		this.refreshTokenRepository.deleteByMemberId(member.getId());

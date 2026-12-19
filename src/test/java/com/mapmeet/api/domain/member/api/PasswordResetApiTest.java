@@ -1,5 +1,6 @@
 package com.mapmeet.api.domain.member.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -19,6 +20,8 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
@@ -36,6 +39,12 @@ class PasswordResetApiTest extends IntegrationTestSupport {
 
 	@Autowired
 	CiHasher ciHasher;
+
+	@Autowired
+	PasswordEncoder passwordEncoder;
+
+	@Autowired
+	JdbcTemplate jdbcTemplate;
 
 	@Test
 	void 본인인증한_회원이_새_비밀번호를_설정하면_204이고_새_비밀번호로만_로그인된다() throws Exception {
@@ -88,6 +97,17 @@ class PasswordResetApiTest extends IntegrationTestSupport {
 		reset(verification("01099999999"), NEW_PASSWORD).andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.error.code").value("MEMBER_NOT_FOUND"))
 			.andExpect(jsonPath("$.error.message").isNotEmpty());
+	}
+
+	@Test
+	void 영구_정지된_회원은_403_BANNED_MEMBER이고_비밀번호가_바뀌지_않는다() throws Exception {
+		Member member = memberVerifiedBy(PHONE);
+		this.jdbcTemplate.update("update member set status = 'BANNED' where id = ?", member.getId());
+
+		reset(verification(PHONE), NEW_PASSWORD).andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("BANNED_MEMBER"));
+		assertThat(this.passwordEncoder.matches(TestFixtures.RAW_PASSWORD, this.jdbcTemplate
+			.queryForObject("select password_hash from member where id = ?", String.class, member.getId()))).isTrue();
 	}
 
 	/** 이 휴대폰 번호로 본인인증하면 나오는 CI로 가입한 회원 */
