@@ -110,6 +110,17 @@ class PasswordResetApiTest extends IntegrationTestSupport {
 			.queryForObject("select password_hash from member where id = ?", String.class, member.getId()))).isTrue();
 	}
 
+	@Test
+	void 새_비밀번호가_지금_비밀번호와_같으면_400_PASSWORD_SAME_AS_CURRENT이고_로그인은_유지된다() throws Exception {
+		Member member = memberVerifiedBy(PHONE);
+		String refreshToken = refreshTokenOf(login(member.getEmail(), TestFixtures.RAW_PASSWORD));
+
+		reset(verification(PHONE), TestFixtures.RAW_PASSWORD).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("PASSWORD_SAME_AS_CURRENT"))
+			.andExpect(jsonPath("$.error.message").isNotEmpty());
+		refresh(refreshToken).andExpect(status().isOk());
+	}
+
 	/** 이 휴대폰 번호로 본인인증하면 나오는 CI로 가입한 회원 */
 	private Member memberVerifiedBy(String phone) {
 		String ciHash = this.ciHasher.hash("MOCK-CI-" + phone);

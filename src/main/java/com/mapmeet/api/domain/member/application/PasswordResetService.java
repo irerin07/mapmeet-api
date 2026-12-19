@@ -53,6 +53,10 @@ public class PasswordResetService {
 			throw new ApiException(ErrorCode.BANNED_MEMBER);
 		}
 
+		if (this.passwordEncoder.matches(newPassword, member.getPasswordHash())) {
+			throw new ApiException(ErrorCode.PASSWORD_SAME_AS_CURRENT);
+		}
+
 		member.changePassword(this.passwordEncoder.encode(newPassword));
 		this.refreshTokenRepository.deleteByMemberId(member.getId());
 	}
