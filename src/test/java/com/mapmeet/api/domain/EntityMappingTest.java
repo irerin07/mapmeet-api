@@ -215,7 +215,12 @@ class EntityMappingTest extends RepositoryTestSupport {
 		String familyId = "0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f";
 		RefreshToken unused = em.merge(new RefreshToken(host, "b".repeat(64), familyId, MEET_AT.plusDays(14)));
 		RefreshToken used = em.merge(new RefreshToken(host, "c".repeat(64), familyId, MEET_AT.plusDays(14)));
-		used.markUsed(MEET_AT);
+		em.flush();
+		// 사용 표시는 운영 코드에서 조건부 UPDATE(RefreshTokenRepository.markUsedIfUnused)로만 한다
+		em.createNativeQuery("update refresh_token set used_at = :now where id = :id")
+			.setParameter("now", MEET_AT)
+			.setParameter("id", used.getId())
+			.executeUpdate();
 		reload();
 
 		RefreshToken foundUnused = em.find(RefreshToken.class, unused.getId());

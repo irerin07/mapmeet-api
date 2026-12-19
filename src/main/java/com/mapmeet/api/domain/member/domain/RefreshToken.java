@@ -44,7 +44,10 @@ public class RefreshToken extends BaseCreatedEntity {
 	@Column(name = "expires_at", nullable = false)
 	private LocalDateTime expiresAt;
 
-	/** 재발급에 쓴 시각. 비어 있으면 아직 쓰지 않은 토큰 */
+	/**
+	 * 재발급에 쓴 시각. 비어 있으면 아직 쓰지 않은 토큰. 동시 재발급을 막기 위해 엔티티로 바꾸지 않고
+	 * RefreshTokenRepository.markUsedIfUnused(조건부 UPDATE)로만 채운다
+	 */
 	@Column(name = "used_at")
 	private LocalDateTime usedAt;
 
@@ -58,10 +61,6 @@ public class RefreshToken extends BaseCreatedEntity {
 	/** 만료 시각부터는 쓸 수 없다 */
 	public boolean isExpiredAt(LocalDateTime now) {
 		return !now.isBefore(this.expiresAt);
-	}
-
-	public void markUsed(LocalDateTime now) {
-		this.usedAt = now;
 	}
 
 }
