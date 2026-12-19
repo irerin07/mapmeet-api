@@ -1,7 +1,8 @@
 """Stop 훅: 테스트가 하나라도 실패하면 Claude가 턴을 끝내지 못하게 하고, 실패 내용을 돌려줘 계속 고치게 한다.
 
 루프:  Claude 작업 → 턴 종료 시도 → 이 훅이 ./gradlew build 실행
-        ├ 통과 → 종료 허용 (통과한 코드 상태를 기록해 두고, 바뀐 게 없으면 다음엔 건너뜀)
+        ├ 통과 → 기능 루프(feature_loop.py)에 넘김: 체크리스트가 남았으면 다음 사이클로 돌려보내고, 끝났으면 종료 허용
+        │        (통과한 코드 상태를 기록해 두고, 바뀐 게 없으면 다음엔 빌드를 건너뜀)
         └ 실패 → 종료 차단 + 실패한 테스트·오류 전달 → Claude가 수정 → 다시 종료 시도 → ...
 
 안전장치
@@ -58,11 +59,22 @@ def emit(obj):
     sys.exit(0)
 
 
+def green():
+    """빌드가 Green(또는 확인할 코드 변경 없음)이라 종료할 수 있는 상태. 기능 루프가 남은 사이클이 있으면 막는다."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import feature_loop
+
+    decision = feature_loop.decide(root, data)
+    if decision:
+        emit(decision)
+    sys.exit(0)
+
+
 # 1. 지켜보는 경로에 커밋되지 않은 변경이 있는가
 untracked = [p for p in git("ls-files", "--others", "--exclude-standard", "--", *WATCHED).decode().splitlines() if p]
 diff = git("diff", "HEAD", "--binary", "--", *WATCHED)
 if not diff and not untracked:
-    sys.exit(0)
+    green()
 
 # 2. 마지막으로 통과한 상태와 같은가 (같으면 다시 돌리지 않는다)
 digest = hashlib.sha256(git("rev-parse", "HEAD") + diff)
@@ -76,7 +88,7 @@ for path in sorted(untracked):
 fingerprint = digest.hexdigest()
 state = load_state()
 if state.get("green_fingerprint") == fingerprint:
-    sys.exit(0)
+    green()
 
 # 실패를 받은 뒤 아무것도 고치지 않고 다시 끝내려 함 → 사용자 판단이 필요한 상황으로 보고 놓아준다
 sessions = state.setdefault("sessions", {})
@@ -102,7 +114,7 @@ if build.returncode == 0:
     state["green_fingerprint"] = fingerprint
     sessions.pop(session, None)
     save_state(state)
-    sys.exit(0)
+    green()
 
 output = build.stdout + build.stderr
 reports = []
