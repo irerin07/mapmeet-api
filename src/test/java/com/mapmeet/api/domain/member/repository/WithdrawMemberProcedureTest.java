@@ -41,6 +41,22 @@ class WithdrawMemberProcedureTest extends RepositoryTestSupport {
 		assertThat(rejoinRestrictions()).isEmpty();
 	}
 
+	@Test
+	void 참가_제한_이력도_있으면_제재_이력으로_1년_남긴다() {
+		Member member = member();
+		restrictCreate(member, NOW.plusDays(3));
+		em.createNativeQuery(
+				"insert into sanction (member_id, type, starts_at, ends_at) values (:id, 'RESTRICT_7D', :starts, :ends)")
+			.setParameter("id", member.getId())
+			.setParameter("starts", NOW.minusDays(30))
+			.setParameter("ends", NOW.minusDays(23))
+			.executeUpdate();
+
+		withdraw(member);
+
+		assertThat(rejoinRestrictions()).containsExactly("SANCTIONED/2028-01-04T10:00");
+	}
+
 	private Member member() {
 		Member member = em.merge(Member.builder()
 			.email("withdraw@test.dev")
