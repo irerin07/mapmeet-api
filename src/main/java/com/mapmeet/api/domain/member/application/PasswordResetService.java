@@ -5,13 +5,17 @@ import com.mapmeet.api.domain.identity.application.IdentityVerificationClient;
 import com.mapmeet.api.domain.identity.application.VerifiedIdentity;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.member.repository.MemberRepository;
+import com.mapmeet.api.domain.member.repository.RefreshTokenRepository;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 비밀번호 재설정. 본인인증 결과의 CI 해시로 회원을 찾는다 (CI 해시는 회원마다 하나뿐이다) */
+/**
+ * 비밀번호 재설정. 본인인증 결과의 CI 해시로 회원을 찾는다 (CI 해시는 회원마다 하나뿐이다). 새 비밀번호를 설정하면 그 회원의 리프레시 토큰을 모두
+ * 지워 모든 기기에서 로그아웃시킨다. 이미 발급된 액세스 토큰은 만료(30분)까지 유효하다.
+ */
 @Service
 @RequiredArgsConstructor
 public class PasswordResetService {
@@ -24,12 +28,15 @@ public class PasswordResetService {
 
 	private final MemberRepository memberRepository;
 
+	private final RefreshTokenRepository refreshTokenRepository;
+
 	@Transactional
 	public void reset(String identityVerificationId, String newPassword) {
 		VerifiedIdentity identity = this.identityVerificationClient.find(identityVerificationId).orElseThrow();
 		Member member = this.memberRepository.findByCiHash(this.ciHasher.hash(identity.ci())).orElseThrow();
 
 		member.changePassword(this.passwordEncoder.encode(newPassword));
+		this.refreshTokenRepository.deleteByMemberId(member.getId());
 	}
 
 }

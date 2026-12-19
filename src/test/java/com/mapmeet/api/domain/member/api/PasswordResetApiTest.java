@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.LocalDate;
 
+import com.jayway.jsonpath.JsonPath;
 import com.mapmeet.api.domain.identity.application.CiHasher;
 import com.mapmeet.api.domain.identity.application.MockIdentity;
 import com.mapmeet.api.domain.identity.infra.MockIdentityVerificationClient;
@@ -46,6 +47,20 @@ class PasswordResetApiTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"));
 	}
 
+	@Test
+	void 비밀번호를_재설정하면_모든_기기의_리프레시_토큰으로_더_이상_재발급할_수_없다() throws Exception {
+		Member member = memberVerifiedBy(PHONE);
+		String phoneToken = refreshTokenOf(login(member.getEmail(), TestFixtures.RAW_PASSWORD));
+		String tabletToken = refreshTokenOf(login(member.getEmail(), TestFixtures.RAW_PASSWORD));
+
+		reset(verification(PHONE), NEW_PASSWORD).andExpect(status().isNoContent());
+
+		refresh(phoneToken).andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("INVALID_REFRESH_TOKEN"));
+		refresh(tabletToken).andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("INVALID_REFRESH_TOKEN"));
+	}
+
 	/** 이 휴대폰 번호로 본인인증하면 나오는 CI로 가입한 회원 */
 	private Member memberVerifiedBy(String phone) {
 		String ciHash = this.ciHasher.hash("MOCK-CI-" + phone);
@@ -61,6 +76,15 @@ class PasswordResetApiTest extends IntegrationTestSupport {
 			.content("""
 					{"identityVerificationId": "%s", "newPassword": "%s"}""".formatted(identityVerificationId,
 					newPassword)));
+	}
+
+	private ResultActions refresh(String refreshToken) throws Exception {
+		return this.mockMvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON).content("""
+				{"refreshToken": "%s"}""".formatted(refreshToken)));
+	}
+
+	private static String refreshTokenOf(ResultActions login) throws Exception {
+		return JsonPath.read(login.andReturn().getResponse().getContentAsString(), "$.data.refreshToken");
 	}
 
 	private ResultActions login(String email, String password) throws Exception {
