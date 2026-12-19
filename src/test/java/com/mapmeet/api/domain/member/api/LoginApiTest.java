@@ -69,6 +69,29 @@ class LoginApiTest extends IntegrationTestSupport {
 		login("  Andy@Test.DEV ", TestFixtures.RAW_PASSWORD).andExpect(status().isOk());
 	}
 
+	@Test
+	void 비밀번호가_틀리면_401_INVALID_CREDENTIALS이고_토큰을_만들지_않는다() throws Exception {
+		Member member = this.fixtures.member();
+
+		login(member.getEmail(), "wrong-password1").andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"))
+			.andExpect(jsonPath("$.error.message").value("이메일 또는 비밀번호가 맞지 않습니다."));
+		assertThat(refreshTokenCount()).isZero();
+	}
+
+	@Test
+	void 없는_이메일도_비밀번호가_틀린_경우와_같은_응답을_준다() throws Exception {
+		this.fixtures.member();
+
+		login("nobody@test.dev", TestFixtures.RAW_PASSWORD).andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"))
+			.andExpect(jsonPath("$.error.message").value("이메일 또는 비밀번호가 맞지 않습니다."));
+	}
+
+	private Integer refreshTokenCount() {
+		return this.jdbcTemplate.queryForObject("select count(*) from refresh_token", Integer.class);
+	}
+
 	private ResultActions login(String email, String password) throws Exception {
 		return this.mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
 				{"email": "%s", "password": "%s"}""".formatted(email, password)));

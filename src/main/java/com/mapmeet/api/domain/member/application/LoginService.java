@@ -15,6 +15,7 @@ import com.mapmeet.api.global.security.JwtTokenProvider;
 import com.mapmeet.api.global.security.RefreshTokenGenerator;
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +32,8 @@ public class LoginService {
 
 	private final RefreshTokenGenerator refreshTokenGenerator;
 
+	private final PasswordEncoder passwordEncoder;
+
 	private final MemberRepository memberRepository;
 
 	private final RefreshTokenRepository refreshTokenRepository;
@@ -38,7 +41,8 @@ public class LoginService {
 	@Transactional
 	public IssuedTokens login(String email, String password) {
 		Member member = this.memberRepository.findByEmail(email)
-			.orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+			.filter((found) -> this.passwordEncoder.matches(password, found.getPasswordHash()))
+			.orElseThrow(() -> new ApiException(ErrorCode.INVALID_CREDENTIALS));
 
 		String refreshToken = this.refreshTokenGenerator.generate();
 		LocalDateTime expiresAt = LocalDateTime.now(this.clock).plus(this.jwtProperties.refreshTokenTtl());

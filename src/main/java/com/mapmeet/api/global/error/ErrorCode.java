@@ -19,7 +19,8 @@ public enum ErrorCode {
 	REJOIN_RESTRICTED(HttpStatus.FORBIDDEN, "탈퇴 전 이용 제한 이력이 있어 일정 기간 다시 가입할 수 없습니다."),
 	ALREADY_REGISTERED(HttpStatus.CONFLICT, "이미 가입한 회원입니다. 가입한 이메일로 로그인해 주세요."),
 	DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 사용 중인 이메일입니다."),
-	DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다.");
+	DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
+	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 맞지 않습니다.");
 
 	private final HttpStatus status;
 
