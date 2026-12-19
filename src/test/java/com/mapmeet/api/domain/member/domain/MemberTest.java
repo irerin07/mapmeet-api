@@ -24,6 +24,16 @@ class MemberTest {
 		assertThat(member.getCreateRestrictedUntil()).isEqualTo(NOW.plusHours(24));
 	}
 
+	@Test
+	void 더_늦은_개설_제한이_이미_있으면_그대로_둔다() {
+		Member member = member();
+		member.restrictCreateUntil(NOW.plusDays(7));
+
+		member.restrictCreateUntil(NOW.plusHours(24));
+
+		assertThat(member.getCreateRestrictedUntil()).isEqualTo(NOW.plusDays(7));
+	}
+
 	private Member member() {
 		return Member.builder()
 			.email("member@test.dev")
