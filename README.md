@@ -125,7 +125,7 @@ docker compose up -d
 
 ## 개발 방식: TDD
 
-모든 기능은 Red → Green → Refactor로 만든다. 실패하는 테스트를 먼저 쓰고 실패를 확인한 뒤, 통과시키는 가장 작은 코드를 쓰고, 통과한 상태에서만 정리한다. 자세한 규칙은 `CLAUDE.md`, 절차는 `.claude/skills/tdd/SKILL.md`에 있다.
+모든 기능은 Red → Green → Refactor로 만든다. 실패하는 테스트를 먼저 쓰고 실패를 확인한 뒤, 통과시키는 가장 작은 코드를 쓰고, 통과한 상태에서만 정리한다. 핵심 규칙은 `CLAUDE.md`, 영역별 코드 규칙은 `.claude/rules/`, 절차는 `.claude/skills/tdd/SKILL.md`에 있다.
 
 Claude Code에서는 테스트 변경 없이 운영 코드를 고치려 하면 훅이 사용자 승인을 요청하고, 셸로 운영 코드를 쓰는 것은 막는다.
 
@@ -133,7 +133,7 @@ Claude Code가 작업을 끝내려 하면 테스트 게이트(Stop 훅)가 `buil
 
 ## 브랜치 전략: Git Flow
 
-`main`(배포 버전, `vX.Y.Z` 태그) · `develop`(통합) · `feature/*` · `release/X.Y.Z` · `hotfix/X.Y.Z`를 쓴다. `main`과 `develop`에는 직접 커밋·push하지 않고, 모든 합치기는 GitHub PR의 병합 커밋으로 한다. 자세한 규칙은 `CLAUDE.md`의 "Git: 기본 Git Flow"에 있다.
+`main`(배포 버전, `vX.Y.Z` 태그) · `develop`(통합) · `feature/*` · `release/X.Y.Z` · `hotfix/X.Y.Z`를 쓴다. `main`과 `develop`에는 직접 커밋·push하지 않고, 모든 합치기는 GitHub PR의 병합 커밋으로 한다. 자세한 절차는 `.claude/skills/git-flow/SKILL.md`에 있다.
 
 ```powershell
 git switch -c feature/<기능> develop
@@ -149,7 +149,7 @@ gh pr create --base develop
 | Spring Java Format | `.\gradlew.bat format`으로 정리, `build`가 포맷을 검사 |
 | git 훅 (`.githooks/`) | pre-commit: 브랜치 규칙(main·develop 직접 커밋 금지, 이름 규칙), 포맷 검사, 커밋된 마이그레이션 수정·삭제 차단. pre-push: main·develop 직접 push 차단 |
 | GitHub Actions (`.github/workflows/ci.yml`) | main·develop push와 모든 PR마다 `build` 실행, 실패하면 테스트 리포트 첨부 |
-| Claude Code (`CLAUDE.md`, `.claude/`) | 작업 규칙, 커밋된 마이그레이션 수정·강제 push·볼륨 삭제를 막는 훅, TDD 훅, 테스트 게이트, `/tdd`·`/verify`·`/new-migration` 스킬, `rule-reviewer` 검토 에이전트 |
+| Claude Code (`CLAUDE.md`, `.claude/`) | 핵심 작업 규칙(`CLAUDE.md`, 항상 불러옴), 경로별 코드 규칙(`.claude/rules/`, 해당 파일을 다룰 때만 불러옴), 커밋된 마이그레이션 수정·강제 push·볼륨 삭제를 막는 훅, TDD 훅, 테스트 게이트, `/tdd`·`/verify`·`/new-migration`·`/git-flow` 스킬, `rule-reviewer` 검토 에이전트 |
 
 새로 클론했으면 훅을 한 번 켠다:
 

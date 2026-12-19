@@ -1,0 +1,40 @@
+---
+name: git-flow
+description: mapmeet-api의 브랜치 만들기, 커밋, push, PR 생성·병합, 브랜치 삭제, release·hotfix·버전 태그 절차. 사용자가 커밋·push·PR·병합·브랜치 삭제·배포를 요청할 때 쓴다.
+---
+
+# Git Flow
+
+커밋, push, PR 생성, PR 병합, 브랜치 삭제는 사용자가 요청할 때만 한다.
+
+## 브랜치
+
+| 브랜치 | 역할 | 만드는 곳 → 합치는 곳 |
+|---|---|---|
+| `main` | 배포된 버전만. 합칠 때마다 버전 태그 `vX.Y.Z` | 직접 커밋·push 금지 |
+| `develop` | 다음 배포를 모으는 통합 브랜치 | 직접 커밋·push 금지 |
+| `feature/<기능>` | 기능 하나 | `develop` → `develop` |
+| `release/<X.Y.Z>` | 배포 준비 (버전, 문서, 막판 버그만. 새 기능 금지) | `develop` → `main`, 그리고 `develop` |
+| `hotfix/<X.Y.Z>` | 운영 긴급 수정 | `main` → `main`, 그리고 `develop` |
+
+- 이름은 영어 소문자·숫자·하이픈: `feature/meeting-cancel-vote`, `release/0.1.0`, `hotfix/0.1.1`
+- 시작: `git switch -c feature/<기능> develop`
+
+## 커밋
+- 메시지는 한국어. 첫 줄에 무엇을 했는지, 본문에 항목을 정리한다
+- 커밋 전에 `/verify`로 빌드 전체가 통과했는지 확인한다. pre-commit 훅이 포맷과 브랜치 규칙을 다시 검사한다
+
+## PR과 병합
+1. `git push -u origin <브랜치>`
+2. `gh pr create --base develop --head feature/<기능>` (release·hotfix는 `--base main`. 합쳐지면 `develop`으로 PR을 하나 더 만든다)
+3. 병합은 사용자가 요청할 때. 먼저 `gh pr checks <번호> --watch`로 CI(빌드 · 포맷 검사 · 테스트) 통과를 확인한다. 무료 비공개 저장소라 브랜치 보호가 없어 GitHub가 막아 주지 않는다
+4. `gh pr merge <번호> --merge` (병합 커밋만 허용. 스쿼시·리베이스는 저장소에서 꺼져 있다). 로컬에서 `main`·`develop`으로 merge하지 않는다
+
+## 병합 후
+- `git switch develop && git pull --ff-only`
+- 브랜치 삭제는 사용자가 요청할 때: `git branch -d <브랜치>` 후 `git push origin --delete <브랜치>`
+- release·hotfix가 `main`에 합쳐지면 그 병합 커밋에 `vX.Y.Z` 태그(SemVer, 프로토타입은 `0.x`)를 붙여 push한다
+
+## 금지
+- `--no-verify`, 강제 push, 볼륨 삭제 (훅이 막는다)
+- 새로 클론했으면 `git config core.hooksPath .githooks`

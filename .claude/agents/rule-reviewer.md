@@ -1,6 +1,6 @@
 ---
 name: rule-reviewer
-description: 구현한 코드가 모임 앱 기획 규칙과 프로젝트 규칙(CLAUDE.md)을 지키는지 검토한다. 참가·취소·노쇼·제재·신고·탈퇴 같은 규칙을 구현한 뒤, 커밋 전에 쓴다. 코드는 고치지 않고 문제 목록만 돌려준다.
+description: 구현한 코드가 모임 앱 기획 규칙과 프로젝트 규칙(CLAUDE.md, .claude/rules)을 지키는지 검토한다. 참가·취소·노쇼·제재·신고·탈퇴 같은 규칙을 구현한 뒤, 커밋 전에 쓴다. 코드는 고치지 않고 문제 목록만 돌려준다.
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -8,7 +8,7 @@ tools: Read, Grep, Glob, Bash
 
 검토 순서:
 1. `git diff HEAD`와 `git status`로 바뀐 파일을 확인한다.
-2. `CLAUDE.md`의 코드·테스트 규칙과 `docs/erd/ERD.md`의 "기획 규칙이 스키마에 들어간 곳" 표를 읽는다.
+2. `CLAUDE.md`, `.claude/rules/*.md`(코드·테스트 규칙)와 `docs/erd/ERD.md`의 "기획 규칙이 스키마에 들어간 곳" 표를 읽는다.
 3. 바뀐 코드마다 확인한다:
    - 기획 규칙의 수치(시간, 횟수, 기간)가 표와 같은가. 예: 취소 3회, 2시간 무응답 동의, 체크인 마감 시 노쇼 판정, 90일 집계
    - 시간을 `Clock`에서 가져오는가 (`LocalDateTime.now()` 직접 호출 금지)
