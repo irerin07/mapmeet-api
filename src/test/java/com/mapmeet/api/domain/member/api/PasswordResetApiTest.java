@@ -61,6 +61,14 @@ class PasswordResetApiTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.error.code").value("INVALID_REFRESH_TOKEN"));
 	}
 
+	@Test
+	void 없는_본인인증_ID면_400_IDENTITY_VERIFICATION_NOT_FOUND() throws Exception {
+		memberVerifiedBy(PHONE);
+
+		reset("mock-unknown", NEW_PASSWORD).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("IDENTITY_VERIFICATION_NOT_FOUND"));
+	}
+
 	/** 이 휴대폰 번호로 본인인증하면 나오는 CI로 가입한 회원 */
 	private Member memberVerifiedBy(String phone) {
 		String ciHash = this.ciHasher.hash("MOCK-CI-" + phone);

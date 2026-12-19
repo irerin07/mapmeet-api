@@ -6,6 +6,8 @@ import com.mapmeet.api.domain.identity.application.VerifiedIdentity;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.member.repository.MemberRepository;
 import com.mapmeet.api.domain.member.repository.RefreshTokenRepository;
+import com.mapmeet.api.global.error.ApiException;
+import com.mapmeet.api.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -32,7 +34,9 @@ public class PasswordResetService {
 
 	@Transactional
 	public void reset(String identityVerificationId, String newPassword) {
-		VerifiedIdentity identity = this.identityVerificationClient.find(identityVerificationId).orElseThrow();
+		VerifiedIdentity identity = this.identityVerificationClient.find(identityVerificationId)
+			.orElseThrow(() -> new ApiException(ErrorCode.IDENTITY_VERIFICATION_NOT_FOUND));
+
 		Member member = this.memberRepository.findByCiHash(this.ciHasher.hash(identity.ci())).orElseThrow();
 
 		member.changePassword(this.passwordEncoder.encode(newPassword));
