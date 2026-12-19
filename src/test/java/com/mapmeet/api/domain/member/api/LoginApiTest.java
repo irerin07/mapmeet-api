@@ -1,0 +1,75 @@
+package com.mapmeet.api.domain.member.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.LocalDateTime;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+
+import com.jayway.jsonpath.JsonPath;
+import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.global.security.JwtTokenProvider;
+import com.mapmeet.api.support.IntegrationTestSupport;
+import com.mapmeet.api.support.TestFixtures;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.Authentication;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * 로그인 API. 기준 시각은 TestClock 기본값 2027-01-04 10:00.
+ */
+class LoginApiTest extends IntegrationTestSupport {
+
+	@Autowired
+	JwtTokenProvider jwtTokenProvider;
+
+	@Autowired
+	JdbcTemplate jdbcTemplate;
+
+	@Test
+	void 맞는_이메일과_비밀번호면_액세스_토큰과_리프레시_토큰을_주고_리프레시_토큰은_해시만_저장한다() throws Exception {
+		Member member = this.fixtures.member();
+
+		String body = login(member.getEmail(), TestFixtures.RAW_PASSWORD).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.accessToken").isString())
+			.andExpect(jsonPath("$.data.refreshToken").isString())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+		String accessToken = JsonPath.read(body, "$.data.accessToken");
+		String refreshToken = JsonPath.read(body, "$.data.refreshToken");
+
+		Authentication authentication = this.jwtTokenProvider.authenticate(accessToken).orElseThrow();
+		assertThat(authentication.getPrincipal()).isEqualTo(member.getId());
+
+		List<Map<String, Object>> rows = this.jdbcTemplate
+			.queryForList("select * from refresh_token where member_id = ?", member.getId());
+		assertThat(rows).hasSize(1);
+		Map<String, Object> row = rows.get(0);
+		assertThat(row.get("token_hash")).isEqualTo(sha256(refreshToken)).isNotEqualTo(refreshToken);
+		assertThat(row.get("family_id")).isNotNull();
+		assertThat(row.get("expires_at")).isEqualTo(LocalDateTime.of(2027, 1, 18, 10, 0));
+		assertThat(row.get("used_at")).isNull();
+	}
+
+	private ResultActions login(String email, String password) throws Exception {
+		return this.mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
+				{"email": "%s", "password": "%s"}""".formatted(email, password)));
+	}
+
+	private static String sha256(String value) throws Exception {
+		byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+		return HexFormat.of().formatHex(digest);
+	}
+
+}
