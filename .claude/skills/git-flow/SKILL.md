@@ -28,7 +28,7 @@ description: mapmeet-api의 브랜치 만들기, 커밋, push, PR 생성·병합
 ## PR과 병합
 1. `git push -u origin <브랜치>` (모든 push는 `confirm_push.py` 훅이 승인 창을 띄운다)
 2. `gh pr create --base develop --head feature/<기능>` (release·hotfix는 `--base main`. 합쳐지면 `develop`으로 PR을 하나 더 만든다)
-   - 만든 직후 그 PR에 Auto-fix를 켠다 (`mcp__ccd_pr__set_monitor`). Auto-fix로 깨어나면 고치고 `/verify`·커밋까지 하고, push는 무엇을 고쳤는지 알린 뒤 승인받고 한다
+   - 만든 직후 그 PR에 Auto-fix를 켠다 (`mcp__ccd_pr__set_monitor`). Auto-fix로 깨어나면 고치고 `/verify`·커밋까지 하고, push는 실패 원인·수정 diff·`/verify` 결과를 채팅에 보여 준 뒤 승인받고 한다 (CLAUDE.md Git 절)
 3. 병합은 사용자가 요청할 때. 먼저 `gh pr checks <번호> --watch`로 CI(빌드 · 포맷 검사 · 테스트) 통과를 확인한다. 무료 비공개 저장소라 브랜치 보호가 없어 GitHub가 막아 주지 않는다
 4. `gh pr merge <번호> --merge` (병합 커밋만 허용. 스쿼시·리베이스는 저장소에서 꺼져 있다). 로컬에서 `main`·`develop`으로 merge하지 않는다
 
