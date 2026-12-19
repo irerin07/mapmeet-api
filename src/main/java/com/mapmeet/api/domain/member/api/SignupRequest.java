@@ -21,8 +21,7 @@ import jakarta.validation.constraints.Size;
  */
 public record SignupRequest(@NotBlank String identityVerificationId,
 		@NotBlank @Email @Size(max = 255, message = "이메일은 255자까지 입력할 수 있습니다.") String email,
-		@NotNull @Pattern(regexp = "^(?=.*[A-Za-z])(?=.*\\d)[\\x21-\\x7E]{8,64}$",
-				message = "비밀번호는 영문과 숫자를 포함해 8~64자로 입력해 주세요.") String password,
+		@NotNull @Pattern(regexp = PasswordFormat.REGEX, message = PasswordFormat.MESSAGE) String password,
 		@NotNull @Pattern(regexp = "^[가-힣A-Za-z0-9]{2,12}$",
 				message = "닉네임은 한글·영문·숫자로 2~12자까지 입력해 주세요.") String nickname,
 		@NotNull Set<AgreementType> agreements) {
