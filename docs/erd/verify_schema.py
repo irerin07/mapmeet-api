@@ -37,7 +37,8 @@ t('없는 모임 참가 거부 (FK)', PA + "(999,2,'PARTICIPANT','REQUESTED')", 
 A = "UPDATE meeting SET approved_count = approved_count + 1 WHERE id = 1 AND approved_count < capacity; SELECT ROW_COUNT();"
 t('승인 1 (2/3)', A, want='1'); t('승인 2 (3/3)', A, want='1'); t('정원 찬 뒤 승인 0건', A, want='0')
 t('정원 초과 직접 갱신 거부', "UPDATE meeting SET approved_count = 4 WHERE id = 1", 'fail')
-t('진행 중 모임 수 (최대 3 판단용)', "SELECT COUNT(*) FROM meeting WHERE host_id = 1 AND status IN ('RECRUITING','FULL')", want='1')
+t('진행 중 모임 수 (최대 3 판단용, 체크인 마감 1분 전)', "SELECT COUNT(*) FROM meeting WHERE host_id = 1 AND status IN ('RECRUITING','FULL') AND checkin_end_at > '2027-01-10 19:39'", want='1')
+t('체크인 마감이 지난 모임은 세지 않음', "SELECT COUNT(*) FROM meeting WHERE host_id = 1 AND status IN ('RECRUITING','FULL') AND checkin_end_at > '2027-01-10 19:40'", want='0')
 CR = "INSERT INTO cancel_request (meeting_id,reason,eligible_count,expires_at) VALUES (1,'사정',2,'2027-01-09 12:00')"
 t('취소 요청', CR); t('진행 중 취소 요청 두 번째 거부', CR, 'fail')
 t('동의 투표', "INSERT INTO cancel_vote (cancel_request_id,member_id,agree) VALUES (1,2,TRUE)")

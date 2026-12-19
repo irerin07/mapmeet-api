@@ -211,15 +211,15 @@ erDiagram
 | 가입 동의 기록 | `member_agreement`, `uk_member_agreement` | 동의한 항목마다 한 행(약관 버전·동의 시각). 필수 4개(이용약관, 개인정보 수집·이용, 제재용 CI 보관, 위치정보) + 선택 1개(마케팅). 필수 누락 검사는 애플리케이션이 한다. 회원 행이 남으므로 탈퇴·파기 후에도 근거로 남는다 |
 | 재가입 제한 1년/5년 | `rejoin_restriction` | 탈퇴 시 `member.ci_hash`를 비우고, 제재 이력이 있으면 여기로 옮김. 가입 때 두 테이블을 모두 조회. 만료 행은 배치로 삭제 |
 | 제재 이력 = 7일 이상 참가 제한 | `sanction.type IN (RESTRICT_7D, RESTRICT_30D)` 이면서 `revoked_at IS NULL` | 받은 시점은 따지지 않음. 경고만 받은 회원은 탈퇴 즉시 CI 파기. 개설 제한(`CREATE_RESTRICT_7D`)은 제재 이력이 아님 |
-| 진행 중인 개설 제한은 끝날 때까지 재가입 제한 | `withdraw_member`, `rejoin_restriction.reason = CREATE_RESTRICTED` (Flyway V4~V6) | 탈퇴 때 `member.create_restricted_until`이 탈퇴 시각보다 뒤면 CI를 그 시각까지 남김. 참가 제한 이력이나 영구 정지가 있으면 그 사유(1년·5년)만 남김. 참가자 없는 취소 3회의 24시간 개설 금지는 `create_restricted_until`에 쓰지 않고 모임 기록으로 계산하므로 여기에 걸리지 않음(포함 여부는 미정) |
+| 진행 중인 개설 제한은 끝날 때까지 재가입 제한 | `withdraw_member`, `rejoin_restriction.reason = CREATE_RESTRICTED` (Flyway V4~V6) | 탈퇴 때 `member.create_restricted_until`이 탈퇴 시각보다 뒤면 CI를 그 시각까지 남김. 참가 제한 이력이나 영구 정지가 있으면 그 사유(1년·5년)만 남김. 참가자 없는 취소 3회의 24시간 개설 금지도 `create_restricted_until`에 쓰므로 같은 규칙으로 막힘 |
 | 같은 장소 모임 묶기 | `meeting.place_id` | 지도 핀 = 진행 중 모임이 있는 `place` |
 | 지도 영역 조회 | `place.location` SPATIAL | `MBRContains(영역, location)`과 진행 중 `meeting`을 조인 |
 | 장소 검색 | `place.name` FULLTEXT(ngram) | 한글 부분 일치 |
 | 상가정보 분기 재적재 | `place(source, source_id)` UNIQUE, `active` | upsert. 원본에서 사라진 장소는 삭제하지 않고 `active = FALSE` |
 | 비회원 지역별 모임 수 | `place.sigungu_code` | 시군구 단위 집계 |
-| 진행 중 모임 1인당 3개 | `meeting(host_id, status)` 인덱스 | 생성 시 `member` 행을 `FOR UPDATE`로 잠근 뒤 RECRUITING·FULL 개수 확인 |
+| 진행 중 모임 1인당 3개 | `meeting(host_id, status)` 인덱스 | 생성 시 `member` 행을 `FOR UPDATE`로 잠근 뒤 RECRUITING·FULL이면서 `checkin_end_at > 지금`인 모임 수를 확인. 방장이 종료를 누르지 않아 자동 종료(48시간)를 기다리는 모임은 세지 않음. 인덱스에 `checkin_end_at`을 더할지는 모임 생성 기능 때 판단 |
 | 정원(방장 포함) 동시성 | `meeting.approved_count` | `UPDATE meeting SET approved_count = approved_count + 1 WHERE id = ? AND approved_count < capacity`. 영향 행이 0이면 정원 초과. 방장은 생성 시 HOST 참가 행과 함께 1로 시작 |
-| 신청 마감 = 취소 기한 | `meeting.cancel_deadline_at` | 마감이 지나면 신청을 거부하고, 스케줄러가 REQUESTED 상태를 REJECTED로 바꿈(`auto_rejected = TRUE`) |
+| 신청 마감 = 취소 기한 | `meeting.cancel_deadline_at` | 마감이 지나면 신청을 거부하고, 스케줄러가 REQUESTED 상태를 REJECTED로 바꿈(`auto_rejected = TRUE`). 신청 마감은 모임 상태로 저장하지 않음: 마감 뒤에도 RECRUITING·FULL 그대로이고, 화면의 '신청 마감'과 모집 중 모임 조회는 `cancel_deadline_at > 지금`으로 판단 |
 | 늦은 취소 | `participation.late_cancel`, `penalty_event(LATE_CANCEL)` | 기한 뒤 취소하면 두 곳에 기록 |
 | 모임 수정 범위 | 스키마 제약 없음 | 승인 참가자가 있으면 서비스 계층에서 `description`, `capacity`(≥ `approved_count`)만 수정 허용 |
 | 체크인 가능 시간 | `checkin_start_at`, `checkin_end_at`, `ck_meeting_checkin_window` | 집합 시간을 포함해야 하고, 집합 시간과의 차이가 10분 단위여야 함 (DB가 거부) |
@@ -233,7 +233,7 @@ erDiagram
 | 자동 종료 | `meeting.meet_at` | 스케줄러가 `meet_at + 48시간`이 지난 진행 중 모임을 ENDED로 바꿈 |
 | 신청 이력 보존 | `participation` 신청 1번 = 1행, `uk_participation_active` | 거절·취소 뒤 재신청하면 새 행(허용 범위는 아래 재신청 제한). 진행 중(REQUESTED·APPROVED) 기록만 회원·모임당 1개. 스팸 판단과 이의 검토 때 지난 신청을 조회 |
 | 재신청 제한 | `trg_participation_reapply` (BEFORE INSERT 트리거) | 거절된 모임에는 재신청 불가(`REAPPLY_REJECTED`). 같은 모임 취소는 3회까지, 3회 취소 뒤 재신청 불가(`REAPPLY_CANCEL_LIMIT`). 애플리케이션도 같은 검사를 해서 안내 문구를 보여 주고, 트리거는 마지막 안전장치 |
-| 과도한 생성·취소 | `meeting.cancel_type`, `ck_meeting_cancel`, `member.create_restricted_until`, `sanction(CREATE_RESTRICT_7D)` | 취소 유형(참가자 없음·동의·운영자)을 반드시 기록. 참가자 없는 취소가 최근 24시간 3회면 마지막 취소 + 24시간까지 개설 불가(기록 없음). 동의 취소가 최근 30일 3회면 개설만 7일 제한(단계 제재와 별도). 취소 이의가 인정되면 방장 참가 행에 `HOST_CANCEL` 1건(한 모임 1회) |
+| 과도한 생성·취소 | `meeting.cancel_type`, `ck_meeting_cancel`, `member.create_restricted_until`, `sanction(CREATE_RESTRICT_7D)` | 취소 유형(참가자 없음·동의·운영자)을 반드시 기록. 참가자 없는 취소가 최근 24시간 3회면 마지막 취소 + 24시간까지 개설 불가(`sanction` 행은 만들지 않고, 종료 시각을 `create_restricted_until`에 씀. 이미 더 늦은 값이 있으면 유지). 동의 취소가 최근 30일 3회면 개설만 7일 제한(단계 제재와 별도). 취소 이의가 인정되면 방장 참가 행에 `HOST_CANCEL` 1건(한 모임 1회) |
 | 탈퇴 처리 | `withdraw_member` 프로시저, `withdrawn_member_archive`, `ck_member_profile` | 이메일·실명·성별·생년월일·닉네임·프로필 사진은 보관 테이블로 옮겨 1년 보관(운영자만 조회, 사진 파일도 파기 때 함께 삭제). 회원 행은 비우고 화면에는 '탈퇴한 회원'. 소개·비밀번호·CI·리프레시 토큰은 즉시 삭제(CI는 제재 이력이 있으면 재가입 제한 테이블로). 참가·출석·모임·채팅 기록은 유지 |
 | 탈퇴 1년 뒤 파기 | `purge_withdrawn_member` 프로시저 | 배치가 `purge_at`이 지난 회원마다 호출. 보관 개인정보, 위반·제재 기록, 처리가 끝난 관련 신고를 삭제. 처리 중인 신고는 남기고 다음 실행 때 지움. 지워지는 신고를 근거로 한 다른 회원의 제재는 근거 링크만 끊고 유지 |
 | 탈퇴 조건 | `participation(member_id, status)` | 참가한 모임 중 RECRUITING·FULL 상태에서 REQUESTED·APPROVED인 것이 하나라도 있으면 거부 |
@@ -271,9 +271,8 @@ Docker의 MySQL 8 컨테이너에 [schema.sql](schema.sql)을 적용했습니다
 기획서에 없어서 제가 정한 것들입니다. 바꾸셔도 테이블 구조는 거의 그대로입니다.
 
 1. **모임 제목(`title`)을 추가했습니다.** 기획서의 모임 정보 항목에는 없지만, 목록과 핀 팝업에 보여 줄 짧은 이름이 필요합니다.
-2. **마감 상태는 FULL(정원 찼음)만 뜻합니다.** 신청 마감 시각이 지났는지는 `cancel_deadline_at`으로 판단합니다. 그래서 신청 마감 뒤에도 상태 값은 RECRUITING일 수 있습니다.
-3. **노쇼 4회째부터는 30일 제한을 다시 적용합니다.** 기획서의 단계 제재가 3회까지만 정해져 있어서입니다.
-4. **방장 노쇼는 별도 유형(HOST_NO_SHOW)으로 기록합니다.** 제재 횟수에는 참가자 노쇼와 똑같이 셉니다.
+2. **노쇼 4회째부터는 30일 제한을 다시 적용합니다.** 기획서의 단계 제재가 3회까지만 정해져 있어서입니다.
+3. **방장 노쇼는 별도 유형(HOST_NO_SHOW)으로 기록합니다.** 제재 횟수에는 참가자 노쇼와 똑같이 셉니다.
 
 ## 남은 미정 사항이 걸리는 곳
 
