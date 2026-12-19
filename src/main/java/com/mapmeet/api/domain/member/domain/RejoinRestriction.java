@@ -33,7 +33,7 @@ public class RejoinRestriction extends BaseCreatedEntity {
 	private String ciHash;
 
 	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, columnDefinition = "enum('SANCTIONED','BANNED')")
+	@Column(nullable = false, columnDefinition = "enum('SANCTIONED','BANNED','CREATE_RESTRICTED')")
 	private RejoinRestrictionReason reason;
 
 	@Column(name = "expires_at", nullable = false)
