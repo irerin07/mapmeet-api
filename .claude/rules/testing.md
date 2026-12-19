@@ -5,15 +5,52 @@ paths:
 
 # 테스트 규칙
 
-- 테스트는 H2나 목 DB가 아니라 Testcontainers의 실제 MySQL로 돈다. 하네스는 `src/test/java/com/mapmeet/api/support/`에 있다
-- API·서비스 테스트: `IntegrationTestSupport`를 상속한다. 트랜잭션 없이 커밋되고, 테스트 뒤 `DatabaseCleaner`가 DELETE로 비운다. ID 번호는 1부터 다시 시작하지 않으니 테스트가 ID 값(1L 등)에 기대지 않는다
-  - 예외: DB 결과가 아니라 "어떤 호출을 했는지"만 확인하는 테스트(예: `LoginServiceTest`, 없는 이메일에도 비밀번호 비교를 하는지)는 Spring 없이 Mockito 단위 테스트로 쓴다. 규칙의 허용·차단 결과는 여전히 통합 테스트로 검증한다
-- 엔티티·리포지토리·Querydsl 테스트: `RepositoryTestSupport`를 상속한다. 테스트마다 롤백된다
-- 테스트는 대상 클래스와 같은 패키지에 둔다 (API 테스트는 `domain/<도메인>/api`)
+## 원칙: 규칙마다 증명할 수 있는 가장 싼 단계에서 한 번만 테스트한다
+
+같은 경계값을 여러 단계에서 반복하지 않는다. 위 단계로 갈수록 느리니(통합 테스트는 앱 전체와 MySQL을 쓴다), 아래 단계에서 증명할 수 있으면 아래에서 한다.
+
+| 단계 | 무엇을 검사하나 | 어떻게 |
+|---|---|---|
+| 1. 도메인 단위 | 앱 코드에 있는 규칙의 허용·차단과 **경계값 대부분** (나이 계산, 취소 횟수, 마감 시각, 제재 단계·기간, 정원 계산) | Spring·DB 없이 엔티티·도메인 클래스를 직접 만들어 메서드를 부른다. 몇 ms |
+| 2. DB | Querydsl 쿼리, 유니크·체크 제약, 트리거, 프로시저처럼 **DB가 지키는 규칙** | `RepositoryTestSupport` 상속, 실제 MySQL, 테스트마다 롤백 |
+| 3. API 통합 | API마다 정상 흐름 1개, 인증·권한, **오류 코드마다 대표 사례 1개**, 응답 형식. 서비스가 도메인 규칙을 실제로 부르는지(배선) | `IntegrationTestSupport` 상속. 경계값을 다시 반복하지 않는다 |
+| 4. 시나리오·동시 요청 | 여러 API를 잇는 흐름(신청→승인→체크인→노쇼 판정), 동시에 들어오는 요청(마지막 자리 동시 신청, 중복 신청) | `IntegrationTestSupport` 상속. 기능마다 몇 개만 |
+
+ArchUnit 구조 검사(`LayerDependencyTest`, `PagingRuleTest`, `ResponseEnvelopeRuleTest`)는 단계와 별개로 항상 돈다. 깨지면 규칙을 고치지 말고 코드를 고친다.
+
+## 규칙이 어디에 있는지 먼저 정한다
+
+테스트 단계는 규칙이 있는 곳을 따라간다. 기능을 시작할 때 `docs/erd/ERD.md`의 "기획 규칙이 스키마에 들어간 곳"을 보고 규칙마다 정한다. 표에 없거나 애매하면 추측하지 말고 사용자에게 묻는다.
+
+- **앱 코드에만 있는 규칙**: 규칙은 엔티티·도메인 클래스의 메서드에 둔다 (`cancel(now)`, `canApply(now)`). 경계값은 1단계, API에서는 차단 사례 하나로 오류 코드만 확인한다
+- **DB에만 있는 규칙** (제약, `ck_meeting_checkin_window` 같은 체크, 조건부 UPDATE): 2단계에서 허용·차단·경계값을 검사한다
+- **둘 다 있는 규칙** (예: 재신청 제한은 앱이 먼저 검사하고 `trg_participation_reapply` 트리거가 마지막 안전장치): 앱 쪽은 1단계, 트리거는 2단계에서 **각각** 검사한다. 한쪽만 테스트하면 둘이 다르게 동작하는 것을 놓친다
+- 서비스에 쿼리 결과를 조합하는 규칙(예: 최근 90일 횟수로 제재 단계 결정)은, 횟수를 세는 쿼리는 2단계, 횟수로 단계를 정하는 계산은 1단계로 나눈다
+
+## 단계별 작성법
+
+### 1. 도메인 단위
+- `src/test`에서 Spring 어노테이션 없이 JUnit만 쓴다. `fixtures`(스프링 빈, DB에 저장한다)를 쓰지 않고 빌더·정적 팩터리로 객체를 만든다
+- 시간은 메서드 인자로 넘긴다 (`meeting.canApply(LocalDateTime.of(2027, 1, 4, 9, 59))`). 도메인 메서드가 `Clock`이나 `now()`를 직접 부르지 않게 한다
+- 경계값을 여러 개 볼 때는 `@ParameterizedTest`를 쓴다
+- 입력 검사(Bean Validation)는 `Validator`로 요청 객체를 직접 검사하는 단위 테스트로 쓴다. API 단계에는 "검사 실패가 400 오류 형식으로 나간다"는 사례 1~2개만 둔다
+
+### 2. DB
+- 엔티티·리포지토리·Querydsl·트리거·프로시저 테스트는 `RepositoryTestSupport`를 상속한다. 테스트마다 롤백된다
+- DB가 거부하는 규칙은 어떤 예외(제약 이름, 트리거의 SQLSTATE·메시지)로 거부되는지까지 확인한다
+
+### 3·4. API 통합, 시나리오
+- `IntegrationTestSupport`를 상속한다. 트랜잭션 없이 커밋되고, 테스트 뒤 `DatabaseCleaner`가 DELETE로 비운다. ID 번호는 1부터 다시 시작하지 않으니 테스트가 ID 값(1L 등)에 기대지 않는다
 - 데이터는 `fixtures`(TestFixtures)로 만든다: `member()`, `admin()`, `place()`, `meeting(host)`, `requested(...)`, `approved(...)`, `find(...)`
 - 인증 요청은 `.with(auth.as(member))`, 시간 규칙은 `clock.set(...)`, `clock.advance(...)`로 검증한다. 기본 시각은 2027-01-04 10:00
-- 테스트 이름은 한국어로 규칙을 설명한다: `취소를_3번_한_모임에는_다시_신청할_수_없다()`
-- 기획 규칙은 허용되는 경우와 막히는 경우를 각각 테스트한다. 경계값(정확히 3회, 마감 1분 전·후)을 테스트한다
 - "없다"를 검사할 때 `jsonPath(...).doesNotExist()`는 값이 null인 키도 통과시킨다. 키 자체가 없어야 하면 응답 문자열을 검사한다
+- 동시 요청 테스트는 여러 스레드가 같은 순간에 요청하게 하고(`CountDownLatch`), 결과는 DB 최종 상태(승인 인원이 정원을 넘지 않는지)로 확인한다
+- DB 결과가 아니라 "어떤 호출을 했는지"만 확인하는 테스트(예: `LoginServiceTest`, 없는 이메일에도 비밀번호 비교를 하는지)는 Spring 없이 Mockito 단위 테스트로 쓴다
+
+## 공통
+
+- DB가 필요한 테스트는 H2나 목 DB가 아니라 Testcontainers의 실제 MySQL로 돈다. 하네스는 `src/test/java/com/mapmeet/api/support/`에 있다. 목 DB로 1단계를 흉내 내지 않는다: DB가 필요하면 2단계다
+- 테스트는 대상 클래스와 같은 패키지에 둔다 (API 테스트는 `domain/<도메인>/api`, 도메인 단위 테스트는 `domain/<도메인>/domain`)
+- 테스트 이름은 한국어로 규칙을 설명한다: `취소를_3번_한_모임에는_다시_신청할_수_없다()`
+- 기획 규칙은 허용되는 경우와 막히는 경우를 각각 테스트한다. 경계값(정확히 3회, 마감 1분 전·후)을 테스트한다. 어느 단계에서 할지는 위 원칙을 따른다
 - 새 컨텍스트를 만드는 설정(@MockitoBean, @TestPropertySource)은 테스트를 느리게 하니 꼭 필요할 때만 쓴다
-- 아키텍처 규칙(`LayerDependencyTest`, `PagingRuleTest`, `ResponseEnvelopeRuleTest`)이 깨지면 규칙을 고치지 말고 코드를 고친다
