@@ -4,10 +4,10 @@
 
 ## 출시 전 필수
 
-### mock 본인인증 막기 (가장 급함)
-- 지금: `POST /api/auth/identity-verifications/mock`이 프로필 제한 없이 열려 있다 (`SecurityConfig`의 `/api/auth/**` permitAll, `@Profile` 없음)
-- 위험: 운영에 그대로 나가면 누구나 원하는 실명·생년월일로 본인인증을 통과하고 가입할 수 있다
-- 할 일: mock 컨트롤러·서비스·클라이언트를 개발·테스트 프로필에서만 등록한다. 운영 프로필에는 실제 본인인증 구현이 없으면 앱이 뜨지 않게 해서 빠뜨리지 않게 한다
+### 기본 프로필 local 없애기
+- 지금: `application.yml`의 `spring.profiles.default: local` 때문에 `SPRING_PROFILES_ACTIVE`를 빠뜨리면 서버가 local로 뜬다
+- 위험: 운영에서 mock 본인인증(`@Profile("local")`)이 다시 열리고, `application-local.yml`의 공개된 JWT 비밀키를 쓴다
+- 할 일: 기본 프로필을 없애고, 로컬 실행(`bootRun`)과 테스트에서 프로필을 직접 지정한다. 프로필 없이 띄우면 앱이 뜨지 않는지 테스트로 확인
 
 ### 요청 횟수 제한
 - 지금: 가입·본인인증 요청에 제한이 없다
