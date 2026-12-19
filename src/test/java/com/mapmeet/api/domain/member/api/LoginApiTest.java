@@ -88,6 +88,15 @@ class LoginApiTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.error.message").value("이메일 또는 비밀번호가 맞지 않습니다."));
 	}
 
+	@Test
+	void 탈퇴한_회원은_원래_이메일과_비밀번호로_로그인할_수_없다() throws Exception {
+		Member member = this.fixtures.member();
+		this.jdbcTemplate.update("call withdraw_member(?, '2027-01-04 09:00:00')", member.getId());
+
+		login(member.getEmail(), TestFixtures.RAW_PASSWORD).andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"));
+	}
+
 	private Integer refreshTokenCount() {
 		return this.jdbcTemplate.queryForObject("select count(*) from refresh_token", Integer.class);
 	}
