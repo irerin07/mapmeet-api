@@ -101,4 +101,16 @@ public class Member extends BaseTimeEntity {
 		this.status = MemberStatus.ACTIVE;
 	}
 
+	/**
+	 * 모임 개설 제한(7일 제한, 24시간 개설 금지)의 종료 시각을 쓴다. 이미 더 늦은 제한이 있으면 그대로 둔다. sanction 행 없이 이
+	 * 칸만으로도 탈퇴 프로시저가 제한이 끝날 때까지 재가입을 막는다.
+	 */
+	public void restrictCreateUntil(LocalDateTime until) {
+		if (this.createRestrictedUntil != null && this.createRestrictedUntil.isAfter(until)) {
+			return;
+		}
+
+		this.createRestrictedUntil = until;
+	}
+
 }

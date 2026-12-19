@@ -137,4 +137,9 @@ public class Meeting extends BaseTimeEntity {
 		this.kakaoMapUrl = kakaoMapUrl;
 	}
 
+	/** 신청 마감은 상태로 저장하지 않는다. 신청 마감 시각(= 취소 기한)이 되면 마감이다 */
+	public boolean isApplicationClosed(LocalDateTime now) {
+		return !now.isBefore(this.cancelDeadlineAt);
+	}
+
 }
