@@ -62,6 +62,13 @@ class LoginApiTest extends IntegrationTestSupport {
 		assertThat(row.get("used_at")).isNull();
 	}
 
+	@Test
+	void 이메일은_대소문자와_앞뒤_공백을_가리지_않는다() throws Exception {
+		this.fixtures.member((builder) -> builder.email("andy@test.dev"));
+
+		login("  Andy@Test.DEV ", TestFixtures.RAW_PASSWORD).andExpect(status().isOk());
+	}
+
 	private ResultActions login(String email, String password) throws Exception {
 		return this.mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
 				{"email": "%s", "password": "%s"}""".formatted(email, password)));
