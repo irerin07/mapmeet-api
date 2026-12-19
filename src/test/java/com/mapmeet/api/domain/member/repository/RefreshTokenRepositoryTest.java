@@ -25,20 +25,40 @@ class RefreshTokenRepositoryTest extends RepositoryTestSupport {
 
 	@Test
 	void 사용_표시는_처음_한_번만_성공하고_두_번째는_0건이다() {
-		Member member = em.merge(Member.builder()
-			.email("token@test.dev")
-			.passwordHash("{noop}x")
-			.realName("홍길동")
-			.gender(Gender.MALE)
-			.birthDate(LocalDate.of(1995, 1, 1))
-			.ciHash("9".repeat(64))
-			.nickname("토큰")
-			.build());
+		Member member = member("token", "9");
 		RefreshToken token = em.merge(new RefreshToken(member, "d".repeat(64), "f".repeat(36), NOW.plusDays(14)));
 		em.flush();
 
 		assertThat(this.refreshTokenRepository.markUsedIfUnused(token.getId(), NOW)).isEqualTo(1);
 		assertThat(this.refreshTokenRepository.markUsedIfUnused(token.getId(), NOW.plusSeconds(1))).isZero();
+	}
+
+	@Test
+	void 회원의_리프레시_토큰을_모두_지우면_로그인_묶음과_상관없이_그_회원의_토큰만_지워진다() {
+		Member member = member("owner", "1");
+		Member other = member("other", "2");
+		em.merge(new RefreshToken(member, "a".repeat(64), "a".repeat(36), NOW.plusDays(14)));
+		em.merge(new RefreshToken(member, "b".repeat(64), "b".repeat(36), NOW.plusDays(14)));
+		RefreshToken othersToken = em.merge(new RefreshToken(other, "c".repeat(64), "c".repeat(36), NOW.plusDays(14)));
+		em.flush();
+
+		int deleted = this.refreshTokenRepository.deleteByMemberId(member.getId());
+
+		assertThat(deleted).isEqualTo(2);
+		assertThat(this.refreshTokenRepository.findAll()).extracting(RefreshToken::getId)
+			.containsExactly(othersToken.getId());
+	}
+
+	private Member member(String name, String ciDigit) {
+		return em.merge(Member.builder()
+			.email(name + "@test.dev")
+			.passwordHash("{noop}x")
+			.realName("홍길동")
+			.gender(Gender.MALE)
+			.birthDate(LocalDate.of(1995, 1, 1))
+			.ciHash(ciDigit.repeat(64))
+			.nickname(name)
+			.build());
 	}
 
 }
