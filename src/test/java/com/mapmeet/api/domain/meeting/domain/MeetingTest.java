@@ -22,6 +22,13 @@ class MeetingTest {
 		assertThat(meeting.isApplicationClosed(DEADLINE.minusMinutes(1))).isFalse();
 	}
 
+	@Test
+	void 신청_마감_시각이_되면_신청_마감이다() {
+		Meeting meeting = meeting();
+
+		assertThat(meeting.isApplicationClosed(DEADLINE)).isTrue();
+	}
+
 	private Meeting meeting() {
 		return Meeting.builder()
 			.title("저녁 모임")
