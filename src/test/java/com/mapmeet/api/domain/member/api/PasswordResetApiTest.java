@@ -130,6 +130,16 @@ class PasswordResetApiTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.error.code").value("PASSWORD_SAME_AS_EMAIL"));
 	}
 
+	@Test
+	void 새_비밀번호_형식이_틀리면_400_VALIDATION_FAILED로_틀린_칸을_알려_주고_비밀번호가_바뀌지_않는다() throws Exception {
+		Member member = memberVerifiedBy(PHONE);
+
+		reset(verification(PHONE), "short1").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+			.andExpect(jsonPath("$.error.fieldErrors[0].field").value("newPassword"));
+		login(member.getEmail(), TestFixtures.RAW_PASSWORD).andExpect(status().isOk());
+	}
+
 	/** 이 휴대폰 번호로 본인인증하면 나오는 CI로 가입한 회원 */
 	private Member memberVerifiedBy(String phone) {
 		String ciHash = this.ciHasher.hash("MOCK-CI-" + phone);
