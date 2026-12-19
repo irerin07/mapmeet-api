@@ -217,15 +217,15 @@ erDiagram
 | 장소 검색 | `place.name` FULLTEXT(ngram) | 한글 부분 일치 |
 | 상가정보 분기 재적재 | `place(source, source_id)` UNIQUE, `active` | upsert. 원본에서 사라진 장소는 삭제하지 않고 `active = FALSE` |
 | 비회원 지역별 모임 수 | `place.sigungu_code` | 시군구 단위 집계 |
-| 진행 중 모임 1인당 3개 | `meeting(host_id, status)` 인덱스 | 생성 시 `member` 행을 `FOR UPDATE`로 잠근 뒤 RECRUITING·FULL이면서 `checkin_end_at > 지금`인 모임 수를 확인. 방장이 종료를 누르지 않아 자동 종료(48시간)를 기다리는 모임은 세지 않음. 인덱스에 `checkin_end_at`을 더할지는 모임 생성 기능 때 판단 |
+| 진행 중 모임 1인당 3개 | `meeting(host_id, status)` 인덱스 | 생성 시 `member` 행을 `FOR UPDATE`로 잠근 뒤 RECRUITING·FULL이면서 `checkin_end_at > 지금`인 모임 수를 확인(`MeetingRepository.countActiveHostedMeetings`). 방장이 종료를 누르지 않아 자동 종료(48시간)를 기다리는 모임은 세지 않음. 인덱스에 `checkin_end_at`을 더할지는 모임 생성 기능 때 판단 |
 | 정원(방장 포함) 동시성 | `meeting.approved_count` | `UPDATE meeting SET approved_count = approved_count + 1 WHERE id = ? AND approved_count < capacity`. 영향 행이 0이면 정원 초과. 방장은 생성 시 HOST 참가 행과 함께 1로 시작 |
-| 신청 마감 = 취소 기한 | `meeting.cancel_deadline_at` | 마감이 지나면 신청을 거부하고, 스케줄러가 REQUESTED 상태를 REJECTED로 바꿈(`auto_rejected = TRUE`). 신청 마감은 모임 상태로 저장하지 않음: 마감 뒤에도 RECRUITING·FULL 그대로이고, 화면의 '신청 마감'과 모집 중 모임 조회는 `cancel_deadline_at > 지금`으로 판단 |
+| 신청 마감 = 취소 기한 | `meeting.cancel_deadline_at` | 마감이 지나면 신청을 거부하고, 스케줄러가 REQUESTED 상태를 REJECTED로 바꿈(`auto_rejected = TRUE`). 신청 마감은 모임 상태로 저장하지 않음: 마감 뒤에도 RECRUITING·FULL 그대로이고, 화면의 '신청 마감'과 모집 중 모임 조회는 `cancel_deadline_at > 지금`으로 판단(`Meeting.isApplicationClosed`) |
 | 늦은 취소 | `participation.late_cancel`, `penalty_event(LATE_CANCEL)` | 기한 뒤 취소하면 두 곳에 기록 |
 | 모임 수정 범위 | 스키마 제약 없음 | 승인 참가자가 있으면 서비스 계층에서 `description`, `capacity`(≥ `approved_count`)만 수정 허용 |
 | 체크인 가능 시간 | `checkin_start_at`, `checkin_end_at`, `ck_meeting_checkin_window` | 집합 시간을 포함해야 하고, 집합 시간과의 차이가 10분 단위여야 함 (DB가 거부) |
 | QR 30초 갱신 | 테이블 없음 | `HMAC(meeting_id, 30초 구간 번호)`로 서버가 무상태 검증 |
 | 위치 확인 | `participation.checkin_distance_m` | 좌표 원본 대신 거리만 남겨 위치정보 보관 부담을 줄임 |
-| 노쇼 판정 | `checkin_end_at`, `attendance_judged_at` | 스케줄러가 마감된 모임을 처리하고 완료 시각을 기록해 중복 실행을 막음. 방장 미체크인이면 방장만 HOST_NO_SHOW |
+| 노쇼 판정 | `checkin_end_at`, `attendance_judged_at` | 스케줄러가 마감된 모임을 처리하고 완료 시각을 기록해 중복 실행을 막음. 방장 미체크인이면 방장만 HOST_NO_SHOW. 그 모임의 승인된 참가자는 `attendance = HOST_ABSENT`(방장 불참, Flyway V7)로 기록하고 참석 횟수·노쇼 어디에도 세지 않음 |
 | 이의 제기 | `report(type = ATTENDANCE_APPEAL)` | 접수하면 `attendance = APPEALING`. 인정하면 `CORRECTED`로 바꾸고 `penalty_event`·`sanction`에 `revoked_at`. 기한(마감 후 48시간)은 애플리케이션에서 검증 |
 | 단계 제재 | `penalty_event` → `sanction` | 최근 90일, `revoked_at IS NULL`, 노쇼 + 방장 노쇼 + 취소 이의 인정(`HOST_CANCEL`) + ⌊늦은 취소 ÷ 3⌋ 횟수로 단계를 정함. 제한 종료 시각은 `member.restricted_until`에 캐시 |
 | 방장 1명 | `participation.host_meeting_id` UNIQUE, `ck_participation_host` | 모임당 HOST 행 1개. HOST 행은 APPROVED·CANCELED만 가능 |
@@ -233,7 +233,7 @@ erDiagram
 | 자동 종료 | `meeting.meet_at` | 스케줄러가 `meet_at + 48시간`이 지난 진행 중 모임을 ENDED로 바꿈 |
 | 신청 이력 보존 | `participation` 신청 1번 = 1행, `uk_participation_active` | 거절·취소 뒤 재신청하면 새 행(허용 범위는 아래 재신청 제한). 진행 중(REQUESTED·APPROVED) 기록만 회원·모임당 1개. 스팸 판단과 이의 검토 때 지난 신청을 조회 |
 | 재신청 제한 | `trg_participation_reapply` (BEFORE INSERT 트리거) | 거절된 모임에는 재신청 불가(`REAPPLY_REJECTED`). 같은 모임 취소는 3회까지, 3회 취소 뒤 재신청 불가(`REAPPLY_CANCEL_LIMIT`). 애플리케이션도 같은 검사를 해서 안내 문구를 보여 주고, 트리거는 마지막 안전장치 |
-| 과도한 생성·취소 | `meeting.cancel_type`, `ck_meeting_cancel`, `member.create_restricted_until`, `sanction(CREATE_RESTRICT_7D)` | 취소 유형(참가자 없음·동의·운영자)을 반드시 기록. 참가자 없는 취소가 최근 24시간 3회면 마지막 취소 + 24시간까지 개설 불가(`sanction` 행은 만들지 않고, 종료 시각을 `create_restricted_until`에 씀. 이미 더 늦은 값이 있으면 유지). 동의 취소가 최근 30일 3회면 개설만 7일 제한(단계 제재와 별도). 취소 이의가 인정되면 방장 참가 행에 `HOST_CANCEL` 1건(한 모임 1회) |
+| 과도한 생성·취소 | `meeting.cancel_type`, `ck_meeting_cancel`, `member.create_restricted_until`, `sanction(CREATE_RESTRICT_7D)` | 취소 유형(참가자 없음·동의·운영자)을 반드시 기록. 참가자 없는 취소가 최근 24시간 3회면 마지막 취소 + 24시간까지 개설 불가(`sanction` 행은 만들지 않고, 종료 시각을 `create_restricted_until`에 씀. 이미 더 늦은 값이 있으면 유지: `Member.restrictCreateUntil`). 동의 취소가 최근 30일 3회면 개설만 7일 제한(단계 제재와 별도). 취소 이의가 인정되면 방장 참가 행에 `HOST_CANCEL` 1건(한 모임 1회) |
 | 탈퇴 처리 | `withdraw_member` 프로시저, `withdrawn_member_archive`, `ck_member_profile` | 이메일·실명·성별·생년월일·닉네임·프로필 사진은 보관 테이블로 옮겨 1년 보관(운영자만 조회, 사진 파일도 파기 때 함께 삭제). 회원 행은 비우고 화면에는 '탈퇴한 회원'. 소개·비밀번호·CI·리프레시 토큰은 즉시 삭제(CI는 제재 이력이 있으면 재가입 제한 테이블로). 참가·출석·모임·채팅 기록은 유지 |
 | 탈퇴 1년 뒤 파기 | `purge_withdrawn_member` 프로시저 | 배치가 `purge_at`이 지난 회원마다 호출. 보관 개인정보, 위반·제재 기록, 처리가 끝난 관련 신고를 삭제. 처리 중인 신고는 남기고 다음 실행 때 지움. 지워지는 신고를 근거로 한 다른 회원의 제재는 근거 링크만 끊고 유지 |
 | 탈퇴 조건 | `participation(member_id, status)` | 참가한 모임 중 RECRUITING·FULL 상태에서 REQUESTED·APPROVED인 것이 하나라도 있으면 거부 |

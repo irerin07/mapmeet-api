@@ -58,7 +58,7 @@ public class Participation {
 	private boolean lateCancel;
 
 	@Enumerated(EnumType.STRING)
-	@Column(columnDefinition = "enum('ATTENDED','NO_SHOW','APPEALING','CORRECTED')")
+	@Column(columnDefinition = "enum('ATTENDED','NO_SHOW','APPEALING','CORRECTED','HOST_ABSENT')")
 	private Attendance attendance;
 
 	@Column(name = "checked_in_at")

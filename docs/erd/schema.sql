@@ -188,7 +188,7 @@ CREATE TABLE participation (
     status              ENUM('REQUESTED','APPROVED','REJECTED','CANCELED') NOT NULL,
     auto_rejected       BOOLEAN   NOT NULL DEFAULT FALSE COMMENT '신청 마감 시 승인 대기 자동 거절',
     late_cancel         BOOLEAN   NOT NULL DEFAULT FALSE COMMENT '취소 기한 후 취소',
-    attendance          ENUM('ATTENDED','NO_SHOW','APPEALING','CORRECTED') NULL COMMENT 'NULL = 판정 전',
+    attendance          ENUM('ATTENDED','NO_SHOW','APPEALING','CORRECTED','HOST_ABSENT') NULL COMMENT 'NULL = 판정 전. HOST_ABSENT = 방장 불참(방장이 체크인하지 않은 모임의 참가자, Flyway V7)',
     checked_in_at       DATETIME  NULL,
     checkin_distance_m  SMALLINT UNSIGNED NULL COMMENT '체크인 시 장소까지 거리. 좌표 원본은 저장하지 않음',
     requested_at        DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
