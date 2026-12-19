@@ -2,6 +2,7 @@ package com.mapmeet.api.domain.member.application;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.mapmeet.api.domain.member.domain.Member;
@@ -13,7 +14,6 @@ import com.mapmeet.api.global.error.ErrorCode;
 import com.mapmeet.api.global.security.JwtProperties;
 import com.mapmeet.api.global.security.JwtTokenProvider;
 import com.mapmeet.api.global.security.RefreshTokenGenerator;
-import lombok.RequiredArgsConstructor;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -21,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** 이메일·비밀번호 로그인. 로그인할 때마다 새 로그인 묶음(familyId)을 시작한다 */
 @Service
-@RequiredArgsConstructor
 public class LoginService {
 
 	private final Clock clock;
@@ -38,11 +37,32 @@ public class LoginService {
 
 	private final RefreshTokenRepository refreshTokenRepository;
 
+	/** 없는 이메일일 때 비교할 해시. 응답 시간으로 가입 여부를 알아내지 못하게 실제 회원과 같은 비용을 들인다 */
+	private final String dummyPasswordHash;
+
+	public LoginService(Clock clock, JwtProperties jwtProperties, JwtTokenProvider jwtTokenProvider,
+			RefreshTokenGenerator refreshTokenGenerator, PasswordEncoder passwordEncoder,
+			MemberRepository memberRepository, RefreshTokenRepository refreshTokenRepository) {
+		this.clock = clock;
+		this.jwtProperties = jwtProperties;
+		this.jwtTokenProvider = jwtTokenProvider;
+		this.refreshTokenGenerator = refreshTokenGenerator;
+		this.passwordEncoder = passwordEncoder;
+		this.memberRepository = memberRepository;
+		this.refreshTokenRepository = refreshTokenRepository;
+		this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
+	}
+
 	@Transactional
 	public IssuedTokens login(String email, String password) {
-		Member member = this.memberRepository.findByEmail(email)
-			.filter((found) -> this.passwordEncoder.matches(password, found.getPasswordHash()))
-			.orElseThrow(() -> new ApiException(ErrorCode.INVALID_CREDENTIALS));
+		Optional<Member> found = this.memberRepository.findByEmail(email);
+		String passwordHash = found.map(Member::getPasswordHash).orElse(this.dummyPasswordHash);
+		boolean matches = this.passwordEncoder.matches(password, passwordHash);
+		if (found.isEmpty() || !matches) {
+			throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
+		}
+
+		Member member = found.get();
 
 		String refreshToken = this.refreshTokenGenerator.generate();
 		LocalDateTime expiresAt = LocalDateTime.now(this.clock).plus(this.jwtProperties.refreshTokenTtl());
