@@ -30,7 +30,8 @@ class MockIdentityVerificationApiTest extends IntegrationTestSupport {
 		String verificationId = JsonPath.read(response, "$.data.identityVerificationId");
 
 		this.mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON).content("""
-				{"identityVerificationId": "%s", "email": "andy@test.dev", "password": "password123", "nickname": "앤디"}
+				{"identityVerificationId": "%s", "email": "andy@test.dev", "password": "password123", "nickname": "앤디",
+				 "agreements": ["TERMS_OF_SERVICE", "PRIVACY_COLLECTION", "CI_RETENTION", "LOCATION_SERVICE"]}
 				""".formatted(verificationId))).andExpect(status().isCreated());
 	}
 

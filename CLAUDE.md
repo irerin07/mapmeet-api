@@ -85,6 +85,8 @@
   - `PagingRuleTest`(ArchUnit)가 Spring Data 페이징 타입 사용을 막는다
 - 요청·응답 DTO는 컨트롤러 안에 중첩하지 않고 `api` 패키지에 파일 하나씩 둔다 (`SignupRequest`, `SignupResponse`). 요청을 커맨드·도메인 값으로 바꾸는 메서드(`toCommand()`)는 DTO에 package-private으로 둔다. 다른 타입 안에 record·클래스를 중첩하지 않는다
 - 개인정보(실명, 생년월일, 이메일, CI)는 로그에 남기지 않는다
+- 닉네임 금칙어는 두지 않는다. 운영자 사칭은 UI 표시로 막는다: 다른 회원에게 보이는 회원 정보 응답(프로필, 참가자 목록, 채팅 작성자 등)에는 `role`에서 나온 운영자 표시를 함께 내려 화면이 닉네임 옆에 배지를 단다
+- 요청 문자열은 DB 컬럼 길이를 넘지 않게 요청 record에서 `@Size`로 막는다. 넘으면 저장 단계에서 500이 된다
 - 응답 형식: 성공은 `{"data": ...}`(단건은 객체, 목록은 배열), 오류는 `{"error": {...}}`다. 성공·실패는 HTTP 상태 코드로 정한다. 오류를 200으로 내보내지 않는다
   - 컨트롤러는 `ApiResponse.of(dto)` / `ApiResponse.of(list)` / `ApiResponse.paged(result)`로 감싸서 돌려준다. 헤더·상태가 필요하면 `ResponseEntity<ApiResponse<…>>`, 본문이 없으면 `void`나 `ResponseEntity<Void>`. DTO를 그대로 반환하지 않는다 (`ResponseEnvelopeRuleTest`가 막는다)
   - 페이징 목록은 `page`(`PageInfo`: number(1부터)·size·hasNext, count한 목록만 totalElements)가 `data` 옆에 붙는다. 다른 값에서 계산되는 필드(totalPages, hasPrevious 등)는 넣지 않는다

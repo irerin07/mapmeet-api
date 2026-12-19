@@ -71,7 +71,7 @@ class ErrorEnvelopeApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 성공_응답과_달리_오류에는_content가_없다() throws Exception {
+	void 성공_응답과_달리_오류에는_data가_없다() throws Exception {
 		this.mockMvc.perform(get("/api/meetings")).andExpect(jsonPath("$.data").doesNotExist());
 	}
 

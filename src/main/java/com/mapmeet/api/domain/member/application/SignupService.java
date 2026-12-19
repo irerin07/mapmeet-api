@@ -7,7 +7,10 @@ import java.time.LocalDateTime;
 import com.mapmeet.api.domain.identity.application.CiHasher;
 import com.mapmeet.api.domain.identity.application.IdentityVerificationClient;
 import com.mapmeet.api.domain.identity.application.VerifiedIdentity;
+import com.mapmeet.api.domain.member.domain.AgreementType;
 import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.domain.member.domain.MemberAgreement;
+import com.mapmeet.api.domain.member.repository.MemberAgreementRepository;
 import com.mapmeet.api.domain.member.repository.MemberRepository;
 import com.mapmeet.api.domain.member.repository.RejoinRestrictionRepository;
 import com.mapmeet.api.global.error.ApiException;
@@ -40,14 +43,23 @@ public class SignupService {
 
 	private final RejoinRestrictionRepository rejoinRestrictionRepository;
 
+	private final MemberAgreementRepository memberAgreementRepository;
+
 	@Transactional
 	public long signup(SignupCommand command) {
 		if (command.password().equalsIgnoreCase(command.email())) {
 			throw new ApiException(ErrorCode.PASSWORD_SAME_AS_EMAIL);
 		}
 
+		if (!command.agreements().containsAll(AgreementType.requiredTypes())) {
+			throw new ApiException(ErrorCode.REQUIRED_AGREEMENT_MISSING);
+		}
+
 		VerifiedIdentity identity = this.identityVerificationClient.find(command.identityVerificationId())
 			.orElseThrow(() -> new ApiException(ErrorCode.IDENTITY_VERIFICATION_NOT_FOUND));
+		if (identity.isExpiredAt(LocalDateTime.now(this.clock))) {
+			throw new ApiException(ErrorCode.IDENTITY_VERIFICATION_EXPIRED);
+		}
 
 		if (adultFrom(identity.birthDate()).isAfter(LocalDate.now(this.clock))) {
 			throw new ApiException(ErrorCode.UNDERAGE);
@@ -69,11 +81,17 @@ public class SignupService {
 			.build();
 
 		try {
-			return this.memberRepository.saveAndFlush(member).getId();
+			this.memberRepository.saveAndFlush(member);
 		}
 		catch (DataIntegrityViolationException ex) {
 			throw duplicateError(ex);
 		}
+
+		LocalDateTime now = LocalDateTime.now(this.clock);
+		this.memberAgreementRepository
+			.saveAll(command.agreements().stream().map((type) -> MemberAgreement.agree(member, type, now)).toList());
+
+		return member.getId();
 	}
 
 	/**

@@ -84,12 +84,16 @@ docker compose up -d
    `{"realName", "gender": "MALE|FEMALE", "birthDate": "1995-03-15", "phoneNumber": "01012345678"}` → `201 {"data": {"identityVerificationId"}}`
    같은 휴대폰 번호는 같은 사람(같은 CI)으로 본다. 결과는 메모리에만 있어 서버를 다시 켜면 사라진다.
 2. `POST /api/auth/signup`
-   `{"identityVerificationId", "email", "password", "nickname"}` → `201 {"data": {"memberId"}}`
-   실명·성별·생년월일·CI는 본인인증 결과에서만 가져온다.
+   `{"identityVerificationId", "email", "password", "nickname", "agreements": ["TERMS_OF_SERVICE", "PRIVACY_COLLECTION", "CI_RETENTION", "LOCATION_SERVICE", "MARKETING"]}` → `201 {"data": {"memberId"}}`
+   실명·성별·생년월일·CI는 본인인증 결과에서만 가져온다. 본인인증 후 10분 안에 가입해야 한다. 가입에 실패하면(중복 등) 같은 인증 ID로 다시 시도할 수 있고, 가입에 성공한 인증 ID는 CI 중복으로 다시 쓸 수 없다.
+   `agreements`는 동의한 항목이다. `MARKETING`만 선택이고, 항목마다 약관 버전과 동의 시각을 `member_agreement`에 남긴다.
 
 | 규칙 | 오류 코드 |
 |---|---|
-| 본인인증 ID가 없거나 만료됨 | `IDENTITY_VERIFICATION_NOT_FOUND` 400 |
+| 본인인증 ID가 없음 | `IDENTITY_VERIFICATION_NOT_FOUND` 400 |
+| 본인인증 후 10분이 지남 | `IDENTITY_VERIFICATION_EXPIRED` 400 |
+| 필수 약관 4개 중 하나라도 동의하지 않음 | `REQUIRED_AGREEMENT_MISSING` 400 |
+| 이메일 형식이 아니거나 255자 초과 | `VALIDATION_FAILED` 400 |
 | 만 19세 미만 (생일 당일부터 가입 가능, 2월 29일생은 평년에 3월 1일부터) | `UNDERAGE` 403 |
 | 재가입 제한 기간 (`rejoin_restriction.expires_at` 전) | `REJOIN_RESTRICTED` 403 |
 | 같은 본인인증(CI)으로 이미 가입 | `ALREADY_REGISTERED` 409 |
