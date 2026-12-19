@@ -34,6 +34,7 @@ description: mapmeet-api의 브랜치 만들기, 커밋, push, PR 생성·병합
 - `git switch develop && git pull --ff-only`
 - 브랜치 삭제는 사용자가 요청할 때: `git branch -d <브랜치>` 후 `git push origin --delete <브랜치>`
 - release·hotfix가 `main`에 합쳐지면 그 병합 커밋에 `vX.Y.Z` 태그(SemVer, 프로토타입은 `0.x`)를 붙여 push한다
+- 기능 하나가 병합되고 브랜치까지 지웠으면, 다음 작업은 새 세션에서 시작하자고 권한다 (지난 기능의 대화가 다음 판단에 섞이지 않게)
 
 ## 금지
 - `--no-verify`, 강제 push, 볼륨 삭제 (훅이 막는다)
