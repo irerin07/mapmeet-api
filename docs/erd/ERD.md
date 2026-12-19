@@ -226,7 +226,7 @@ erDiagram
 | QR 30초 갱신 | 테이블 없음 | `HMAC(meeting_id, 30초 구간 번호)`로 서버가 무상태 검증 |
 | 위치 확인 | `participation.checkin_distance_m` | 좌표 원본 대신 거리만 남겨 위치정보 보관 부담을 줄임 |
 | 노쇼 판정 | `checkin_end_at`, `attendance_judged_at` | 스케줄러가 마감된 모임을 처리하고 완료 시각을 기록해 중복 실행을 막음. 방장 미체크인이면 방장만 HOST_NO_SHOW. 그 모임의 승인된 참가자는 `attendance = HOST_ABSENT`(방장 불참, Flyway V7)로 기록하고 참석 횟수·노쇼 어디에도 세지 않음 |
-| 이의 제기 | `report(type = ATTENDANCE_APPEAL)` | 접수하면 `attendance = APPEALING`. 인정하면 `CORRECTED`로 바꾸고 `penalty_event`·`sanction`에 `revoked_at`. 기한(마감 후 48시간)은 애플리케이션에서 검증 |
+| 이의 제기 | `report(type = ATTENDANCE_APPEAL)` | 접수하면 `attendance = APPEALING`. 인정하면 `CORRECTED`로 바꾸고 `penalty_event`·`sanction`에 `revoked_at`. 기한(마감 후 48시간)은 애플리케이션에서 검증. 방장 이의가 인정돼도 `HOST_ABSENT` 참가자는 그대로이고, 실제로 온 참가자는 각자 이 이의로 `CORRECTED`가 됨 |
 | 단계 제재 | `penalty_event` → `sanction` | 최근 90일, `revoked_at IS NULL`, 노쇼 + 방장 노쇼 + 취소 이의 인정(`HOST_CANCEL`) + ⌊늦은 취소 ÷ 3⌋ 횟수로 단계를 정함. 제한 종료 시각은 `member.restricted_until`에 캐시 |
 | 방장 1명 | `participation.host_meeting_id` UNIQUE, `ck_participation_host` | 모임당 HOST 행 1개. HOST 행은 APPROVED·CANCELED만 가능 |
 | 방장 취소 과반수 동의 | `cancel_request`, `cancel_vote`, `uk_cancel_request_pending` | 모임당 진행 중(PENDING) 요청은 1개, 1인 1표. 동의 = 명시적 동의 + 2시간 무응답. 동의가 `eligible_count`의 과반이 되면 즉시 승인. 반대가 과반이 되면 즉시 거절 |
@@ -276,7 +276,12 @@ Docker의 MySQL 8 컨테이너에 [schema.sql](schema.sql)을 적용했습니다
 
 ## 남은 미정 사항이 걸리는 곳
 
-스키마에 걸리는 미정 사항은 현재 없습니다. 탈퇴 회원 기록 처리와 과도한 생성·취소 기준은 v1.13에서 결정되어 위 규칙 표에 반영했습니다.
+탈퇴 회원 기록 처리와 과도한 생성·취소 기준은 v1.13에서 결정되어 위 규칙 표에 반영했습니다. 2026-12-20에 정한 아래 두 규칙은 스키마 설계가 아직 없습니다 (자세한 내용은 `docs/backlog.md`).
+
+| 규칙 | 필요한 스키마 | 설계할 때 |
+|---|---|---|
+| 위치 체크인: 방장 무응답이면 출석, 거부하면 `APPEALING`(제재 보류) | `participation`에 체크인 방법(QR·위치), 방장 거부 시각·사유 | 출석 체크인 기능 |
+| 서비스 장애 일괄 처리: 장애 시간대와 체크인 시간이 겹친 모임의 노쇼 제재 일괄 취소, 기한 없음 | 장애 시간대 테이블(시작·끝, 기록한 운영자, 사유) | 노쇼 판정 기능 |
 
 ## 확장 (프로토타입 이후)
 
