@@ -15,9 +15,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 리프레시 토큰 재발급(회전). 받은 토큰은 사용됨으로 표시하고, 같은 로그인 묶음에 새 토큰을 발급한다. 이미 쓴 토큰이 다시 오면 탈취로 보고 그 묶음의
- * 토큰을 모두 지운다 (정상 사용자와 공격자 모두 다시 로그인해야 한다). 로그인 뒤 영구 정지된 회원에게는 재발급하지 않는다 (탈퇴 회원은
- * withdraw_member 프로시저가 토큰을 지운다). 이 삭제는 401을 던져도 남아야 하므로 ApiException으로 롤백하지 않는다.
+ * 리프레시 토큰 재발급(회전). 받은 토큰은 사용됨으로 표시하고, 같은 로그인 묶음에 새 토큰을 발급한다.
+ * <ul>
+ * <li>이미 쓴 토큰이 다시 오면 탈취로 보고 그 묶음의 토큰을 모두 지운다 (정상 사용자와 공격자 모두 다시 로그인해야 한다). 이 삭제는 401을 던져도
+ * 남아야 하므로 ApiException으로 롤백하지 않는다.</li>
+ * <li>로그인 뒤 영구 정지된 회원에게는 재발급하지 않는다. 탈퇴 회원은 withdraw_member 프로시저가 토큰을 지운다.</li>
+ * </ul>
  */
 @Service
 @RequiredArgsConstructor
