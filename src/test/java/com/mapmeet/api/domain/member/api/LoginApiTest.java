@@ -97,6 +97,35 @@ class LoginApiTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"));
 	}
 
+	@Test
+	void 영구_정지된_회원은_비밀번호가_맞아도_403_BANNED_MEMBER이고_토큰을_만들지_않는다() throws Exception {
+		Member member = this.fixtures.member();
+		this.jdbcTemplate.update("update member set status = 'BANNED' where id = ?", member.getId());
+
+		login(member.getEmail(), TestFixtures.RAW_PASSWORD).andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("BANNED_MEMBER"));
+		assertThat(refreshTokenCount()).isZero();
+	}
+
+	@Test
+	void 영구_정지된_회원도_비밀번호가_틀리면_정지_여부를_알려_주지_않고_401() throws Exception {
+		Member member = this.fixtures.member();
+		this.jdbcTemplate.update("update member set status = 'BANNED' where id = ?", member.getId());
+
+		login(member.getEmail(), "wrong-password1").andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"));
+	}
+
+	@Test
+	void 기간_제한_중인_회원은_로그인할_수_있다() throws Exception {
+		Member member = this.fixtures.member();
+		this.jdbcTemplate.update(
+				"update member set restricted_until = '2027-01-11 10:00:00', create_restricted_until = '2027-01-11 10:00:00' where id = ?",
+				member.getId());
+
+		login(member.getEmail(), TestFixtures.RAW_PASSWORD).andExpect(status().isOk());
+	}
+
 	private Integer refreshTokenCount() {
 		return this.jdbcTemplate.queryForObject("select count(*) from refresh_token", Integer.class);
 	}

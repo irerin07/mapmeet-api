@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.domain.member.domain.MemberStatus;
 import com.mapmeet.api.domain.member.domain.RefreshToken;
 import com.mapmeet.api.domain.member.repository.MemberRepository;
 import com.mapmeet.api.domain.member.repository.RefreshTokenRepository;
@@ -19,7 +20,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 이메일·비밀번호 로그인. 로그인할 때마다 새 로그인 묶음(familyId)을 시작한다 */
+/**
+ * 이메일·비밀번호 로그인. 로그인할 때마다 새 로그인 묶음(familyId)을 시작한다. 영구 정지 회원은 비밀번호가 맞을 때만 정지 사실을 알려 준다
+ * (비밀번호를 모르는 사람에게 계정 상태를 드러내지 않는다). 기간 제한 회원은 로그인되고 참가·개설만 막힌다.
+ */
 @Service
 public class LoginService {
 
@@ -63,6 +67,9 @@ public class LoginService {
 		}
 
 		Member member = found.get();
+		if (member.getStatus() == MemberStatus.BANNED) {
+			throw new ApiException(ErrorCode.BANNED_MEMBER);
+		}
 
 		String refreshToken = this.refreshTokenGenerator.generate();
 		LocalDateTime expiresAt = LocalDateTime.now(this.clock).plus(this.jwtProperties.refreshTokenTtl());
