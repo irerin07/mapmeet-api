@@ -10,8 +10,8 @@ import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * 통합 테스트가 커밋한 데이터를 매 테스트 뒤 비운다. Flyway 이력과 시드 데이터(category)는 남긴다. TRUNCATE라서
- * AUTO_INCREMENT도 1부터 다시 시작한다.
+ * 통합 테스트가 커밋한 데이터를 매 테스트 뒤 비운다. Flyway 이력과 시드 데이터(category)는 남긴다. TRUNCATE(표 14개에 약
+ * 0.58초)가 아니라 DELETE(약 3ms)를 쓴다. 그래서 AUTO_INCREMENT는 1부터 다시 시작하지 않으니, 테스트는 ID 값에 기대지 않는다.
  */
 public class DatabaseCleaner {
 
@@ -31,7 +31,7 @@ public class DatabaseCleaner {
 				statement.execute("SET FOREIGN_KEY_CHECKS = 0");
 				try {
 					for (String table : tables(statement)) {
-						statement.execute("TRUNCATE TABLE `" + table + "`");
+						statement.execute("DELETE FROM `" + table + "`");
 					}
 				}
 				finally {
