@@ -19,7 +19,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 
 /**
- * 액세스 토큰 발급과 검증. 리프레시 토큰은 원문 대신 해시를 refresh_token 테이블에 저장한다(로그인 구현 때 추가).
+ * 액세스 토큰 발급과 검증. 리프레시 토큰은 JWT가 아니라 무작위 값이며 {@link RefreshTokenGenerator}가 만들고 해시만
+ * refresh_token 테이블에 저장한다.
  */
 @Component
 public class JwtTokenProvider {
