@@ -56,5 +56,5 @@
   - [x] R2. 운영 코드가 쓰지 않는 `RefreshToken.markUsed(now)`를 지운다 (조건부 UPDATE 우회 방지). 매핑 테스트는 SQL로 `used_at`을 채운다
   - [x] R3. 재발급·로그아웃 요청의 `refreshToken` 길이를 43자로 막는다 (경계값 테스트)
   - [x] R4. `TokenRefreshService` 빈 줄 규칙
-- [ ] `/verify`로 빌드 전체 통과 확인
+- [x] `/verify`로 빌드 전체 통과 확인
 - [ ] (요청 시) 커밋 → PR
