@@ -2,7 +2,7 @@
 
 Auto-fix(앱이 CI 실패·충돌·리뷰 댓글로 세션을 깨우는 기능)는 기본으로 고친 커밋을 묻지 않고 push한다.
 이 프로젝트는 push를 사용자가 확인하고 하므로, 규칙을 잊어도 push 앞에서 승인 창이 뜨게 한다.
-승인 창에는 올라갈 커밋과 바뀐 파일을 넣어, 무엇을 push하는지 그 자리에서 볼 수 있게 한다.
+승인 창에는 올라갈 커밋과 바뀐 파일, 또는 지울 원격 브랜치(develop 병합 여부 포함)를 넣어 그 자리에서 볼 수 있게 한다.
 main·develop으로의 push는 guard_gitflow.py가 먼저 막는다.
 """
 import json
@@ -81,6 +81,41 @@ def summary(root):
             f"바뀐 파일 {len(files)}개 (+{added} −{deleted}): {file_list}")
 
 
+def push_targets(command):
+    """push 명령마다 (원격 이름, 지울 ref 목록, 올릴 refspec이 있는지)를 돌려준다.
+
+    지우는 경우: `--delete`/`-d` 뒤의 ref 전부, 또는 `:ref` 형태의 refspec
+    """
+    targets = []
+    for part in parts(command):
+        match = GIT_PUSH.match(part)
+        if not match:
+            continue
+        words = [w.strip("'\"") for w in part[match.end():].split()]
+        words = [w for w in words if not re.match(r"^\d?>", w)]  # 2>&1, >/dev/null 같은 리다이렉션
+        delete_all = any(w in ("--delete", "-d") for w in words)
+        positional = [w for w in words if not w.startswith("-")]
+        remote, refspecs = (positional[0], positional[1:]) if positional else ("origin", [])
+        deletions = [r.lstrip(":") for r in refspecs if delete_all or r.startswith(":")]
+        uploads = not delete_all and (not refspecs or any(not r.startswith(":") for r in refspecs))
+        targets.append((remote, deletions, uploads))
+    return targets
+
+
+def describe_deletion(root, remote, ref):
+    name = ref.removeprefix("refs/heads/")
+    if ref.startswith("refs/tags/"):
+        return f"태그 {ref.removeprefix('refs/tags/')}"
+
+    tip = git(root, "rev-parse", "--short", "--verify", "--quiet", f"{remote}/{name}")
+    if not tip:
+        return f"{name} [원격에 없거나 아직 fetch하지 않음]"
+
+    merged = git(root, "merge-base", "--is-ancestor", f"{remote}/{name}", f"{remote}/develop") is not None
+    state = "develop에 병합됨" if merged else "develop에 병합 안 됨!"
+    return f"{name} [{state}, 마지막 커밋 {tip}]"
+
+
 def main():
     data = json.load(sys.stdin)
     command = (data.get("tool_input") or {}).get("command") or ""
@@ -94,12 +129,23 @@ def main():
         sys.exit(2)
 
     root = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
+    details = []
+    for remote, deletions, uploads in push_targets(command):
+        if deletions:
+            names = ", ".join(describe_deletion(root, remote, ref) for ref in deletions)
+            kind = "태그" if all(r.startswith("refs/tags/") for r in deletions) else "브랜치"
+            details.append(f"삭제할 원격 {kind} {len(deletions)}개 ({remote}): {names}")
+        if uploads:
+            details.append(summary(root))
+    if not details:
+        details.append(summary(root))
+
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "ask",
             "permissionDecisionReason": "git push 전 사용자 승인 (Auto-fix로 고친 커밋 포함). 코드 diff는 채팅에 있습니다.\n"
-                                        + summary(root),
+                                        + " ‖ ".join(dict.fromkeys(details)),
         }
     }, ensure_ascii=False))
 
