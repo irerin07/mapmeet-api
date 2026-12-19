@@ -10,7 +10,14 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import com.jayway.jsonpath.JsonPath;
 import com.mapmeet.api.domain.member.domain.Member;
@@ -139,6 +146,39 @@ class TokenRefreshApiTest extends IntegrationTestSupport {
 	void 리프레시_토큰이_43자면_형식_검증을_통과한다() throws Exception {
 		refresh("a".repeat(43)).andExpect(status().isUnauthorized())
 			.andExpect(jsonPath("$.error.code").value("INVALID_REFRESH_TOKEN"));
+	}
+
+	/**
+	 * 두 요청이 겹치면 늦은 쪽은 조건부 UPDATE가 0건이라 재사용으로, 겹치지 않으면 used_at을 보고 재사용으로 처리된다. 어느 순서든 결과는
+	 * "하나는 200, 하나는 401, 묶음 토큰 0개"로 같다. 겹칠 기회를 늘리려고 여러 번 반복한다.
+	 */
+	@Test
+	void 같은_토큰으로_동시에_재발급하면_한쪽만_성공하고_그_묶음은_모두_무효가_된다() throws Exception {
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		try {
+			for (int round = 0; round < 5; round++) {
+				String token = loginRefreshToken(this.fixtures.member());
+				Object familyId = row(token).get("family_id");
+				CountDownLatch start = new CountDownLatch(1);
+				Callable<Integer> request = () -> {
+					start.await();
+					return refresh(token).andReturn().getResponse().getStatus();
+				};
+
+				Future<Integer> first = executor.submit(request);
+				Future<Integer> second = executor.submit(request);
+				start.countDown();
+
+				assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+					.containsExactlyInAnyOrder(200, 401);
+				assertThat(this.jdbcTemplate.queryForObject("select count(*) from refresh_token where family_id = ?",
+						Integer.class, familyId))
+					.isZero();
+			}
+		}
+		finally {
+			executor.shutdownNow();
+		}
 	}
 
 	private String refreshToken(ResultActions result) throws Exception {
