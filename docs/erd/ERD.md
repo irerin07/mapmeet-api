@@ -239,7 +239,8 @@ erDiagram
 | 신고 대상 1개 | `ck_report_one_target` | 대상 FK 4개 중 정확히 하나만 채움 |
 | 이의 종류별 대상 | `ck_report_type_target` | 출석 이의는 참가 행, 취소 이의는 모임이 대상 |
 | 이의 1회 | `uk_report_attendance_appeal`, `uk_report_cancel_appeal` | 참가 1건당 출석 이의 1번, 참가자 1명당 모임 취소 이의 1번 |
-| 리프레시 토큰 회전 | `refresh_token.family_id`, `used_at`, `uk_refresh_token_hash` (Flyway V3) | 재발급할 때마다 같은 묶음에 새 토큰(만료는 그때부터 14일, 연장형)을 만들고 옛 토큰은 `used_at`을 남김. 이미 쓴 토큰이 다시 오면 탈취로 보고 묶음 전체 삭제. 로그아웃도 묶음 단위라 다른 기기 로그인은 유지. 사용된 토큰도 만료 전까지는 재사용 감지에 필요해서 지우지 않음 |
+| 리프레시 토큰 회전 | `refresh_token.family_id`, `used_at`, `uk_refresh_token_hash` (Flyway V3) | 재발급할 때마다 같은 묶음에 새 토큰(만료는 그때부터 14일, 연장형)을 만들고 옛 토큰은 `used_at`을 남김. 이미 쓴 토큰이 다시 오면 탈취로 보고 묶음 전체 삭제. 로그아웃도 묶음 단위라 다른 기기 로그인은 유지. 사용된 토큰도 만료 전까지는 재사용 감지에 필요해서 지우지 않음. 사용 표시는 `used_at IS NULL` 조건부 UPDATE라 동시 재발급은 하나만 성공 |
+| 로그인 | `member.email`(ci 콜레이션), `member.status`, `password_hash` | 이메일은 앞뒤 공백을 지우고 소문자로 비교. 틀린 비밀번호와 없는 이메일은 같은 401(없는 이메일도 bcrypt 비교를 해서 응답 시간 차이를 없앰). 비밀번호가 맞을 때만 영구 정지(`BANNED`)를 403으로 알림. 7일·30일 기간 제한 회원은 로그인 가능. 탈퇴 회원은 이메일이 비워져 로그인 불가. 가입하면 바로 로그인된 상태(토큰 발급) |
 | 제재 기간 | `ck_sanction_period` | 7일·30일 제한은 종료 시각 필수, 경고·영구 정지는 종료 시각 없음 |
 
 ## 실행 검증 (MySQL 8.4.8, 2026-12-17)
