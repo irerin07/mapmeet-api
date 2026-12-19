@@ -55,6 +55,11 @@ public class RefreshToken extends BaseCreatedEntity {
 		this.expiresAt = expiresAt;
 	}
 
+	/** 만료 시각부터는 쓸 수 없다 */
+	public boolean isExpiredAt(LocalDateTime now) {
+		return !now.isBefore(this.expiresAt);
+	}
+
 	public void markUsed(LocalDateTime now) {
 		this.usedAt = now;
 	}

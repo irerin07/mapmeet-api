@@ -2,6 +2,7 @@ package com.mapmeet.api.domain.member.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
@@ -54,6 +55,31 @@ class TokenRefreshApiTest extends IntegrationTestSupport {
 		assertThat(newRow.get("member_id")).isEqualTo(member.getId());
 		assertThat(newRow.get("expires_at")).isEqualTo(LocalDateTime.of(2027, 1, 19, 10, 0));
 		assertThat(newRow.get("used_at")).isNull();
+	}
+
+	@Test
+	void 만료_1분_전에는_재발급된다() throws Exception {
+		String token = loginRefreshToken(this.fixtures.member());
+		this.clock.set(LocalDateTime.of(2027, 1, 18, 9, 59));
+
+		refresh(token).andExpect(status().isOk());
+	}
+
+	@Test
+	void 만료_시각이_되면_401_INVALID_REFRESH_TOKEN() throws Exception {
+		String token = loginRefreshToken(this.fixtures.member());
+		this.clock.set(LocalDateTime.of(2027, 1, 18, 10, 0));
+
+		refresh(token).andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("INVALID_REFRESH_TOKEN"));
+	}
+
+	@Test
+	void DB에_없는_리프레시_토큰이면_401_INVALID_REFRESH_TOKEN() throws Exception {
+		loginRefreshToken(this.fixtures.member());
+
+		refresh("forged-token").andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("INVALID_REFRESH_TOKEN"));
 	}
 
 	private String loginRefreshToken(Member member) throws Exception {

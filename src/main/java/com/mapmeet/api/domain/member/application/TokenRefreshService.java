@@ -30,10 +30,12 @@ public class TokenRefreshService {
 
 	@Transactional
 	public IssuedTokens refresh(String refreshToken) {
+		LocalDateTime now = LocalDateTime.now(this.clock);
 		RefreshToken stored = this.refreshTokenRepository.findByTokenHash(this.refreshTokenGenerator.hash(refreshToken))
+			.filter((token) -> !token.isExpiredAt(now))
 			.orElseThrow(() -> new ApiException(ErrorCode.INVALID_REFRESH_TOKEN));
 
-		stored.markUsed(LocalDateTime.now(this.clock));
+		stored.markUsed(now);
 
 		return this.tokenIssuer.issue(stored.getMember(), stored.getFamilyId());
 	}
