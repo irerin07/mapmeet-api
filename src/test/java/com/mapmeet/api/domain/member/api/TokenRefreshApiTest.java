@@ -82,6 +82,39 @@ class TokenRefreshApiTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.error.code").value("INVALID_REFRESH_TOKEN"));
 	}
 
+	@Test
+	void 이미_쓴_토큰이_다시_오면_401이고_그_묶음의_토큰을_모두_지워_최신_토큰도_쓸_수_없다() throws Exception {
+		Member member = this.fixtures.member();
+		String first = loginRefreshToken(member);
+		String latest = refreshToken(refresh(first));
+		Object familyId = row(latest).get("family_id");
+
+		refresh(first).andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("INVALID_REFRESH_TOKEN"));
+
+		assertThat(this.jdbcTemplate.queryForObject("select count(*) from refresh_token where family_id = ?",
+				Integer.class, familyId))
+			.isZero();
+		refresh(latest).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void 재사용을_감지해도_다른_로그인_묶음은_그대로_쓸_수_있다() throws Exception {
+		Member member = this.fixtures.member();
+		String phone = loginRefreshToken(member);
+		String tablet = loginRefreshToken(member);
+		refresh(phone).andExpect(status().isOk());
+
+		refresh(phone).andExpect(status().isUnauthorized());
+
+		refresh(tablet).andExpect(status().isOk());
+	}
+
+	private String refreshToken(ResultActions result) throws Exception {
+		String body = result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		return JsonPath.read(body, "$.data.refreshToken");
+	}
+
 	private String loginRefreshToken(Member member) throws Exception {
 		String body = this.mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
 				{"email": "%s", "password": "%s"}""".formatted(member.getEmail(), TestFixtures.RAW_PASSWORD)))
