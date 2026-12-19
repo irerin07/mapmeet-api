@@ -1,5 +1,7 @@
 package com.mapmeet.api.domain.identity.infra;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,11 +22,21 @@ public class MockIdentityVerificationClient implements IdentityVerificationClien
 
 	private final Map<String, VerifiedIdentity> verifications = new ConcurrentHashMap<>();
 
+	private final Clock clock;
+
+	public MockIdentityVerificationClient(Clock clock) {
+		this.clock = clock;
+	}
+
 	@Override
 	public String create(MockIdentity identity) {
+		LocalDateTime now = LocalDateTime.now(this.clock);
+		// 만료된 인증은 더 쓸 일이 없으므로 새로 만들 때 함께 치워 메모리가 계속 늘지 않게 한다
+		this.verifications.values().removeIf((verification) -> verification.isExpiredAt(now));
+
 		String id = "mock-" + UUID.randomUUID();
 		this.verifications.put(id, new VerifiedIdentity(identity.realName(), identity.gender(), identity.birthDate(),
-				"MOCK-CI-" + identity.phoneNumber()));
+				"MOCK-CI-" + identity.phoneNumber(), now));
 
 		return id;
 	}

@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -180,6 +181,45 @@ class SignupApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 본인인증_후_10분까지는_가입할_수_있다() throws Exception {
+		String verificationId = verification(ADULT_BIRTH, "01033334444");
+		this.clock.advance(Duration.ofMinutes(10));
+
+		signup(verificationId, "andy@test.dev", "password123", "앤디").andExpect(status().isCreated());
+	}
+
+	@Test
+	void 본인인증_후_10분이_지나면_다시_인증해야_한다() throws Exception {
+		String verificationId = verification(ADULT_BIRTH, "01033334444");
+		this.clock.advance(Duration.ofMinutes(10).plusSeconds(1));
+
+		signup(verificationId, "andy@test.dev", "password123", "앤디").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("IDENTITY_VERIFICATION_EXPIRED"));
+		assertThat(memberCount()).isZero();
+	}
+
+	@Test
+	void 가입에_실패하면_같은_본인인증으로_다시_시도할_수_있다() throws Exception {
+		signup(verification(ADULT_BIRTH, "01055556666"), "taken@test.dev", "password123", "앤디")
+			.andExpect(status().isCreated());
+		String verificationId = verification(ADULT_BIRTH, "01077778888");
+
+		// 닉네임 중복으로 실패해도 본인인증을 다시 받지 않는다 (실제 업체는 인증마다 비용이 든다)
+		signup(verificationId, "mine@test.dev", "password123", "앤디").andExpect(status().isConflict());
+		signup(verificationId, "mine@test.dev", "password123", "앤디2").andExpect(status().isCreated());
+	}
+
+	@Test
+	void 가입에_성공한_본인인증_ID는_다시_쓸_수_없다() throws Exception {
+		String verificationId = verification(ADULT_BIRTH, "01099990000");
+		signup(verificationId, "first@test.dev", "password123", "처음").andExpect(status().isCreated());
+
+		// 인증 ID를 따로 소모하지 않아도 CI 유니크 제약이 1회 사용을 보장한다
+		signup(verificationId, "second@test.dev", "password123", "두번째").andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("ALREADY_REGISTERED"));
+	}
+
+	@Test
 	void 제재_이력이_없는_탈퇴_회원은_바로_다시_가입할_수_있다() throws Exception {
 		long memberId = signupAndGetId(verification(ADULT_BIRTH, "01012121212"), "again@test.dev", "재가입");
 		this.jdbcTemplate.update("call withdraw_member(?, ?)", memberId, this.clock.now());
@@ -212,7 +252,8 @@ class SignupApiTest extends IntegrationTestSupport {
 	private ResultActions signup(String verificationId, String email, String password, String nickname)
 			throws Exception {
 		String body = """
-				{"identityVerificationId": "%s", "email": "%s", "password": "%s", "nickname": "%s"}
+				{"identityVerificationId": "%s", "email": "%s", "password": "%s", "nickname": "%s",
+				 "agreements": ["TERMS_OF_SERVICE", "PRIVACY_COLLECTION", "CI_RETENTION", "LOCATION_SERVICE"]}
 				""".formatted(verificationId, email, password, nickname);
 		return this.mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON).content(body));
 	}

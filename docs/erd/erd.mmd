@@ -1,5 +1,6 @@
 erDiagram
     member ||--o{ refresh_token : 로그인
+    member ||--o{ member_agreement : 가입_동의
     member ||--o| withdrawn_member_archive : 탈퇴_후_1년_보관
     member ||--o{ meeting : 방장
     member ||--o{ participation : 참가
@@ -64,6 +65,14 @@ erDiagram
         BIGINT member_id FK
         CHAR token_hash UK
         DATETIME expires_at
+    }
+
+    member_agreement {
+        BIGINT id PK
+        BIGINT member_id FK
+        ENUM type
+        VARCHAR version
+        DATETIME agreed_at
     }
 
     category {

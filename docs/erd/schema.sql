@@ -78,6 +78,18 @@ CREATE TABLE refresh_token (
     CONSTRAINT fk_refresh_member FOREIGN KEY (member_id) REFERENCES member (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- 가입 동의 기록 (Flyway V2). 동의한 항목마다 한 행
+CREATE TABLE member_agreement (
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    member_id   BIGINT       NOT NULL,
+    type        ENUM('TERMS_OF_SERVICE','PRIVACY_COLLECTION','CI_RETENTION','LOCATION_SERVICE','MARKETING') NOT NULL COMMENT '동의 항목. MARKETING만 선택',
+    version     VARCHAR(20)  NOT NULL COMMENT '동의한 약관 버전',
+    agreed_at   DATETIME     NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_member_agreement (member_id, type, version),
+    CONSTRAINT fk_member_agreement_member FOREIGN KEY (member_id) REFERENCES member (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 -- ---------------------------------------------------------------
 -- 장소 · 카테고리
 -- ---------------------------------------------------------------

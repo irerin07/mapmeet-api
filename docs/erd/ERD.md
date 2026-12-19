@@ -2,17 +2,20 @@
 
 기준: 「지도 기반 모임 앱 1차 기획」 v1.9 · 2026-12-17 · DDL은 [schema.sql](schema.sql) (MySQL 8.0.16+)
 
-테이블은 14개입니다. 프로토타입에서 제외한 기능 중 차단, 알림, 긍정 평가, 보증금은 테이블을 만들지 않았습니다. 대신 나중에 붙일 자리를 남겨 두었습니다(맨 아래 '확장').
+테이블은 15개입니다. 프로토타입에서 제외한 기능 중 차단, 알림, 긍정 평가, 보증금은 테이블을 만들지 않았습니다. 대신 나중에 붙일 자리를 남겨 두었습니다(맨 아래 '확장').
 
 ## 다이어그램
 
 ![ERD](erd.svg)
+
+> erd.svg는 `member_agreement` 추가 전 그림입니다. 최신 구조는 아래 Mermaid 원본을 보세요.
 
 이미지가 보이지 않으면 아래 Mermaid 원본([erd.mmd](erd.mmd))을 쓰세요. 따옴표 없이 작성해 어느 Mermaid 뷰어에서도 그대로 그려집니다. 컬럼 설명은 [schema.sql](schema.sql)의 COMMENT에 있습니다.
 
 ```mermaid
 erDiagram
     member ||--o{ refresh_token : 로그인
+    member ||--o{ member_agreement : 가입_동의
     member ||--o| withdrawn_member_archive : 탈퇴_후_1년_보관
     member ||--o{ meeting : 방장
     member ||--o{ participation : 참가
@@ -77,6 +80,14 @@ erDiagram
         BIGINT member_id FK
         CHAR token_hash UK
         DATETIME expires_at
+    }
+
+    member_agreement {
+        BIGINT id PK
+        BIGINT member_id FK
+        ENUM type
+        VARCHAR version
+        DATETIME agreed_at
     }
 
     category {
@@ -195,6 +206,7 @@ erDiagram
 | 규칙 | 스키마 | 처리 방식 |
 |---|---|---|
 | CI 중복 가입 방지 | `member.ci_hash` UNIQUE | 원문 CI는 저장하지 않고 HMAC-SHA256만 저장 |
+| 가입 동의 기록 | `member_agreement`, `uk_member_agreement` | 동의한 항목마다 한 행(약관 버전·동의 시각). 필수 4개(이용약관, 개인정보 수집·이용, 제재용 CI 보관, 위치정보) + 선택 1개(마케팅). 필수 누락 검사는 애플리케이션이 한다. 회원 행이 남으므로 탈퇴·파기 후에도 근거로 남는다 |
 | 재가입 제한 1년/5년 | `rejoin_restriction` | 탈퇴 시 `member.ci_hash`를 비우고, 제재 이력이 있으면 여기로 옮김. 가입 때 두 테이블을 모두 조회. 만료 행은 배치로 삭제 |
 | 제재 이력 = 7일 이상 참가 제한 | `sanction.type IN (RESTRICT_7D, RESTRICT_30D)` 이면서 `revoked_at IS NULL` | 경고만 받은 회원은 탈퇴 즉시 CI 파기 |
 | 같은 장소 모임 묶기 | `meeting.place_id` | 지도 핀 = 진행 중 모임이 있는 `place` |
@@ -229,7 +241,7 @@ erDiagram
 
 ## 실행 검증 (MySQL 8.4.8, 2026-12-17)
 
-Docker의 MySQL 8 컨테이너에 [schema.sql](schema.sql)을 적용했습니다. 테이블 14개, FK 25개, CHECK 9개, 트리거 1개, 프로시저 2개가 오류 없이 생성됐고, 한글 초기 데이터도 정상 저장됐습니다.
+Docker의 MySQL 8 컨테이너에 [schema.sql](schema.sql)을 적용했습니다. 테이블 14개, FK 25개, CHECK 9개, 트리거 1개, 프로시저 2개가 오류 없이 생성됐고, 한글 초기 데이터도 정상 저장됐습니다. 이후 추가한 `member_agreement`(Flyway V2)는 이 스크립트가 아니라 통합 테스트(`MapmeetApiApplicationTests`, 테이블 15개)로 확인합니다.
 
 [verify_schema.py](verify_schema.py)로 데이터를 넣어 규칙 75개를 검사했고 **75개 모두 통과**했습니다. 거부 테스트 28개는 모두 의도한 제약·트리거에 막힌 것을 오류 메시지로 확인했습니다. 매번 빈 DB에서 다시 시작합니다.
 

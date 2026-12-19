@@ -36,7 +36,7 @@ class MapmeetApiApplicationTests extends IntegrationTestSupport {
 		Integer procedures = jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema = DATABASE() AND routine_type = 'PROCEDURE'",
 				Integer.class);
-		assertThat(tables).isEqualTo(14);
+		assertThat(tables).isEqualTo(15);
 		assertThat(triggers).isEqualTo(1);
 		assertThat(procedures).isEqualTo(2);
 	}
