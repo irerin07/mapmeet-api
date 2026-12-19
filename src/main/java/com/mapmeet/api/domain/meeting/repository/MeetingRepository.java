@@ -10,7 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 
-	@Query("select count(m) from Meeting m where m.host.id = :hostId")
+	@Query("select count(m) from Meeting m where m.host.id = :hostId and m.checkinEndAt > :now")
 	long countActiveHostedMeetings(@Param("hostId") Long hostId, @Param("now") LocalDateTime now);
 
 }

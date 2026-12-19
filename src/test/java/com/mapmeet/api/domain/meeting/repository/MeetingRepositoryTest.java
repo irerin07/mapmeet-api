@@ -29,4 +29,14 @@ class MeetingRepositoryTest extends RepositoryTestSupport {
 		assertThat(count).isEqualTo(1);
 	}
 
+	@Test
+	void 체크인_마감_시각이_된_모임은_진행_중_모임_수에_세지_않는다() {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+
+		long count = this.meetingRepository.countActiveHostedMeetings(host.getId(), meeting.getCheckinEndAt());
+
+		assertThat(count).isZero();
+	}
+
 }
