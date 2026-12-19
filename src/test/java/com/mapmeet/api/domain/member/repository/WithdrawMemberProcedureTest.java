@@ -31,6 +31,16 @@ class WithdrawMemberProcedureTest extends RepositoryTestSupport {
 		assertThat(rejoinRestrictions()).containsExactly("CREATE_RESTRICTED/2027-01-07T10:00");
 	}
 
+	@Test
+	void 개설_제한이_탈퇴_시각에_정확히_끝났으면_CI를_남기지_않는다() {
+		Member member = member();
+		restrictCreate(member, NOW);
+
+		withdraw(member);
+
+		assertThat(rejoinRestrictions()).isEmpty();
+	}
+
 	private Member member() {
 		Member member = em.merge(Member.builder()
 			.email("withdraw@test.dev")
