@@ -1,0 +1,13 @@
+---
+paths:
+  - "src/main/resources/db/**"
+  - "docs/erd/**"
+---
+
+# 스키마 규칙
+
+- 스키마는 Flyway로만 바꾼다. 절차는 `/new-migration` 스킬
+- 커밋된 마이그레이션 파일은 절대 고치지 않는다 (훅이 막는다). 새 `V{n}__설명.sql`을 추가한다
+- DB 제약(CHECK, UNIQUE, 트리거, 프로시저)이 규칙의 마지막 방어선이다. 애플리케이션 검사가 있어도 DB 제약을 지우지 않는다
+- 트리거·프로시저가 막는 오류는 SIGNAL 메시지(`REAPPLY_REJECTED`, `REAPPLY_CANCEL_LIMIT`, `WITHDRAW_ACTIVE_MEETING`)로 구분한다
+- `docs/erd/schema.sql`은 마이그레이션을 모은 설계 확인용 사본이다. 원본은 `src/main/resources/db/migration/`
