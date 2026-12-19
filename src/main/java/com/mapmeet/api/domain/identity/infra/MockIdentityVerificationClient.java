@@ -12,11 +12,14 @@ import com.mapmeet.api.domain.identity.application.MockIdentity;
 import com.mapmeet.api.domain.identity.application.MockIdentityIssuer;
 import com.mapmeet.api.domain.identity.application.VerifiedIdentity;
 
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
  * 가짜 본인인증. 실제 업체 대신 메모리에 인증 결과를 만들어 둔다 (서버를 다시 켜면 사라진다). 같은 휴대폰 번호는 같은 사람으로 보고 같은 CI를 준다.
+ * local 프로필에서만 등록한다. 다른 프로필에서는 실제 업체 구현이 없으면 SignupService를 만들 수 없어 앱이 뜨지 않는다.
  */
+@Profile("local")
 @Component
 public class MockIdentityVerificationClient implements IdentityVerificationClient, MockIdentityIssuer {
 
