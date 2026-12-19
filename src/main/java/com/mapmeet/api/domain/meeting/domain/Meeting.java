@@ -137,4 +137,8 @@ public class Meeting extends BaseTimeEntity {
 		this.kakaoMapUrl = kakaoMapUrl;
 	}
 
+	public boolean isApplicationClosed(LocalDateTime now) {
+		return false;
+	}
+
 }
