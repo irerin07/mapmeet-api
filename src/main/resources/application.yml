@@ -1,8 +1,7 @@
 spring:
   application:
     name: mapmeet-api
-  profiles:
-    default: local
+  # 기본 프로필은 두지 않는다. 실행할 때 SPRING_PROFILES_ACTIVE로 직접 지정하고, 없으면 앱이 뜨지 않는다 (RequiredProfileEnvironmentPostProcessor)
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/mapmeet?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
     username: ${DB_USERNAME:mapmeet}
