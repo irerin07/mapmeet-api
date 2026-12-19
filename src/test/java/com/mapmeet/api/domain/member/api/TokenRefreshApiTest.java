@@ -110,6 +110,25 @@ class TokenRefreshApiTest extends IntegrationTestSupport {
 		refresh(tablet).andExpect(status().isOk());
 	}
 
+	@Test
+	void 로그인한_뒤_영구_정지되면_재발급하지_않고_403_BANNED_MEMBER() throws Exception {
+		Member member = this.fixtures.member();
+		String token = loginRefreshToken(member);
+		this.jdbcTemplate.update("update member set status = 'BANNED' where id = ?", member.getId());
+
+		refresh(token).andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("BANNED_MEMBER"));
+	}
+
+	@Test
+	void 로그인한_뒤_탈퇴하면_리프레시_토큰이_지워져_401() throws Exception {
+		Member member = this.fixtures.member();
+		String token = loginRefreshToken(member);
+		this.jdbcTemplate.update("call withdraw_member(?, '2027-01-04 11:00:00')", member.getId());
+
+		refresh(token).andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("INVALID_REFRESH_TOKEN"));
+	}
+
 	private String refreshToken(ResultActions result) throws Exception {
 		String body = result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 		return JsonPath.read(body, "$.data.refreshToken");
