@@ -53,6 +53,10 @@ public class PasswordResetService {
 			throw new ApiException(ErrorCode.BANNED_MEMBER);
 		}
 
+		if (newPassword.equalsIgnoreCase(member.getEmail())) {
+			throw new ApiException(ErrorCode.PASSWORD_SAME_AS_EMAIL);
+		}
+
 		if (this.passwordEncoder.matches(newPassword, member.getPasswordHash())) {
 			throw new ApiException(ErrorCode.PASSWORD_SAME_AS_CURRENT);
 		}

@@ -12,5 +12,5 @@
 - [x] C7. [API] 본인인증한 사람의 회원이 없으면(미가입·탈퇴) 404 MEMBER_NOT_FOUND
 - [x] C8. [API] 영구 정지 회원은 403 BANNED_MEMBER이고 비밀번호가 바뀌지 않는다
 - [x] C9. [API] 새 비밀번호가 지금 비밀번호와 같으면 400 PASSWORD_SAME_AS_CURRENT
-- [ ] C10. [API] 새 비밀번호가 이메일과 같으면 400 PASSWORD_SAME_AS_EMAIL
+- [x] C10. [API] 새 비밀번호가 이메일과 같으면 400 PASSWORD_SAME_AS_EMAIL
 - [ ] C11. [API] 새 비밀번호 형식이 틀리면 400 VALIDATION_FAILED 오류 형식으로 나간다

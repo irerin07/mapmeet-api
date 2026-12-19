@@ -121,6 +121,15 @@ class PasswordResetApiTest extends IntegrationTestSupport {
 		refresh(refreshToken).andExpect(status().isOk());
 	}
 
+	@Test
+	void 새_비밀번호가_이메일과_같으면_대소문자를_가리지_않고_400_PASSWORD_SAME_AS_EMAIL() throws Exception {
+		String ciHash = this.ciHasher.hash("MOCK-CI-" + PHONE);
+		this.fixtures.member((builder) -> builder.email("andy1234@test.dev").ciHash(ciHash));
+
+		reset(verification(PHONE), "Andy1234@Test.dev").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("PASSWORD_SAME_AS_EMAIL"));
+	}
+
 	/** 이 휴대폰 번호로 본인인증하면 나오는 CI로 가입한 회원 */
 	private Member memberVerifiedBy(String phone) {
 		String ciHash = this.ciHasher.hash("MOCK-CI-" + phone);
