@@ -1,5 +1,8 @@
 package com.mapmeet.api.domain.member.application;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
+
 import com.mapmeet.api.domain.identity.application.CiHasher;
 import com.mapmeet.api.domain.identity.application.IdentityVerificationClient;
 import com.mapmeet.api.domain.identity.application.VerifiedIdentity;
@@ -22,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PasswordResetService {
 
+	private final Clock clock;
+
 	private final IdentityVerificationClient identityVerificationClient;
 
 	private final CiHasher ciHasher;
@@ -36,6 +41,9 @@ public class PasswordResetService {
 	public void reset(String identityVerificationId, String newPassword) {
 		VerifiedIdentity identity = this.identityVerificationClient.find(identityVerificationId)
 			.orElseThrow(() -> new ApiException(ErrorCode.IDENTITY_VERIFICATION_NOT_FOUND));
+		if (identity.isExpiredAt(LocalDateTime.now(this.clock))) {
+			throw new ApiException(ErrorCode.IDENTITY_VERIFICATION_EXPIRED);
+		}
 
 		Member member = this.memberRepository.findByCiHash(this.ciHasher.hash(identity.ci())).orElseThrow();
 

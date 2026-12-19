@@ -4,6 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.time.LocalDate;
 
 import com.jayway.jsonpath.JsonPath;
@@ -67,6 +68,17 @@ class PasswordResetApiTest extends IntegrationTestSupport {
 
 		reset("mock-unknown", NEW_PASSWORD).andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.error.code").value("IDENTITY_VERIFICATION_NOT_FOUND"));
+	}
+
+	@Test
+	void 본인인증_후_10분이_지나면_400_IDENTITY_VERIFICATION_EXPIRED이고_비밀번호가_바뀌지_않는다() throws Exception {
+		Member member = memberVerifiedBy(PHONE);
+		String verificationId = verification(PHONE);
+		this.clock.advance(Duration.ofMinutes(10).plusSeconds(1));
+
+		reset(verificationId, NEW_PASSWORD).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("IDENTITY_VERIFICATION_EXPIRED"));
+		login(member.getEmail(), TestFixtures.RAW_PASSWORD).andExpect(status().isOk());
 	}
 
 	/** 이 휴대폰 번호로 본인인증하면 나오는 CI로 가입한 회원 */

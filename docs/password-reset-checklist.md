@@ -8,7 +8,7 @@
 - [x] C3. [API] 본인인증 후 새 비밀번호로 바꾸면 204이고, 새 비밀번호로 로그인되며 이전 비밀번호로는 안 된다
 - [x] C4. [API] 재설정하면 그 회원의 기존 리프레시 토큰으로 재발급할 수 없다 (모든 기기 로그아웃)
 - [x] C5. [API] 없는 본인인증 ID면 400 IDENTITY_VERIFICATION_NOT_FOUND
-- [ ] C6. [API] 본인인증 후 10분이 지나면 400 IDENTITY_VERIFICATION_EXPIRED
+- [x] C6. [API] 본인인증 후 10분이 지나면 400 IDENTITY_VERIFICATION_EXPIRED
 - [ ] C7. [API] 본인인증한 사람의 회원이 없으면(미가입·탈퇴) 404 MEMBER_NOT_FOUND
 - [ ] C8. [API] 영구 정지 회원은 403 BANNED_MEMBER이고 비밀번호가 바뀌지 않는다
 - [ ] C9. [API] 새 비밀번호가 지금 비밀번호와 같으면 400 PASSWORD_SAME_AS_CURRENT
