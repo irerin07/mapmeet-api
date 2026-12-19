@@ -53,11 +53,11 @@ CREATE TABLE withdrawn_member_archive (
     CONSTRAINT fk_archive_member FOREIGN KEY (member_id) REFERENCES member (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 탈퇴 후 재가입 제한 (제재 이력 1년, 영구 정지 5년). 기간이 지나면 배치로 삭제
+-- 탈퇴 후 재가입 제한 (제재 이력 1년, 영구 정지 5년, 탈퇴 때 진행 중인 개설 제한은 그 종료 시각까지. Flyway V4~V6). 기간이 지나면 배치로 삭제
 CREATE TABLE rejoin_restriction (
     id          BIGINT    NOT NULL AUTO_INCREMENT,
     ci_hash     CHAR(64)  NOT NULL,
-    reason      ENUM('SANCTIONED','BANNED') NOT NULL,
+    reason      ENUM('SANCTIONED','BANNED','CREATE_RESTRICTED') NOT NULL,
     expires_at  DATETIME  NOT NULL,
     created_at  DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -377,17 +377,24 @@ BEGIN
     DECLARE v_banned BOOLEAN DEFAULT FALSE;
     DECLARE v_sanctioned BOOLEAN DEFAULT FALSE;
     DECLARE v_ci CHAR(64);
+    DECLARE v_create_restricted_until DATETIME;
     IF EXISTS (SELECT 1 FROM participation p JOIN meeting m ON m.id = p.meeting_id
                WHERE p.member_id = p_member_id AND p.status IN ('REQUESTED','APPROVED')
                  AND m.status IN ('RECRUITING','FULL')) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'WITHDRAW_ACTIVE_MEETING';
     END IF;
-    SELECT ci_hash, status = 'BANNED' INTO v_ci, v_banned FROM member WHERE id = p_member_id FOR UPDATE;
+    SELECT ci_hash, status = 'BANNED', create_restricted_until INTO v_ci, v_banned, v_create_restricted_until
+      FROM member WHERE id = p_member_id FOR UPDATE;
     SET v_sanctioned = EXISTS (SELECT 1 FROM sanction WHERE member_id = p_member_id
                                AND type IN ('RESTRICT_7D','RESTRICT_30D') AND revoked_at IS NULL);
     IF v_ci IS NOT NULL AND (v_banned OR v_sanctioned) THEN
         INSERT INTO rejoin_restriction (ci_hash, reason, expires_at)
         VALUES (v_ci, IF(v_banned,'BANNED','SANCTIONED'), p_now + INTERVAL IF(v_banned,5,1) YEAR)
+        ON DUPLICATE KEY UPDATE reason = VALUES(reason), expires_at = GREATEST(expires_at, VALUES(expires_at));
+    ELSEIF v_ci IS NOT NULL AND v_create_restricted_until > p_now THEN
+        -- 개설 제한은 제재 이력이 아니지만, 탈퇴로 피하지 못하게 진행 중이면 그 종료 시각까지 막는다
+        INSERT INTO rejoin_restriction (ci_hash, reason, expires_at)
+        VALUES (v_ci, 'CREATE_RESTRICTED', v_create_restricted_until)
         ON DUPLICATE KEY UPDATE reason = VALUES(reason), expires_at = GREATEST(expires_at, VALUES(expires_at));
     END IF;
     INSERT INTO withdrawn_member_archive (member_id, email, real_name, gender, birth_date, nickname, profile_image_url, withdrawn_at, purge_at)

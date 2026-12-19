@@ -210,7 +210,8 @@ erDiagram
 | CI 중복 가입 방지 | `member.ci_hash` UNIQUE | 원문 CI는 저장하지 않고 HMAC-SHA256만 저장 |
 | 가입 동의 기록 | `member_agreement`, `uk_member_agreement` | 동의한 항목마다 한 행(약관 버전·동의 시각). 필수 4개(이용약관, 개인정보 수집·이용, 제재용 CI 보관, 위치정보) + 선택 1개(마케팅). 필수 누락 검사는 애플리케이션이 한다. 회원 행이 남으므로 탈퇴·파기 후에도 근거로 남는다 |
 | 재가입 제한 1년/5년 | `rejoin_restriction` | 탈퇴 시 `member.ci_hash`를 비우고, 제재 이력이 있으면 여기로 옮김. 가입 때 두 테이블을 모두 조회. 만료 행은 배치로 삭제 |
-| 제재 이력 = 7일 이상 참가 제한 | `sanction.type IN (RESTRICT_7D, RESTRICT_30D)` 이면서 `revoked_at IS NULL` | 경고만 받은 회원은 탈퇴 즉시 CI 파기 |
+| 제재 이력 = 7일 이상 참가 제한 | `sanction.type IN (RESTRICT_7D, RESTRICT_30D)` 이면서 `revoked_at IS NULL` | 받은 시점은 따지지 않음. 경고만 받은 회원은 탈퇴 즉시 CI 파기. 개설 제한(`CREATE_RESTRICT_7D`)은 제재 이력이 아님 |
+| 진행 중인 개설 제한은 끝날 때까지 재가입 제한 | `withdraw_member`, `rejoin_restriction.reason = CREATE_RESTRICTED` (Flyway V4~V6) | 탈퇴 때 `member.create_restricted_until`이 탈퇴 시각보다 뒤면 CI를 그 시각까지 남김. 참가 제한 이력이나 영구 정지가 있으면 그 사유(1년·5년)만 남김. 참가자 없는 취소 3회의 24시간 개설 금지는 `create_restricted_until`에 쓰지 않고 모임 기록으로 계산하므로 여기에 걸리지 않음(포함 여부는 미정) |
 | 같은 장소 모임 묶기 | `meeting.place_id` | 지도 핀 = 진행 중 모임이 있는 `place` |
 | 지도 영역 조회 | `place.location` SPATIAL | `MBRContains(영역, location)`과 진행 중 `meeting`을 조인 |
 | 장소 검색 | `place.name` FULLTEXT(ngram) | 한글 부분 일치 |

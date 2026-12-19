@@ -8,6 +8,7 @@ import java.util.List;
 
 import com.mapmeet.api.domain.member.domain.Gender;
 import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.domain.member.domain.RejoinRestriction;
 import com.mapmeet.api.support.RepositoryTestSupport;
 import org.junit.jupiter.api.Test;
 
@@ -55,6 +56,22 @@ class WithdrawMemberProcedureTest extends RepositoryTestSupport {
 		withdraw(member);
 
 		assertThat(rejoinRestrictions()).containsExactly("SANCTIONED/2028-01-04T10:00");
+	}
+
+	@Test
+	void 개설_제한_사유의_재가입_제한을_엔티티로_읽는다() {
+		Member member = member();
+		restrictCreate(member, NOW.plusDays(3));
+		withdraw(member);
+		flushAndClear();
+
+		RejoinRestriction restriction = em
+			.createQuery("select r from RejoinRestriction r where r.ciHash = :ci", RejoinRestriction.class)
+			.setParameter("ci", CI)
+			.getSingleResult();
+
+		assertThat(restriction.getReason().name()).isEqualTo("CREATE_RESTRICTED");
+		assertThat(restriction.getExpiresAt()).isEqualTo(NOW.plusDays(3));
 	}
 
 	private Member member() {
