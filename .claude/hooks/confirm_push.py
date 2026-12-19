@@ -13,6 +13,7 @@ import sys
 
 sys.stdin.reconfigure(encoding="utf-8")
 sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
 
 # git push, git -C <dir> push 등. 명령을 && ; || | 줄바꿈 기준으로 나눠 검사한다
 GIT_PUSH = re.compile(r"^\s*git(\s+-C\s+\S+|\s+-c\s+\S+)*\s+push(\s|$)")
@@ -20,8 +21,21 @@ MAX_COMMITS = 10
 MAX_FILES = 15
 
 
+# push와 한 명령에 묶이면 승인 창이 실행 전 상태를 보여 주게 되는 기록 변경 명령
+HISTORY_CHANGE = re.compile(
+    r"^\s*git(\s+-C\s+\S+|\s+-c\s+\S+)*\s+(commit|merge|pull|cherry-pick|revert|reset|rebase|am|switch|checkout)(\s|$)")
+
+
+def parts(command):
+    return re.split(r"&&|\|\||;|\||\n", command)
+
+
 def is_push(command):
-    return any(GIT_PUSH.match(part) for part in re.split(r"&&|\|\||;|\||\n", command))
+    return any(GIT_PUSH.match(part) for part in parts(command))
+
+
+def changes_history(command):
+    return any(HISTORY_CHANGE.match(part) for part in parts(command))
 
 
 def git(root, *args):
@@ -45,21 +59,26 @@ def summary(root):
         return f"브랜치: {branch} (올라갈 커밋을 계산하지 못함)"
 
     commits = (git(root, "log", "--format=%h %s", span) or "").splitlines()
-    files = (git(root, "diff", "--stat=100", span) or "").splitlines()
     if not commits:
-        return f"브랜치: {branch} · 새로 올라갈 커밋 없음"
+        return f"브랜치 {branch} ‖ 새로 올라갈 커밋 없음"
 
-    lines = [f"브랜치: {branch} · 올라갈 커밋 {len(commits)}개"]
-    lines += [f"  {c}" for c in commits[:MAX_COMMITS]]
+    # 승인 창은 줄바꿈을 지우므로 한 줄로 읽히게 만든다
+    shown = " ".join(f"[{c}]" for c in commits[:MAX_COMMITS])
     if len(commits) > MAX_COMMITS:
-        lines.append(f"  … 외 {len(commits) - MAX_COMMITS}개")
-    lines.append("바뀐 파일:")
-    body, total = files[:-1], files[-1:] if files else []
-    lines += [f"  {f.strip()}" for f in body[:MAX_FILES]]
-    if len(body) > MAX_FILES:
-        lines.append(f"  … 외 {len(body) - MAX_FILES}개 파일")
-    lines += [f"  {t.strip()}" for t in total]
-    return "\n".join(lines)
+        shown += f" … 외 {len(commits) - MAX_COMMITS}개"
+
+    files, added, deleted = [], 0, 0
+    for line in (git(root, "diff", "--numstat", span) or "").splitlines():
+        plus, minus, path = line.split("\t", 2)
+        files.append(path)
+        added += int(plus) if plus.isdigit() else 0
+        deleted += int(minus) if minus.isdigit() else 0
+    file_list = ", ".join(files[:MAX_FILES]) or "없음"
+    if len(files) > MAX_FILES:
+        file_list += f" … 외 {len(files) - MAX_FILES}개"
+
+    return (f"브랜치 {branch} ‖ 올라갈 커밋 {len(commits)}개: {shown} ‖ "
+            f"바뀐 파일 {len(files)}개 (+{added} −{deleted}): {file_list}")
 
 
 def main():
@@ -67,6 +86,12 @@ def main():
     command = (data.get("tool_input") or {}).get("command") or ""
     if not is_push(command):
         return
+
+    if changes_history(command):
+        print("차단: git push를 commit·merge·reset 같은 명령과 한 번에 실행하지 마세요. 승인 창은 명령 실행 전에 "
+              "만들어져서, 묶으면 실제로 올라갈 커밋을 보여 주지 못합니다. 앞 명령을 먼저 실행하고 git push만 따로 실행하세요.",
+              file=sys.stderr)
+        sys.exit(2)
 
     root = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
     print(json.dumps({
