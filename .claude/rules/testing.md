@@ -6,7 +6,7 @@ paths:
 # 테스트 규칙
 
 - 테스트는 H2나 목 DB가 아니라 Testcontainers의 실제 MySQL로 돈다. 하네스는 `src/test/java/com/mapmeet/api/support/`에 있다
-- API·서비스 테스트: `IntegrationTestSupport`를 상속한다. 트랜잭션 없이 커밋되고, 테스트 뒤 `DatabaseCleaner`가 비운다
+- API·서비스 테스트: `IntegrationTestSupport`를 상속한다. 트랜잭션 없이 커밋되고, 테스트 뒤 `DatabaseCleaner`가 DELETE로 비운다. ID 번호는 1부터 다시 시작하지 않으니 테스트가 ID 값(1L 등)에 기대지 않는다
   - 예외: DB 결과가 아니라 "어떤 호출을 했는지"만 확인하는 테스트(예: `LoginServiceTest`, 없는 이메일에도 비밀번호 비교를 하는지)는 Spring 없이 Mockito 단위 테스트로 쓴다. 규칙의 허용·차단 결과는 여전히 통합 테스트로 검증한다
 - 엔티티·리포지토리·Querydsl 테스트: `RepositoryTestSupport`를 상속한다. 테스트마다 롤백된다
 - 테스트는 대상 클래스와 같은 패키지에 둔다 (API 테스트는 `domain/<도메인>/api`)
