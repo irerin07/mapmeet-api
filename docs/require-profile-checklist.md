@@ -5,5 +5,5 @@
 
 - [x] C1. [단위] 활성 프로필 없이 실행하면 앱이 시작되지 않는다 (프로필을 주면 시작된다)
 - [x] C2. [단위] application.yml에 기본 프로필(`spring.profiles.default`)이 없다
-- [ ] C3. 로컬 실행(`bootRun`)은 프로필을 안 주면 local로 실행하고, README·백로그를 맞춘다
+- [x] C3. 로컬 실행(`bootRun`)은 프로필을 안 주면 local로 실행하고, README·백로그를 맞춘다
 - [ ] C4. PR 만들기 (요청 시)

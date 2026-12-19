@@ -29,7 +29,8 @@ docker compose up -d
 .\gradlew.bat bootRun
 ```
 
-- 기본 프로필은 `local`이다. DB 접속 정보는 `compose.yaml`과 같은 값이 기본값이고, 환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`로 바꿀 수 있다.
+- 앱에는 기본 프로필이 없고, 활성 프로필 없이 띄우면 시작하지 않는다. 운영에서는 `SPRING_PROFILES_ACTIVE`로 지정한다. `bootRun`만 프로필을 안 주면 `local`로 띄우고, 테스트는 하네스(`IntegrationTestSupport`, `RepositoryTestSupport`)가 `local`을 지정한다.
+- DB 접속 정보는 `compose.yaml`과 같은 값이 기본값이고, 환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`로 바꿀 수 있다.
 - JWT 비밀키는 `application-local.yml`에 로컬 전용 값이 들어 있다. 운영에서는 반드시 환경 변수 `JWT_SECRET`(Base64, 256비트 이상)으로 넣는다.
 - CI 해시 비밀키도 같다. 운영에서는 환경 변수 `CI_HASH_SECRET`으로 넣고, 한 번 정하면 바꾸지 않는다 (바꾸면 기존 회원·재가입 제한과 비교할 수 없다).
 - 8080 포트를 이미 다른 프로그램이 쓰고 있으면 포트를 바꿔 실행한다: `.\gradlew.bat bootRun --args='--server.port=8090'`
