@@ -73,6 +73,11 @@ tasks.withType(JavaCompile).configureEach {
 	options.compilerArgs << '-parameters'
 }
 
+// 앱은 활성 프로필 없이 뜨지 않는다. 로컬 실행만 프로필을 안 주면 local로 띄운다 (SPRING_PROFILES_ACTIVE를 주면 그 값)
+tasks.named('bootRun') {
+	systemProperty 'spring.profiles.active', System.getenv('SPRING_PROFILES_ACTIVE') ?: 'local'
+}
+
 tasks.named('test') {
 	useJUnitPlatform()
 	systemProperty 'user.timezone', 'Asia/Seoul' // 운영과 같은 KST 기준으로 시간 컬럼을 검증

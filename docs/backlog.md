@@ -4,11 +4,6 @@
 
 ## 출시 전 필수
 
-### 기본 프로필 local 없애기
-- 지금: `application.yml`의 `spring.profiles.default: local` 때문에 `SPRING_PROFILES_ACTIVE`를 빠뜨리면 서버가 local로 뜬다
-- 위험: 운영에서 mock 본인인증(`@Profile("local")`)이 다시 열리고, `application-local.yml`의 공개된 JWT 비밀키를 쓴다
-- 할 일: 기본 프로필을 없애고, 로컬 실행(`bootRun`)과 테스트에서 프로필을 직접 지정한다. 프로필 없이 띄우면 앱이 뜨지 않는지 테스트로 확인
-
 ### 요청 횟수 제한
 - 지금: 가입·본인인증·로그인 요청에 제한이 없다. 로그인 실패 횟수에 따른 잠금도 없다
 - 위험: 자동 가입, 비밀번호 무차별 대입(로그인은 bcrypt 비교라 서버 부하도 크다)
