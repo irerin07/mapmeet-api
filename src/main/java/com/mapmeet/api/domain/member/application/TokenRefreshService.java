@@ -37,6 +37,7 @@ public class TokenRefreshService {
 	@Transactional(noRollbackFor = ApiException.class)
 	public IssuedTokens refresh(String refreshToken) {
 		LocalDateTime now = LocalDateTime.now(this.clock);
+
 		RefreshToken stored = this.refreshTokenRepository.findByTokenHash(this.refreshTokenGenerator.hash(refreshToken))
 			.orElseThrow(() -> new ApiException(ErrorCode.INVALID_REFRESH_TOKEN));
 

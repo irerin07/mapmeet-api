@@ -54,7 +54,7 @@
 - [x] `rule-reviewer` 에이전트로 규칙 검토 → 아래 R1~R4 처리
   - [x] R1. ERD 표의 "동시 재발급은 하나만 성공"을 실제 동작(재사용으로 보고 묶음 전체 무효)으로 고친다
   - [x] R2. 운영 코드가 쓰지 않는 `RefreshToken.markUsed(now)`를 지운다 (조건부 UPDATE 우회 방지). 매핑 테스트는 SQL로 `used_at`을 채운다
-  - [ ] R3. 재발급·로그아웃 요청의 `refreshToken` 길이를 43자로 막는다 (경계값 테스트)
-  - [ ] R4. `TokenRefreshService` 빈 줄 규칙
+  - [x] R3. 재발급·로그아웃 요청의 `refreshToken` 길이를 43자로 막는다 (경계값 테스트)
+  - [x] R4. `TokenRefreshService` 빈 줄 규칙
 - [ ] `/verify`로 빌드 전체 통과 확인
 - [ ] (요청 시) 커밋 → PR

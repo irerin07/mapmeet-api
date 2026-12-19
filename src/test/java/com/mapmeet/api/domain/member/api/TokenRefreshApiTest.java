@@ -129,6 +129,18 @@ class TokenRefreshApiTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.error.code").value("INVALID_REFRESH_TOKEN"));
 	}
 
+	@Test
+	void 리프레시_토큰이_발급_길이_43자를_넘으면_400() throws Exception {
+		refresh("a".repeat(44)).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+	}
+
+	@Test
+	void 리프레시_토큰이_43자면_형식_검증을_통과한다() throws Exception {
+		refresh("a".repeat(43)).andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("INVALID_REFRESH_TOKEN"));
+	}
+
 	private String refreshToken(ResultActions result) throws Exception {
 		String body = result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 		return JsonPath.read(body, "$.data.refreshToken");

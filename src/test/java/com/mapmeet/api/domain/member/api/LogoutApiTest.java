@@ -43,6 +43,11 @@ class LogoutApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 리프레시_토큰이_43자를_넘으면_400() throws Exception {
+		send("/api/auth/logout", "a".repeat(44)).andExpect(status().isBadRequest());
+	}
+
+	@Test
 	void 한_기기에서_로그아웃해도_다른_기기의_로그인은_남는다() throws Exception {
 		Member member = this.fixtures.member();
 		String phone = loginRefreshToken(member);
