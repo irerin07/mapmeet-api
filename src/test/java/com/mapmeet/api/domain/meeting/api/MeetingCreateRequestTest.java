@@ -87,6 +87,32 @@ class MeetingCreateRequestTest {
 		assertThat(violatedFields(draft)).containsExactly("description");
 	}
 
+	@ParameterizedTest
+	@ValueSource(ints = { 2, 999 })
+	void 정원은_2명부터_999명까지_정할_수_있다(int capacity) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.capacity = capacity;
+
+		assertThat(violatedFields(draft)).isEmpty();
+	}
+
+	@Test
+	void 정원을_비우면_제한_없음이다() {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.capacity = null;
+
+		assertThat(violatedFields(draft)).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = { 1, 1000 })
+	void 정원이_2명_미만이거나_999명을_넘으면_거부한다(int capacity) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.capacity = capacity;
+
+		assertThat(violatedFields(draft)).containsExactly("capacity");
+	}
+
 	@Test
 	void 장소_카테고리_집합_시각_참가_방식_성별_조건이_없으면_거부한다() {
 		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
