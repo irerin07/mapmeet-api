@@ -113,6 +113,32 @@ class MeetingCreateRequestTest {
 		assertThat(violatedFields(draft)).containsExactly("capacity");
 	}
 
+	@ParameterizedTest
+	@ValueSource(ints = { 1, 24 })
+	void 신청_마감은_집합_1시간_전부터_24시간_전까지_정할_수_있다(int hours) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.deadlineHoursBefore = hours;
+
+		assertThat(violatedFields(draft)).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = { 0, 25 })
+	void 신청_마감이_1시간_전보다_늦거나_24시간_전보다_이르면_거부한다(int hours) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.deadlineHoursBefore = hours;
+
+		assertThat(violatedFields(draft)).containsExactly("deadlineHoursBefore");
+	}
+
+	@Test
+	void 신청_마감을_정하지_않으면_거부한다() {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.deadlineHoursBefore = null;
+
+		assertThat(violatedFields(draft)).containsExactly("deadlineHoursBefore");
+	}
+
 	@Test
 	void 장소_카테고리_집합_시각_참가_방식_성별_조건이_없으면_거부한다() {
 		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
