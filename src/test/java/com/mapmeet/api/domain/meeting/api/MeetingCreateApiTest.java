@@ -16,6 +16,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.mapmeet.api.domain.category.domain.Category;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
+import com.mapmeet.api.domain.member.domain.Gender;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.place.domain.Place;
 import com.mapmeet.api.support.IntegrationTestSupport;
@@ -157,6 +158,16 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 
 		create(host, body).andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.error.code").value("MEET_AT_TOO_FAR"));
+	}
+
+	@Test
+	void 방장이_자기_모임의_참가_조건에_맞지_않으면_400_HOST_NOT_ELIGIBLE() throws Exception {
+		Member host = fixtures.member((m) -> m.gender(Gender.MALE));
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+		body.put("genderCondition", "FEMALE");
+
+		create(host, body).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("HOST_NOT_ELIGIBLE"));
 	}
 
 	/** 모든 검사를 통과하는 요청 본문. 테스트마다 필요한 칸만 바꾼다 */

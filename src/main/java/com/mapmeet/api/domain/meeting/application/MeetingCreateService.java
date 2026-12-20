@@ -1,6 +1,7 @@
 package com.mapmeet.api.domain.meeting.application;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import com.mapmeet.api.domain.category.domain.Category;
@@ -41,6 +42,10 @@ public class MeetingCreateService {
 	@Transactional
 	public long create(MeetingCreateCommand command) {
 		Member host = this.memberRepository.findById(command.hostId()).orElseThrow();
+		if (!command.condition().allows(host.getGender(), host.getBirthDate(), LocalDate.now(this.clock))) {
+			throw new ApiException(ErrorCode.HOST_NOT_ELIGIBLE);
+		}
+
 		Place place = this.placeRepository.findByIdAndActiveTrue(command.placeId())
 			.orElseThrow(() -> new ApiException(ErrorCode.PLACE_NOT_FOUND));
 		Category category = this.categoryRepository.findByIdAndActiveTrue(command.categoryId())
