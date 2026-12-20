@@ -24,6 +24,20 @@ class MeetingScheduleTest {
 	}
 
 	@Test
+	void 신청_마감_시각이_1분_뒤면_아직_개설할_수_있다() {
+		MeetingSchedule schedule = MeetingSchedule.of(MEET_AT, 3, 20, 40);
+
+		assertThat(schedule.isDeadlinePassedAt(schedule.cancelDeadlineAt().minusMinutes(1))).isFalse();
+	}
+
+	@Test
+	void 신청_마감_시각이_지금이면_개설할_수_없다() {
+		MeetingSchedule schedule = MeetingSchedule.of(MEET_AT, 3, 20, 40);
+
+		assertThat(schedule.isDeadlinePassedAt(schedule.cancelDeadlineAt())).isTrue();
+	}
+
+	@Test
 	void 체크인을_집합_0분_전부터_시작하면_집합_시각에_시작한다() {
 		MeetingSchedule schedule = MeetingSchedule.of(MEET_AT, 1, 0, 10);
 

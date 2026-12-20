@@ -12,4 +12,9 @@ public record MeetingSchedule(LocalDateTime meetAt, LocalDateTime cancelDeadline
 				meetAt.minusMinutes(checkinStartMinutesBefore), meetAt.plusMinutes(checkinEndMinutesAfter));
 	}
 
+	/** 신청 마감 시각이 지금이거나 이미 지났으면 아무도 신청할 수 없으므로 개설할 수 없다 */
+	public boolean isDeadlinePassedAt(LocalDateTime now) {
+		return !this.cancelDeadlineAt.isAfter(now);
+	}
+
 }
