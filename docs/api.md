@@ -1,0 +1,244 @@
+# API 문서 (프런트엔드용)
+
+기준일: 2026-12-20. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
+
+API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드포인트마다 메서드와 경로를 코드 표기로 쓴 `###` 제목(예: ### `GET /api/categories`)이 있어야 하고, 빠지거나 없는 API가 적혀 있으면 `ApiDocsCoverageTest`가 빌드를 실패시킨다.
+
+## 목록
+
+| 메서드·경로 | 하는 일 | 로그인 |
+|---|---|---|
+| `POST /api/auth/identity-verifications/mock` | 가짜 본인인증 (local 서버만) | 불필요 |
+| `POST /api/auth/signup` | 회원가입 + 자동 로그인 | 불필요 |
+| `POST /api/auth/login` | 로그인 | 불필요 |
+| `POST /api/auth/refresh` | 토큰 재발급 | 불필요 (리프레시 토큰 사용) |
+| `POST /api/auth/logout` | 로그아웃 (이 기기만) | 불필요 (리프레시 토큰 사용) |
+| `POST /api/auth/password-reset` | 비밀번호 재설정 | 불필요 |
+| `GET /api/categories` | 카테고리 목록 | 불필요 |
+
+## 공통
+
+### 요청
+
+- 본문은 JSON(`Content-Type: application/json`)이다. 다른 형식이면 415 `UNSUPPORTED_MEDIA_TYPE`
+- 날짜는 `"1995-03-15"`, 날짜·시각은 `"2027-01-04T10:00:00"` (한국 시각, 시간대 표기 없음)
+- 로그인이 필요한 API는 헤더에 액세스 토큰을 넣는다: `Authorization: Bearer {accessToken}`. 위 목록에서 "불필요"가 아닌 API는 모두 로그인이 필요하고, 토큰이 없거나 잘못되면 401 `UNAUTHORIZED`
+
+### 응답
+
+성공·실패는 HTTP 상태 코드로 판단한다. 성공 본문은 `data`, 실패 본문은 `error` 아래에 있고 상태 코드와 항상 짝이 맞는다. 본문이 없는 성공은 204다.
+
+```json
+{"data": {"accessToken": "...", "refreshToken": "..."}}
+{"data": [{"id": 1, "code": "FOOD", "name": "맛집"}]}
+```
+
+페이징 목록은 `data` 옆에 `page`가 붙는다. 기본은 다음 페이지가 있는지(`hasNext`)만 알리고, 전체 개수(`totalElements`)는 꼭 필요한 화면의 API에만 붙는다.
+
+```json
+{"data": [...], "page": {"number": 2, "size": 20, "hasNext": true}}
+```
+
+페이징 쿼리 파라미터는 `page`(1부터, 기본 1)와 `size`(기본 20, 최대 100)다. 범위 밖이면 400 `VALIDATION_FAILED`, 숫자가 아니면 400 `INVALID_REQUEST`.
+
+### 오류
+
+```json
+{"error": {"code": "VALIDATION_FAILED", "message": "입력값을 다시 확인해 주세요.", "fieldErrors": [{"field": "nickname", "message": "닉네임은 한글·영문·숫자로 2~12자까지 입력해 주세요."}]}}
+```
+
+- 화면 분기는 `code`로 한다. `message`는 사용자에게 그대로 보여 줘도 되는 문장이다
+- `fieldErrors`는 입력값 오류(`VALIDATION_FAILED`)일 때만 붙는다. 입력칸 옆에 `message`를 보여 주면 된다
+
+모든 API에서 날 수 있는 오류:
+
+| 상태 | code | 언제 |
+|---|---|---|
+| 400 | `INVALID_REQUEST` | 본문·파라미터를 읽을 수 없음 (JSON 문법 오류, 없는 enum 값, 숫자 자리에 문자) |
+| 400 | `VALIDATION_FAILED` | 입력값 규칙 위반 (`fieldErrors` 참고) |
+| 401 | `UNAUTHORIZED` | 로그인이 필요한 API에 토큰이 없거나 잘못됨·만료됨 |
+| 403 | `ACCESS_DENIED` | 권한 없음 (운영자 전용 API 등) |
+| 404 | `NOT_FOUND` | 없는 주소 |
+| 405 | `METHOD_NOT_ALLOWED` | 받지 않는 HTTP 메서드 |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | JSON이 아닌 본문 |
+| 500 | `INTERNAL_ERROR` | 서버 오류. 잠시 후 다시 시도 |
+
+API별 오류는 아래 각 절에 있다.
+
+### 토큰
+
+- 액세스 토큰: 30분 유효. 로그인이 필요한 API의 `Authorization` 헤더에 넣는다
+- 리프레시 토큰: 14일 유효, 43자. 액세스 토큰이 만료되면(401) `POST /api/auth/refresh`로 둘 다 새로 받는다. 안전한 저장소(Keychain, Keystore 등)에 보관한다
+- 재발급하면 리프레시 토큰도 새것으로 바뀌고 이전 것은 다시 쓸 수 없다. 이미 쓴 리프레시 토큰이 다시 오면 탈취로 보고 그 기기의 로그인을 끊는다. 그래서 **재발급 요청은 한 번에 하나씩** 보낸다 (여러 요청이 동시에 401을 받으면 재발급 한 번을 기다렸다가 새 토큰으로 다시 보낸다)
+- 다른 기기의 로그인은 서로 영향이 없다
+
+## 회원·인증
+
+### `POST /api/auth/identity-verifications/mock`
+
+프로토타입용 가짜 본인인증. 실제 서비스에서는 앱이 본인인증 업체 화면에서 인증을 마치고 인증 ID를 받는데, 그 과정을 이 API가 대신한다. **local 프로필 서버에만 있다** (다른 서버에서는 404).
+
+요청:
+
+| 필드 | 타입 | 규칙 |
+|---|---|---|
+| `realName` | string | 필수, 50자까지 |
+| `gender` | string | `MALE` 또는 `FEMALE` |
+| `birthDate` | date | 필수, 오늘보다 앞 |
+| `phoneNumber` | string | `010`으로 시작하는 숫자 11자리 |
+
+```json
+{"realName": "홍길동", "gender": "MALE", "birthDate": "1995-03-15", "phoneNumber": "01012345678"}
+```
+
+응답 201:
+
+```json
+{"data": {"identityVerificationId": "..."}}
+```
+
+- 같은 휴대폰 번호는 같은 사람으로 본다 (같은 번호로 두 번 가입할 수 없다)
+- 인증 ID는 10분 동안 가입·비밀번호 재설정에 쓸 수 있다. 서버를 다시 켜면 사라진다
+
+### `POST /api/auth/signup`
+
+회원가입. 성공하면 바로 로그인된 상태로 토큰을 돌려준다.
+
+요청:
+
+| 필드 | 타입 | 규칙 |
+|---|---|---|
+| `identityVerificationId` | string | 필수. 본인인증에서 받은 ID |
+| `email` | string | 필수, 이메일 형식, 255자까지. 앞뒤 공백을 지우고 소문자로 저장 |
+| `password` | string | 8~64자, 영문과 숫자를 1자 이상씩. 공백 없는 특수문자 가능, 한글·공백 불가. 이메일과 같으면 안 됨 |
+| `nickname` | string | 2~12자, 한글(완성형)·영문·숫자 |
+| `agreements` | string[] | 동의한 항목. 필수 4개(`TERMS_OF_SERVICE`, `PRIVACY_COLLECTION`, `CI_RETENTION`, `LOCATION_SERVICE`)와 선택 `MARKETING` |
+
+```json
+{
+  "identityVerificationId": "...",
+  "email": "user@example.com",
+  "password": "abcd1234",
+  "nickname": "길동",
+  "agreements": ["TERMS_OF_SERVICE", "PRIVACY_COLLECTION", "CI_RETENTION", "LOCATION_SERVICE"]
+}
+```
+
+응답 201:
+
+```json
+{"data": {"memberId": 1, "accessToken": "...", "refreshToken": "..."}}
+```
+
+- 실명·성별·생년월일은 본인인증 결과에서 가져오므로 보내지 않는다
+- 가입에 실패하면(중복 등) 10분 안에서는 같은 인증 ID로 다시 시도할 수 있다
+
+| 상태 | code | 언제 |
+|---|---|---|
+| 400 | `IDENTITY_VERIFICATION_NOT_FOUND` | 없는 인증 ID |
+| 400 | `IDENTITY_VERIFICATION_EXPIRED` | 본인인증 후 10분이 지남 → 본인인증부터 다시 |
+| 400 | `REQUIRED_AGREEMENT_MISSING` | 필수 동의 4개 중 하나라도 빠짐 |
+| 400 | `PASSWORD_SAME_AS_EMAIL` | 비밀번호가 이메일과 같음 |
+| 403 | `UNDERAGE` | 만 19세 미만 (생일 당일부터 가입 가능, 2월 29일생은 평년엔 3월 1일부터) |
+| 403 | `REJOIN_RESTRICTED` | 탈퇴 전 제재 이력으로 재가입 제한 기간 |
+| 409 | `ALREADY_REGISTERED` | 같은 사람이 이미 가입함 → 로그인 화면으로 |
+| 409 | `DUPLICATE_EMAIL` | 이미 쓰는 이메일 (대소문자 구분 없음) |
+| 409 | `DUPLICATE_NICKNAME` | 이미 쓰는 닉네임 (대소문자 구분 없음) |
+
+### `POST /api/auth/login`
+
+요청:
+
+| 필드 | 타입 | 규칙 |
+|---|---|---|
+| `email` | string | 필수, 255자까지. 앞뒤 공백을 지우고 소문자로 바꿔 찾음 |
+| `password` | string | 필수, 64자까지 |
+
+응답 200:
+
+```json
+{"data": {"accessToken": "...", "refreshToken": "..."}}
+```
+
+| 상태 | code | 언제 |
+|---|---|---|
+| 401 | `INVALID_CREDENTIALS` | 이메일이 없거나 비밀번호가 틀림 (둘을 구분하지 않는다) |
+| 403 | `BANNED_MEMBER` | 영구 정지된 계정 |
+
+기간 제한(7일·30일)을 받은 회원도 로그인할 수 있다.
+
+### `POST /api/auth/refresh`
+
+액세스 토큰이 만료됐을 때 토큰 둘을 새로 받는다. 요청은 한 번에 하나씩 (위 "토큰" 절).
+
+요청:
+
+```json
+{"refreshToken": "..."}
+```
+
+응답 200:
+
+```json
+{"data": {"accessToken": "...", "refreshToken": "..."}}
+```
+
+| 상태 | code | 언제 |
+|---|---|---|
+| 401 | `INVALID_REFRESH_TOKEN` | 없는·만료된·이미 쓴 리프레시 토큰 → 저장한 토큰을 지우고 로그인 화면으로 |
+| 403 | `BANNED_MEMBER` | 영구 정지된 계정 |
+
+### `POST /api/auth/logout`
+
+이 기기의 로그인만 끝낸다. 다른 기기는 그대로 로그인되어 있다.
+
+요청:
+
+```json
+{"refreshToken": "..."}
+```
+
+응답 204 (본문 없음). 이미 로그아웃했거나 없는 토큰이어도 204다. 이미 받은 액세스 토큰은 만료(최대 30분)까지 서버가 받아 주므로, 앱은 로그아웃하면 두 토큰을 모두 지운다.
+
+### `POST /api/auth/password-reset`
+
+비밀번호를 잊은 회원이 본인인증을 다시 하고 새 비밀번호를 정한다. 이메일은 받지 않는다 (본인인증한 사람으로 회원을 찾는다).
+
+요청:
+
+| 필드 | 타입 | 규칙 |
+|---|---|---|
+| `identityVerificationId` | string | 필수. 본인인증에서 받은 ID |
+| `newPassword` | string | 가입 때 비밀번호와 같은 형식 |
+
+응답 204 (본문 없음). 성공하면 모든 기기의 로그인이 끊기므로, 새 비밀번호로 다시 로그인하게 한다.
+
+| 상태 | code | 언제 |
+|---|---|---|
+| 400 | `IDENTITY_VERIFICATION_NOT_FOUND` | 없는 인증 ID |
+| 400 | `IDENTITY_VERIFICATION_EXPIRED` | 본인인증 후 10분이 지남 |
+| 400 | `PASSWORD_SAME_AS_EMAIL` | 새 비밀번호가 이메일과 같음 |
+| 400 | `PASSWORD_SAME_AS_CURRENT` | 지금 비밀번호와 같음 |
+| 403 | `BANNED_MEMBER` | 영구 정지된 계정 |
+| 404 | `MEMBER_NOT_FOUND` | 본인인증한 사람으로 가입한 회원이 없음 → 가입 화면으로 |
+
+## 카테고리
+
+### `GET /api/categories`
+
+모임 카테고리 목록. 로그인 없이 부를 수 있다.
+
+응답 200:
+
+```json
+{"data": [
+  {"id": 1, "code": "FOOD", "name": "맛집"},
+  {"id": 2, "code": "SPORTS", "name": "운동"},
+  {"id": 3, "code": "TALK", "name": "대화"},
+  {"id": 4, "code": "ETC", "name": "기타"}
+]}
+```
+
+순서는 화면에 보여 줄 순서다.
+
+`code`는 바뀌지 않는 값이니 화면 분기(아이콘 등)는 `code`로 하고, 보여 줄 글자는 `name`을 쓴다.

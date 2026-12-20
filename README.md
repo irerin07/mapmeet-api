@@ -45,65 +45,7 @@ docker compose up -d
 
 ## API
 
-### 응답 형식
-
-성공 응답은 모두 `data` 아래에 담긴다. 단건은 객체, 목록은 배열이다.
-
-```json
-{"data": {"memberId": 1}}
-{"data": [{"id": 1, "code": "FOOD", "name": "맛집"}]}
-```
-
-페이징 목록은 `data` 옆에 `page`가 붙는다. 기본은 다음 페이지가 있는지(`hasNext`)만 알린다. 전체 개수(`totalElements`)는 페이지 번호 버튼처럼 꼭 필요한 화면의 API에만 붙는다 (count 쿼리가 한 번 더 들기 때문).
-
-```json
-{"data": [...], "page": {"number": 2, "size": 20, "hasNext": true}}
-{"data": [...], "page": {"number": 2, "size": 20, "hasNext": true, "totalElements": 734}}
-```
-
-목록 API의 페이징은 쿼리 파라미터 `page`(1부터, 기본 1)와 `size`(기본 20, 최대 100)로 한다. 범위를 벗어나면 `VALIDATION_FAILED` 400, 숫자가 아니면 `INVALID_REQUEST` 400이다. `page.number`도 1부터 센다.
-
-오류 응답은 모두 `error` 아래에 담긴다. 입력값 오류(`VALIDATION_FAILED`)는 `fieldErrors`가 붙는다. 성공·실패는 HTTP 상태 코드로 판단한다 (`data` / `error` 키는 상태 코드와 항상 짝이 맞는다).
-
-```json
-{"error": {"code": "VALIDATION_FAILED", "message": "입력값을 다시 확인해 주세요.", "fieldErrors": [{"field": "size", "message": "size는 1부터 100 사이여야 합니다."}]}}
-```
-
-| 상태 | code | 언제 |
-|---|---|---|
-| 400 | `INVALID_REQUEST`, `VALIDATION_FAILED` | 본문·파라미터를 읽을 수 없음 / 입력값 규칙 위반 |
-| 401 | `UNAUTHORIZED` | 토큰이 없거나 잘못됨 |
-| 403 | `ACCESS_DENIED` | 권한 없음 |
-| 404 | `NOT_FOUND` | 없는 주소 |
-| 405 | `METHOD_NOT_ALLOWED` | 받지 않는 HTTP 메서드 |
-| 415 | `UNSUPPORTED_MEDIA_TYPE` | JSON이 아닌 본문 |
-| 500 | `INTERNAL_ERROR` | 예상 못 한 오류 (내부 메시지는 응답에 드러내지 않음) |
-
-### 회원가입
-
-1. `POST /api/auth/identity-verifications/mock` (프로토타입용 가짜 본인인증)
-   `{"realName", "gender": "MALE|FEMALE", "birthDate": "1995-03-15", "phoneNumber": "01012345678"}` → `201 {"data": {"identityVerificationId"}}`
-   같은 휴대폰 번호는 같은 사람(같은 CI)으로 본다. 결과는 메모리에만 있어 서버를 다시 켜면 사라진다.
-2. `POST /api/auth/signup`
-   `{"identityVerificationId", "email", "password", "nickname", "agreements": ["TERMS_OF_SERVICE", "PRIVACY_COLLECTION", "CI_RETENTION", "LOCATION_SERVICE", "MARKETING"]}` → `201 {"data": {"memberId"}}`
-   실명·성별·생년월일·CI는 본인인증 결과에서만 가져온다. 본인인증 후 10분 안에 가입해야 한다. 가입에 실패하면(중복 등) 같은 인증 ID로 다시 시도할 수 있고, 가입에 성공한 인증 ID는 CI 중복으로 다시 쓸 수 없다.
-   `agreements`는 동의한 항목이다. `MARKETING`만 선택이고, 항목마다 약관 버전과 동의 시각을 `member_agreement`에 남긴다.
-
-| 규칙 | 오류 코드 |
-|---|---|
-| 본인인증 ID가 없음 | `IDENTITY_VERIFICATION_NOT_FOUND` 400 |
-| 본인인증 후 10분이 지남 | `IDENTITY_VERIFICATION_EXPIRED` 400 |
-| 필수 약관 4개 중 하나라도 동의하지 않음 | `REQUIRED_AGREEMENT_MISSING` 400 |
-| 이메일 형식이 아니거나 255자 초과 | `VALIDATION_FAILED` 400 |
-| 만 19세 미만 (생일 당일부터 가입 가능, 2월 29일생은 평년에 3월 1일부터) | `UNDERAGE` 403 |
-| 재가입 제한 기간 (`rejoin_restriction.expires_at` 전) | `REJOIN_RESTRICTED` 403 |
-| 같은 본인인증(CI)으로 이미 가입 | `ALREADY_REGISTERED` 409 |
-| 이메일·닉네임 중복 (대소문자 구분 없음) | `DUPLICATE_EMAIL` / `DUPLICATE_NICKNAME` 409 |
-| 비밀번호 8~64자, 영문+숫자 필수, 공백·한글 불가 | `VALIDATION_FAILED` 400 |
-| 비밀번호가 이메일과 같음 | `PASSWORD_SAME_AS_EMAIL` 400 |
-| 닉네임 2~12자, 한글·영문·숫자 | `VALIDATION_FAILED` 400 |
-
-이메일은 앞뒤 공백을 지우고 소문자로 저장한다.
+프런트엔드용 API 문서는 [docs/api.md](docs/api.md)에 있다 (요청·응답 형식, 오류 코드, 토큰 사용법, API별 요청·응답·오류). API를 바꾸는 PR은 이 문서도 함께 고친다.
 
 ## 테스트
 
