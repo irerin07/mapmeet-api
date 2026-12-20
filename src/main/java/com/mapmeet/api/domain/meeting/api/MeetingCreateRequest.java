@@ -12,8 +12,9 @@ import jakarta.validation.constraints.Size;
 
 /** 모임 개설 요청 */
 public record MeetingCreateRequest(@NotNull Long placeId, @NotNull Long categoryId,
-		@NotBlank @Size(max = 30, message = "제목은 30자까지 입력해 주세요.") String title, String description,
-		@NotNull LocalDateTime meetAt, Integer capacity, @NotNull JoinType joinType,
-		@NotNull GenderCondition genderCondition, Set<AgeBand> ageBands, Integer deadlineHoursBefore,
-		Integer checkinStartMinutesBefore, Integer checkinEndMinutesAfter, String kakaoMapUrl) {
+		@NotBlank @Size(max = 30, message = "제목은 30자까지 입력해 주세요.") String title,
+		@NotBlank @Size(max = 2000, message = "설명은 2000자까지 입력해 주세요.") String description, @NotNull LocalDateTime meetAt,
+		Integer capacity, @NotNull JoinType joinType, @NotNull GenderCondition genderCondition, Set<AgeBand> ageBands,
+		Integer deadlineHoursBefore, Integer checkinStartMinutesBefore, Integer checkinEndMinutesAfter,
+		String kakaoMapUrl) {
 }

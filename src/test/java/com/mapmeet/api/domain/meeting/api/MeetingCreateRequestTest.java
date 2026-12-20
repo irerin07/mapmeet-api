@@ -63,6 +63,31 @@ class MeetingCreateRequestTest {
 	}
 
 	@Test
+	void 설명은_2000자까지_쓸_수_있다() {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.description = "가".repeat(2000);
+
+		assertThat(violatedFields(draft)).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "", "   " })
+	void 설명이_비어_있으면_거부한다(String description) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.description = description;
+
+		assertThat(violatedFields(draft)).containsExactly("description");
+	}
+
+	@Test
+	void 설명이_2001자면_거부한다() {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.description = "가".repeat(2001);
+
+		assertThat(violatedFields(draft)).containsExactly("description");
+	}
+
+	@Test
 	void 장소_카테고리_집합_시각_참가_방식_성별_조건이_없으면_거부한다() {
 		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
 		draft.placeId = null;
