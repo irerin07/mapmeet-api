@@ -26,4 +26,9 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 	@Query("delete from RefreshToken t where t.familyId = :familyId")
 	int deleteByFamilyId(@Param("familyId") String familyId);
 
+	/** 그 회원의 모든 로그인 묶음을 지운다 (모든 기기 로그아웃). 비밀번호를 재설정할 때 쓴다 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("delete from RefreshToken t where t.member.id = :memberId")
+	int deleteByMemberId(@Param("memberId") long memberId);
+
 }
