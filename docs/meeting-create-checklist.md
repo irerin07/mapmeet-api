@@ -17,7 +17,7 @@
 - [x] C13. [단위] 회원 개설 자격: 참가 제한·개설 제한 중이면 거부, 종료 시각이 되면 허용, 영구 정지 거부
 - [x] C14. [API] 모임 개설: 201과 모임 ID, 모집중·승인 인원 1, 방장 참가 행(HOST·승인)이 함께 생긴다. 정원 제한 없음도 개설된다
 - [x] C15. [API] 로그인 없이 부르면 401 `UNAUTHORIZED`, 입력값 오류는 400 `VALIDATION_FAILED`
-- [ ] C16. [API] 없는 장소·숨긴 장소는 404 `PLACE_NOT_FOUND`, 없는 카테고리·쓰지 않는 카테고리는 404 `CATEGORY_NOT_FOUND`
+- [x] C16. [API] 없는 장소·숨긴 장소는 404 `PLACE_NOT_FOUND`, 없는 카테고리·쓰지 않는 카테고리는 404 `CATEGORY_NOT_FOUND`
 - [ ] C17. [API] 시간 규칙 위반: 신청 마감이 지났으면 400 `APPLICATION_DEADLINE_PASSED`, 2개월 넘으면 400 `MEET_AT_TOO_FAR`
 - [ ] C18. [API] 방장이 조건에 맞지 않으면 400 `HOST_NOT_ELIGIBLE`
 - [ ] C19. [API] 참가 제한 중이면 403 `MEMBER_RESTRICTED`, 개설 제한 중이면 403 `CREATE_RESTRICTED`, 영구 정지면 403 `BANNED_MEMBER`

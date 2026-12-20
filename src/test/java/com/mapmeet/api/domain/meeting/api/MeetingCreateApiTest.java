@@ -93,6 +93,50 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 		assertThat(this.jdbcTemplate.queryForObject("select count(*) from meeting", Long.class)).isZero();
 	}
 
+	@Test
+	void 없는_장소면_404_PLACE_NOT_FOUND() throws Exception {
+		Member host = fixtures.member();
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+		body.put("placeId", Long.MAX_VALUE);
+
+		create(host, body).andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("PLACE_NOT_FOUND"));
+	}
+
+	@Test
+	void 원본에서_사라져_숨긴_장소면_404_PLACE_NOT_FOUND() throws Exception {
+		Member host = fixtures.member();
+		Place place = fixtures.place();
+		this.jdbcTemplate.update("update place set active = false where id = ?", place.getId());
+
+		create(host, body(place, fixtures.category("FOOD"))).andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("PLACE_NOT_FOUND"));
+	}
+
+	@Test
+	void 없는_카테고리면_404_CATEGORY_NOT_FOUND() throws Exception {
+		Member host = fixtures.member();
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+		body.put("categoryId", Long.MAX_VALUE);
+
+		create(host, body).andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("CATEGORY_NOT_FOUND"));
+	}
+
+	@Test
+	void 쓰지_않는_카테고리면_404_CATEGORY_NOT_FOUND() throws Exception {
+		Member host = fixtures.member();
+		// 카테고리는 시드 데이터라 테스트 뒤에 지워지지 않으므로, 잠시 끄고 반드시 다시 켠다
+		this.jdbcTemplate.update("update category set active = false where code = 'ETC'");
+		try {
+			create(host, body(fixtures.place(), fixtures.category("ETC"))).andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.error.code").value("CATEGORY_NOT_FOUND"));
+		}
+		finally {
+			this.jdbcTemplate.update("update category set active = true where code = 'ETC'");
+		}
+	}
+
 	/** 모든 검사를 통과하는 요청 본문. 테스트마다 필요한 칸만 바꾼다 */
 	private static Map<String, Object> body(Place place, Category category) {
 		Map<String, Object> body = new LinkedHashMap<>();

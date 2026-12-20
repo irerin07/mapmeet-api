@@ -11,6 +11,8 @@ import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.member.repository.MemberRepository;
 import com.mapmeet.api.domain.place.domain.Place;
 import com.mapmeet.api.domain.place.repository.PlaceRepository;
+import com.mapmeet.api.global.error.ApiException;
+import com.mapmeet.api.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Service;
@@ -34,8 +36,10 @@ public class MeetingCreateService {
 	@Transactional
 	public long create(MeetingCreateCommand command) {
 		Member host = this.memberRepository.findById(command.hostId()).orElseThrow();
-		Place place = this.placeRepository.findById(command.placeId()).orElseThrow();
-		Category category = this.categoryRepository.findById(command.categoryId()).orElseThrow();
+		Place place = this.placeRepository.findByIdAndActiveTrue(command.placeId())
+			.orElseThrow(() -> new ApiException(ErrorCode.PLACE_NOT_FOUND));
+		Category category = this.categoryRepository.findByIdAndActiveTrue(command.categoryId())
+			.orElseThrow(() -> new ApiException(ErrorCode.CATEGORY_NOT_FOUND));
 		MeetingSchedule schedule = MeetingSchedule.of(command.meetAt(), command.deadlineHoursBefore(),
 				command.checkinStartMinutesBefore(), command.checkinEndMinutesAfter());
 
