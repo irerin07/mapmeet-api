@@ -1,0 +1,50 @@
+package com.mapmeet.api.domain.meeting.application;
+
+import com.mapmeet.api.domain.category.domain.Category;
+import com.mapmeet.api.domain.category.repository.CategoryRepository;
+import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.MeetingSchedule;
+import com.mapmeet.api.domain.meeting.domain.Participation;
+import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
+import com.mapmeet.api.domain.meeting.repository.ParticipationRepository;
+import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.domain.member.repository.MemberRepository;
+import com.mapmeet.api.domain.place.domain.Place;
+import com.mapmeet.api.domain.place.repository.PlaceRepository;
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 모임 개설. 모임과 방장 참가 행(승인 상태, 정원에 포함)을 함께 만든다 */
+@Service
+@RequiredArgsConstructor
+public class MeetingCreateService {
+
+	private final MemberRepository memberRepository;
+
+	private final PlaceRepository placeRepository;
+
+	private final CategoryRepository categoryRepository;
+
+	private final MeetingRepository meetingRepository;
+
+	private final ParticipationRepository participationRepository;
+
+	@Transactional
+	public long create(MeetingCreateCommand command) {
+		Member host = this.memberRepository.findById(command.hostId()).orElseThrow();
+		Place place = this.placeRepository.findById(command.placeId()).orElseThrow();
+		Category category = this.categoryRepository.findById(command.categoryId()).orElseThrow();
+		MeetingSchedule schedule = MeetingSchedule.of(command.meetAt(), command.deadlineHoursBefore(),
+				command.checkinStartMinutesBefore(), command.checkinEndMinutesAfter());
+
+		Meeting meeting = Meeting.open(host, place, category, command.title(), command.description(), schedule,
+				command.capacity(), command.joinType(), command.condition(), command.kakaoMapUrl());
+
+		this.meetingRepository.save(meeting);
+		this.participationRepository.save(Participation.host(meeting));
+		return meeting.getId();
+	}
+
+}

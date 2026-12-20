@@ -3,9 +3,11 @@ package com.mapmeet.api.domain.meeting.api;
 import java.time.LocalDateTime;
 import java.util.Set;
 
+import com.mapmeet.api.domain.meeting.application.MeetingCreateCommand;
 import com.mapmeet.api.domain.meeting.domain.AgeBand;
 import com.mapmeet.api.domain.meeting.domain.GenderCondition;
 import com.mapmeet.api.domain.meeting.domain.JoinType;
+import com.mapmeet.api.domain.meeting.domain.ParticipationCondition;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -30,6 +32,14 @@ public record MeetingCreateRequest(@NotNull Long placeId, @NotNull Long category
 		@Size(max = 500, message = KAKAO_MAP_MESSAGE) @Pattern(
 				regexp = "^https://(place\\.map\\.kakao\\.com|kko\\.to)/\\S+$",
 				message = KAKAO_MAP_MESSAGE) String kakaoMapUrl) {
+
+	MeetingCreateCommand toCommand(long hostId) {
+		return new MeetingCreateCommand(hostId, this.placeId, this.categoryId, this.title, this.description,
+				this.meetAt, this.capacity, this.joinType,
+				new ParticipationCondition(this.genderCondition, this.ageBands == null ? Set.of() : this.ageBands),
+				this.deadlineHoursBefore, this.checkinStartMinutesBefore, this.checkinEndMinutesAfter,
+				this.kakaoMapUrl);
+	}
 
 	private static final String CAPACITY_MESSAGE = "정원은 방장을 포함해 2~999명으로 정하거나 비워 두세요(제한 없음).";
 

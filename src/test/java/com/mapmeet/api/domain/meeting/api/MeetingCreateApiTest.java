@@ -1,0 +1,123 @@
+package com.mapmeet.api.domain.meeting.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import com.jayway.jsonpath.JsonPath;
+import com.mapmeet.api.domain.category.domain.Category;
+import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
+import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.domain.place.domain.Place;
+import com.mapmeet.api.support.IntegrationTestSupport;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * 모임 개설 API. 기준 시각은 TestClock 기본값 2027-01-04 10:00. 입력 형식의 경계값은 MeetingCreateRequestTest,
+ * 시각·조건 판정의 경계값은 도메인 단위 테스트가 맡고, 여기서는 정상 흐름과 오류 코드마다 대표 사례를 본다.
+ */
+class MeetingCreateApiTest extends IntegrationTestSupport {
+
+	private static final LocalDateTime MEET_AT = LocalDateTime.of(2027, 1, 10, 19, 0);
+
+	@Autowired
+	JdbcTemplate jdbcTemplate;
+
+	@Test
+	void 모임을_개설하면_201과_모임_ID를_돌려주고_방장이_승인된_참가자로_들어간다() throws Exception {
+		Member host = fixtures.member();
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+
+		ResultActions result = create(host, body).andExpect(status().isCreated())
+			.andExpect(jsonPath("$.data.meetingId").isNumber());
+
+		long meetingId = meetingIdOf(result);
+		Meeting meeting = fixtures.find(Meeting.class, meetingId);
+		assertThat(meeting.getHost().getId()).isEqualTo(host.getId());
+		assertThat(meeting.getTitle()).isEqualTo("저녁 모임");
+		assertThat(meeting.getStatus()).isEqualTo(MeetingStatus.RECRUITING);
+		assertThat(meeting.getCapacity()).isEqualTo(4);
+		assertThat(meeting.getApprovedCount()).isEqualTo(1);
+		assertThat(meeting.getMeetAt()).isEqualTo(MEET_AT);
+		assertThat(meeting.getCancelDeadlineAt()).isEqualTo(MEET_AT.minusHours(2));
+		assertThat(meeting.getCheckinStartAt()).isEqualTo(MEET_AT.minusMinutes(20));
+		assertThat(meeting.getCheckinEndAt()).isEqualTo(MEET_AT.plusMinutes(40));
+		assertThat(this.jdbcTemplate
+			.queryForList("select member_id, role, status from participation where meeting_id = ?", meetingId))
+			.containsExactly(Map.of("member_id", host.getId(), "role", "HOST", "status", "APPROVED"));
+	}
+
+	@Test
+	void 정원을_비우면_정원_제한_없는_모임이_된다() throws Exception {
+		Member host = fixtures.member();
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+		body.put("capacity", null);
+
+		ResultActions result = create(host, body).andExpect(status().isCreated());
+
+		assertThat(fixtures.find(Meeting.class, meetingIdOf(result)).getCapacity()).isNull();
+	}
+
+	/** 모든 검사를 통과하는 요청 본문. 테스트마다 필요한 칸만 바꾼다 */
+	private static Map<String, Object> body(Place place, Category category) {
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("placeId", place.getId());
+		body.put("categoryId", category.getId());
+		body.put("title", "저녁 모임");
+		body.put("description", "같이 저녁 먹어요");
+		body.put("meetAt", MEET_AT.toString());
+		body.put("capacity", 4);
+		body.put("joinType", "APPROVAL");
+		body.put("genderCondition", "ANY");
+		body.put("ageBands", List.of());
+		body.put("deadlineHoursBefore", 2);
+		body.put("checkinStartMinutesBefore", 20);
+		body.put("checkinEndMinutesAfter", 40);
+		body.put("kakaoMapUrl", null);
+		return body;
+	}
+
+	private ResultActions create(Member host, Map<String, Object> body) throws Exception {
+		return this.mockMvc.perform(
+				post("/api/meetings").with(auth.as(host)).contentType(MediaType.APPLICATION_JSON).content(json(body)));
+	}
+
+	private static long meetingIdOf(ResultActions result) throws Exception {
+		return ((Number) JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.data.meetingId"))
+			.longValue();
+	}
+
+	private static String json(Map<String, Object> body) {
+		return body.entrySet()
+			.stream()
+			.map((entry) -> "\"" + entry.getKey() + "\": " + jsonValue(entry.getValue()))
+			.collect(Collectors.joining(", ", "{", "}"));
+	}
+
+	private static String jsonValue(Object value) {
+		if (value == null || value instanceof Number) {
+			return String.valueOf(value);
+		}
+
+		if (value instanceof Collection<?> values) {
+			return values.stream().map(MeetingCreateApiTest::jsonValue).collect(Collectors.joining(", ", "[", "]"));
+		}
+
+		return "\"" + value + "\"";
+	}
+
+}

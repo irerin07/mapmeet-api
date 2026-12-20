@@ -15,6 +15,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `POST /api/auth/logout` | 로그아웃 (이 기기만) | 불필요 (리프레시 토큰 사용) |
 | `POST /api/auth/password-reset` | 비밀번호 재설정 | 불필요 |
 | `GET /api/categories` | 카테고리 목록 | 불필요 |
+| `POST /api/meetings` | 모임 개설 | 필요 |
 
 ## 공통
 
@@ -242,3 +243,52 @@ API별 오류는 아래 각 절에 있다.
 순서는 화면에 보여 줄 순서다.
 
 `code`는 바뀌지 않는 값이니 화면 분기(아이콘 등)는 `code`로 하고, 보여 줄 글자는 `name`을 쓴다.
+
+## 모임
+
+### `POST /api/meetings`
+
+모임을 연다. 로그인한 회원이 방장이 되고, 방장은 승인된 참가자로 정원에 포함된다.
+
+요청:
+
+| 필드 | 타입 | 규칙 |
+|---|---|---|
+| `placeId` | number | 필수. 장소 검색에서 고른 장소 ID |
+| `categoryId` | number | 필수. `GET /api/categories`의 `id` |
+| `title` | string | 필수, 30자까지 |
+| `description` | string | 필수, 2000자까지 |
+| `meetAt` | datetime | 필수. 집합 시각 |
+| `capacity` | number \| null | 방장 포함 2~999명. `null`이면 정원 제한 없음 (마감되지 않고 신청 마감까지 모집) |
+| `joinType` | string | 필수. `APPROVAL`(방장 승인) 또는 `INSTANT`(바로 참가) |
+| `genderCondition` | string | 필수. `ANY`, `MALE`, `FEMALE` |
+| `ageBands` | string[] | `TWENTIES`, `THIRTIES`, `FORTIES`, `FIFTY_PLUS` 중 여러 개. 비우거나 `null`이면 연령 무관 (만 나이 기준) |
+| `deadlineHoursBefore` | number | 필수. 신청 마감(= 무료 취소 기한)을 집합 몇 시간 전으로 할지. 1~24 정수 |
+| `checkinStartMinutesBefore` | number | 필수. 체크인 시작을 집합 몇 분 전으로 할지. 0~60, 10분 단위 |
+| `checkinEndMinutesAfter` | number | 필수. 체크인 끝(노쇼 판정)을 집합 몇 분 뒤로 할지. 10~60, 10분 단위 |
+| `kakaoMapUrl` | string \| null | 선택. `https://place.map.kakao.com/` 또는 `https://kko.to/`로 시작, 500자까지 |
+
+```json
+{
+  "placeId": 12,
+  "categoryId": 1,
+  "title": "저녁 모임",
+  "description": "같이 저녁 먹어요",
+  "meetAt": "2027-01-10T19:00:00",
+  "capacity": 4,
+  "joinType": "APPROVAL",
+  "genderCondition": "ANY",
+  "ageBands": [],
+  "deadlineHoursBefore": 2,
+  "checkinStartMinutesBefore": 20,
+  "checkinEndMinutesAfter": 40,
+  "kakaoMapUrl": null
+}
+```
+
+응답 201:
+
+```json
+{"data": {"meetingId": 1}}
+```
+

@@ -138,6 +138,28 @@ public class Meeting extends BaseTimeEntity {
 		this.kakaoMapUrl = kakaoMapUrl;
 	}
 
+	/** 방장이 새 모임을 연다. 모집중 상태로 시작하고, 방장은 승인 인원 1명으로 센다 (방장 참가 행은 서비스가 함께 저장한다) */
+	public static Meeting open(Member host, Place place, Category category, String title, String description,
+			MeetingSchedule schedule, Integer capacity, JoinType joinType, ParticipationCondition condition,
+			String kakaoMapUrl) {
+		return Meeting.builder()
+			.host(host)
+			.place(place)
+			.category(category)
+			.title(title)
+			.description(description)
+			.meetAt(schedule.meetAt())
+			.capacity(capacity)
+			.joinType(joinType)
+			.genderCondition(condition.genderCondition())
+			.ageBands(condition.ageBands())
+			.cancelDeadlineAt(schedule.cancelDeadlineAt())
+			.checkinStartAt(schedule.checkinStartAt())
+			.checkinEndAt(schedule.checkinEndAt())
+			.kakaoMapUrl(kakaoMapUrl)
+			.build();
+	}
+
 	/** 신청 마감은 상태로 저장하지 않는다. 신청 마감 시각(= 취소 기한)이 되면 마감이다 */
 	public boolean isApplicationClosed(LocalDateTime now) {
 		return !now.isBefore(this.cancelDeadlineAt);
