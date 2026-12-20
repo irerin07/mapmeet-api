@@ -20,10 +20,20 @@ public record MeetingCreateRequest(@NotNull Long placeId, @NotNull Long category
 		@NotNull JoinType joinType, @NotNull GenderCondition genderCondition, Set<AgeBand> ageBands,
 		@NotNull(message = DEADLINE_MESSAGE) @Min(value = 1, message = DEADLINE_MESSAGE) @Max(value = 24,
 				message = DEADLINE_MESSAGE) Integer deadlineHoursBefore,
-		Integer checkinStartMinutesBefore, Integer checkinEndMinutesAfter, String kakaoMapUrl) {
+		@NotNull(message = CHECKIN_START_MESSAGE) @Min(value = 0, message = CHECKIN_START_MESSAGE) @Max(value = 60,
+				message = CHECKIN_START_MESSAGE) @TenMinuteStep(
+						message = CHECKIN_START_MESSAGE) Integer checkinStartMinutesBefore,
+		@NotNull(message = CHECKIN_END_MESSAGE) @Min(value = 10, message = CHECKIN_END_MESSAGE) @Max(value = 60,
+				message = CHECKIN_END_MESSAGE) @TenMinuteStep(
+						message = CHECKIN_END_MESSAGE) Integer checkinEndMinutesAfter,
+		String kakaoMapUrl) {
 
 	private static final String CAPACITY_MESSAGE = "정원은 방장을 포함해 2~999명으로 정하거나 비워 두세요(제한 없음).";
 
 	private static final String DEADLINE_MESSAGE = "신청 마감은 집합 1~24시간 전 중에서 정해 주세요.";
+
+	private static final String CHECKIN_START_MESSAGE = "체크인 시작은 집합 0~60분 전 중에서 10분 단위로 정해 주세요.";
+
+	private static final String CHECKIN_END_MESSAGE = "체크인 끝은 집합 10~60분 뒤 중에서 10분 단위로 정해 주세요.";
 
 }

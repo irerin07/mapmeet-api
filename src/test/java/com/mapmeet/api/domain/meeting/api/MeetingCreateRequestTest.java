@@ -139,6 +139,52 @@ class MeetingCreateRequestTest {
 		assertThat(violatedFields(draft)).containsExactly("deadlineHoursBefore");
 	}
 
+	@ParameterizedTest
+	@ValueSource(ints = { 0, 10, 60 })
+	void 체크인_시작은_집합_0분_전부터_60분_전까지_10분_단위로_정한다(int minutes) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.checkinStartMinutesBefore = minutes;
+
+		assertThat(violatedFields(draft)).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = { -10, 5, 70 })
+	void 체크인_시작이_범위_밖이거나_10분_단위가_아니면_거부한다(int minutes) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.checkinStartMinutesBefore = minutes;
+
+		assertThat(violatedFields(draft)).containsExactly("checkinStartMinutesBefore");
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = { 10, 60 })
+	void 체크인_끝은_집합_10분_뒤부터_60분_뒤까지_10분_단위로_정한다(int minutes) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.checkinEndMinutesAfter = minutes;
+
+		assertThat(violatedFields(draft)).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = { 0, 15, 70 })
+	void 체크인_끝이_범위_밖이거나_10분_단위가_아니면_거부한다(int minutes) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.checkinEndMinutesAfter = minutes;
+
+		assertThat(violatedFields(draft)).containsExactly("checkinEndMinutesAfter");
+	}
+
+	@Test
+	void 체크인_시간을_정하지_않으면_거부한다() {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.checkinStartMinutesBefore = null;
+		draft.checkinEndMinutesAfter = null;
+
+		assertThat(violatedFields(draft)).containsExactlyInAnyOrder("checkinStartMinutesBefore",
+				"checkinEndMinutesAfter");
+	}
+
 	@Test
 	void 장소_카테고리_집합_시각_참가_방식_성별_조건이_없으면_거부한다() {
 		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
