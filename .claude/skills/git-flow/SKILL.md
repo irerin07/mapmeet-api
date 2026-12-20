@@ -26,6 +26,7 @@ description: mapmeet-api의 브랜치 만들기, 커밋, push, PR 생성·병합
 - 커밋 전에 `/verify`로 빌드 전체가 통과했는지 확인한다. pre-commit 훅이 포맷과 브랜치 규칙을 다시 검사한다
 
 ## PR과 병합
+0. 이 브랜치에서 사용자가 정한 기획 결정이 있으면, push 전에 기획서(Claude Docs, 링크는 CLAUDE.md)에 반영했는지 확인한다. 안 했으면 반영하고 PR 설명에 "기획서 반영: <절 이름>"을 적는다. 결정이 없으면 "기획서 반영: 없음"
 1. `git push -u origin <브랜치>` (모든 push는 `confirm_push.py` 훅이 승인 창을 띄운다)
 2. `gh pr create --base develop --head feature/<기능>` (release·hotfix는 `--base main`. 합쳐지면 `develop`으로 PR을 하나 더 만든다)
    - 만든 직후 그 PR에 Auto-fix를 켠다 (`mcp__ccd_pr__set_monitor`). Auto-fix로 깨어나면 고치고 `/verify`·커밋까지 하고, push는 실패 원인·수정 diff·`/verify` 결과를 채팅에 보여 준 뒤 승인받고 한다 (CLAUDE.md Git 절)
