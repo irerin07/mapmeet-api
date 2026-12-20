@@ -2,9 +2,12 @@ package com.mapmeet.api.domain.meeting.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * 방장은 집합 시각과 함께 신청 마감(집합 N시간 전), 체크인 시작(집합 N분 전)·끝(집합 N분 뒤)을 정한다. 실제 시각은 집합 시각에서 계산한다.
@@ -35,6 +38,15 @@ class MeetingScheduleTest {
 		MeetingSchedule schedule = MeetingSchedule.of(MEET_AT, 3, 20, 40);
 
 		assertThat(schedule.isDeadlinePassedAt(schedule.cancelDeadlineAt())).isTrue();
+	}
+
+	@ParameterizedTest(name = "{0}에 {1} 모임 → 너무 멀다: {2}")
+	@CsvSource({ "2026-10-25, 2026-12-25, false", "2026-10-24, 2026-12-25, true", "2026-12-31, 2027-02-28, false",
+			"2026-12-31, 2027-03-01, true" })
+	void 집합_날짜는_오늘에서_2개월_뒤_날짜까지_열_수_있다(LocalDate today, LocalDate meetDate, boolean tooFar) {
+		MeetingSchedule schedule = MeetingSchedule.of(meetDate.atTime(19, 0), 3, 20, 40);
+
+		assertThat(schedule.isTooFarFrom(today)).isEqualTo(tooFar);
 	}
 
 	@Test
