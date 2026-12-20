@@ -22,6 +22,11 @@ paths:
 - 페이징 파라미터는 `page`·`size`를 각각 `int`로 받는다 (`Pageable` 금지). 선언은 `global.paging.Paging`의 Javadoc 예시를 그대로 쓴다. `page`는 1부터, `size`는 기본 20·최대 100. 범위 밖은 400 `VALIDATION_FAILED`, 숫자가 아니면 400 `INVALID_REQUEST`
 - 페이징 응답은 `ApiResponse.paged(result.map(XResponse::from))`
 
+## API 문서
+- API를 추가·변경·삭제하면 `docs/api.md`를 함께 고친다. 엔드포인트마다 `### \`메서드 경로\`` 제목 아래에 하는 일, 로그인 필요 여부, 요청 필드(타입·규칙), 응답 예시, 이 API에서 나는 오류 코드 표(상태·code·언제·화면에서 할 일)를 적고, 맨 위 목록 표에도 한 줄 넣는다
+- 프런트엔드가 읽는 문서라 서버 내부(테이블·클래스 이름)는 쓰지 않고, 화면이 어떻게 해야 하는지(다시 로그인, 가입 화면으로 등)를 적는다
+- PR을 만들기 전에 Claude Docs 사본(링크는 CLAUDE.md)도 같은 내용으로 맞춘다
+
 ## 오류
 - 규칙 위반은 `ApiException(ErrorCode.X)`로 던진다. `GlobalExceptionHandler`가 `{"error": {code, message[, fieldErrors]}}`로 만든다. Spring Security의 401·403도 `SecurityErrorHandler`가 같은 핸들러로 넘긴다
 - 새 오류는 `ErrorCode`에 상태와 사용자용 문장을 함께 추가한다
