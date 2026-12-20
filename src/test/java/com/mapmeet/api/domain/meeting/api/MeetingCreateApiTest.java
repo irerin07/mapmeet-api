@@ -208,6 +208,33 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
 	}
 
+	@Test
+	void 진행_중인_모임이_이미_3개면_409_ACTIVE_MEETING_LIMIT() throws Exception {
+		Member host = fixtures.member();
+		fixtures.meeting(host);
+		fixtures.meeting(host);
+		fixtures.meeting(host);
+
+		create(host, body(fixtures.place(), fixtures.category("FOOD"))).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("ACTIVE_MEETING_LIMIT"));
+	}
+
+	@Test
+	void 체크인_마감이_지난_모임은_진행_중으로_세지_않아_새로_열_수_있다() throws Exception {
+		Member host = fixtures.member();
+		fixtures.meeting(host);
+		fixtures.meeting(host);
+		LocalDateTime pastMeetAt = clock.now().minusHours(2); // 체크인 마감 = 집합 40분 뒤 = 1시간
+																// 20분 전
+		fixtures.meeting(host,
+				(m) -> m.meetAt(pastMeetAt)
+					.cancelDeadlineAt(pastMeetAt.minusHours(2))
+					.checkinStartAt(pastMeetAt.minusMinutes(20))
+					.checkinEndAt(pastMeetAt.plusMinutes(40)));
+
+		create(host, body(fixtures.place(), fixtures.category("FOOD"))).andExpect(status().isCreated());
+	}
+
 	/** 모든 검사를 통과하는 요청 본문. 테스트마다 필요한 칸만 바꾼다 */
 	private static Map<String, Object> body(Place place, Category category) {
 		Map<String, Object> body = new LinkedHashMap<>();

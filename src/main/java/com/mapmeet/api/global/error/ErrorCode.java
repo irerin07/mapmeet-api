@@ -31,7 +31,8 @@ public enum ErrorCode {
 	MEET_AT_TOO_FAR(HttpStatus.BAD_REQUEST, "모임은 오늘부터 2개월 뒤 날짜까지 열 수 있습니다."),
 	HOST_NOT_ELIGIBLE(HttpStatus.BAD_REQUEST, "방장도 모임의 성별·연령대 조건에 맞아야 합니다. 참가 조건을 다시 정해 주세요."),
 	MEMBER_RESTRICTED(HttpStatus.FORBIDDEN, "이용 제한 기간에는 모임에 참가하거나 모임을 열 수 없습니다."),
-	CREATE_RESTRICTED(HttpStatus.FORBIDDEN, "모임 개설 제한 기간에는 모임을 열 수 없습니다.");
+	CREATE_RESTRICTED(HttpStatus.FORBIDDEN, "모임 개설 제한 기간에는 모임을 열 수 없습니다."),
+	ACTIVE_MEETING_LIMIT(HttpStatus.CONFLICT, "진행 중인 모임은 3개까지 열 수 있습니다.");
 
 	private final HttpStatus status;
 

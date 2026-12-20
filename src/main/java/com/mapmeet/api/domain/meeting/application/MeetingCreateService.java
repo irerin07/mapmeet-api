@@ -27,6 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class MeetingCreateService {
 
+	/** 한 회원이 동시에 진행할 수 있는 모임 수 (모집중·마감이면서 체크인 마감 전) */
+	private static final int MAX_ACTIVE_HOSTED_MEETINGS = 3;
+
 	private final Clock clock;
 
 	private final MemberRepository memberRepository;
@@ -84,6 +87,10 @@ public class MeetingCreateService {
 
 		if (host.isCreateRestrictedAt(now)) {
 			throw new ApiException(ErrorCode.CREATE_RESTRICTED);
+		}
+
+		if (this.meetingRepository.countActiveHostedMeetings(host.getId(), now) >= MAX_ACTIVE_HOSTED_MEETINGS) {
+			throw new ApiException(ErrorCode.ACTIVE_MEETING_LIMIT);
 		}
 	}
 
