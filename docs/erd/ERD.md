@@ -218,6 +218,8 @@ erDiagram
 | 상가정보 분기 재적재 | `place(source, source_id)` UNIQUE, `active` | upsert. 원본에서 사라진 장소는 삭제하지 않고 `active = FALSE` |
 | 비회원 지역별 모임 수 | `place.sigungu_code` | 시군구 단위 집계 |
 | 진행 중 모임 1인당 3개 | `meeting(host_id, status)` 인덱스 | 생성 시 `member` 행을 `FOR UPDATE`로 잠근 뒤 RECRUITING·FULL이면서 `checkin_end_at > 지금`인 모임 수를 확인(`MeetingRepository.countActiveHostedMeetings`). 방장이 종료를 누르지 않아 자동 종료(48시간)를 기다리는 모임은 세지 않음. 인덱스에 `checkin_end_at`을 더할지는 모임 생성 기능 때 판단 |
+| 모임 제목 | `meeting.title` VARCHAR(100) NOT NULL | 필수, 30자까지 (2026-12-20 결정). 길이는 요청 검사에서 막고, 컬럼은 여유를 둠 |
+| 정원 범위 | `meeting.capacity`, `ck_meeting_capacity` | 방장이 정함(방장 포함). 2~999명 또는 '제한 없음'(2026-12-20 결정). 제한 없는 모임은 마감(FULL)이 되지 않음. **스키마 미반영**: 지금은 TINYINT(최대 255)에 NOT NULL이라 모임 생성 기능 때 마이그레이션 필요(`docs/backlog.md`) |
 | 정원(방장 포함) 동시성 | `meeting.approved_count` | `UPDATE meeting SET approved_count = approved_count + 1 WHERE id = ? AND approved_count < capacity`. 영향 행이 0이면 정원 초과. 방장은 생성 시 HOST 참가 행과 함께 1로 시작 |
 | 신청 마감 = 취소 기한 | `meeting.cancel_deadline_at` | 마감이 지나면 신청을 거부하고, 스케줄러가 REQUESTED 상태를 REJECTED로 바꿈(`auto_rejected = TRUE`). 신청 마감은 모임 상태로 저장하지 않음: 마감 뒤에도 RECRUITING·FULL 그대로이고, 화면의 '신청 마감'과 모집 중 모임 조회는 `cancel_deadline_at > 지금`으로 판단(`Meeting.isApplicationClosed`) |
 | 늦은 취소 | `participation.late_cancel`, `penalty_event(LATE_CANCEL)` | 기한 뒤 취소하면 두 곳에 기록 |
@@ -227,7 +229,7 @@ erDiagram
 | 위치 확인 | `participation.checkin_distance_m` | 좌표 원본 대신 거리만 남겨 위치정보 보관 부담을 줄임 |
 | 노쇼 판정 | `checkin_end_at`, `attendance_judged_at` | 스케줄러가 마감된 모임을 처리하고 완료 시각을 기록해 중복 실행을 막음. 방장 미체크인이면 방장만 HOST_NO_SHOW. 그 모임의 승인된 참가자는 `attendance = HOST_ABSENT`(방장 불참, Flyway V7)로 기록하고 참석 횟수·노쇼 어디에도 세지 않음 |
 | 이의 제기 | `report(type = ATTENDANCE_APPEAL)` | 접수하면 `attendance = APPEALING`. 인정하면 `CORRECTED`로 바꾸고 `penalty_event`·`sanction`에 `revoked_at`. 기한(마감 후 48시간)은 애플리케이션에서 검증. 방장 이의가 인정돼도 `HOST_ABSENT` 참가자는 그대로이고, 실제로 온 참가자는 각자 이 이의로 `CORRECTED`가 됨 |
-| 단계 제재 | `penalty_event` → `sanction` | 최근 90일, `revoked_at IS NULL`, 노쇼 + 방장 노쇼 + 취소 이의 인정(`HOST_CANCEL`) + ⌊늦은 취소 ÷ 3⌋ 횟수로 단계를 정함. 제한 종료 시각은 `member.restricted_until`에 캐시 |
+| 단계 제재 | `penalty_event` → `sanction` | 최근 90일, `revoked_at IS NULL`, 노쇼 + 방장 노쇼 + 취소 이의 인정(`HOST_CANCEL`) + ⌊늦은 취소 ÷ 3⌋ 횟수로 단계를 정함. 제한 종료 시각은 `member.restricted_until`에 캐시. 4회 이상이면 그때마다 30일 제한, 5회째부터는 30일 제한과 함께 영구 정지 후보로 운영자 검토 건을 만듦(2026-12-20 결정, 검토 건의 스키마는 미정: `docs/backlog.md`) |
 | 방장 1명 | `participation.host_meeting_id` UNIQUE, `ck_participation_host` | 모임당 HOST 행 1개. HOST 행은 APPROVED·CANCELED만 가능 |
 | 방장 취소 과반수 동의 | `cancel_request`, `cancel_vote`, `uk_cancel_request_pending` | 모임당 진행 중(PENDING) 요청은 1개, 1인 1표. 동의 = 명시적 동의 + 2시간 무응답. 동의가 `eligible_count`의 과반이 되면 즉시 승인. 반대가 과반이 되면 즉시 거절 |
 | 자동 종료 | `meeting.meet_at` | 스케줄러가 `meet_at + 48시간`이 지난 진행 중 모임을 ENDED로 바꿈 |
@@ -271,9 +273,7 @@ Docker의 MySQL 8 컨테이너에 [schema.sql](schema.sql)을 적용했습니다
 
 기획서에 없어서 제가 정한 것들입니다. 바꾸셔도 테이블 구조는 거의 그대로입니다.
 
-1. **모임 제목(`title`)을 추가했습니다.** 기획서의 모임 정보 항목에는 없지만, 목록과 핀 팝업에 보여 줄 짧은 이름이 필요합니다.
-2. **노쇼 4회째부터는 30일 제한을 다시 적용합니다.** 기획서의 단계 제재가 3회까지만 정해져 있어서입니다.
-3. **방장 노쇼는 별도 유형(HOST_NO_SHOW)으로 기록합니다.** 제재 횟수에는 참가자 노쇼와 똑같이 셉니다.
+1. **방장 노쇼는 별도 유형(HOST_NO_SHOW)으로 기록합니다.** 제재 횟수에는 참가자 노쇼와 똑같이 셉니다.
 
 ## 남은 미정 사항이 걸리는 곳
 
