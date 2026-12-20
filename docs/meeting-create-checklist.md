@@ -20,7 +20,7 @@
 - [x] C16. [API] 없는 장소·숨긴 장소는 404 `PLACE_NOT_FOUND`, 없는 카테고리·쓰지 않는 카테고리는 404 `CATEGORY_NOT_FOUND`
 - [x] C17. [API] 시간 규칙 위반: 신청 마감이 지났으면 400 `APPLICATION_DEADLINE_PASSED`, 2개월 넘으면 400 `MEET_AT_TOO_FAR`
 - [x] C18. [API] 방장이 조건에 맞지 않으면 400 `HOST_NOT_ELIGIBLE`
-- [ ] C19. [API] 참가 제한 중이면 403 `MEMBER_RESTRICTED`, 개설 제한 중이면 403 `CREATE_RESTRICTED`, 영구 정지면 403 `BANNED_MEMBER`
+- [x] C19. [API] 참가 제한 중이면 403 `MEMBER_RESTRICTED`, 개설 제한 중이면 403 `CREATE_RESTRICTED`, 영구 정지면 403 `BANNED_MEMBER`, 탈퇴 회원의 남은 토큰이면 401
 - [ ] C20. [API] 진행 중 모임이 3개면 409 `ACTIVE_MEETING_LIMIT`, 체크인 마감이 지난 모임은 세지 않는다
 - [ ] C21. [시나리오] 진행 중 모임이 2개인 회원이 동시에 모임 3개를 만들면 1개만 생긴다
 - [ ] C22. 문서: `docs/api.md`, ERD 규칙 표, 백로그 정리

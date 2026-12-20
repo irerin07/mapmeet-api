@@ -1,7 +1,6 @@
 package com.mapmeet.api.domain.meeting.application;
 
 import java.time.Clock;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import com.mapmeet.api.domain.category.domain.Category;
@@ -12,6 +11,7 @@ import com.mapmeet.api.domain.meeting.domain.Participation;
 import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
 import com.mapmeet.api.domain.meeting.repository.ParticipationRepository;
 import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.domain.member.domain.MemberStatus;
 import com.mapmeet.api.domain.member.repository.MemberRepository;
 import com.mapmeet.api.domain.place.domain.Place;
 import com.mapmeet.api.domain.place.repository.PlaceRepository;
@@ -41,8 +41,12 @@ public class MeetingCreateService {
 
 	@Transactional
 	public long create(MeetingCreateCommand command) {
-		Member host = this.memberRepository.findById(command.hostId()).orElseThrow();
-		if (!command.condition().allows(host.getGender(), host.getBirthDate(), LocalDate.now(this.clock))) {
+		LocalDateTime now = LocalDateTime.now(this.clock);
+		Member host = this.memberRepository.findById(command.hostId())
+			.filter((member) -> member.getStatus() != MemberStatus.WITHDRAWN)
+			.orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+		checkCanCreate(host, now);
+		if (!command.condition().allows(host.getGender(), host.getBirthDate(), now.toLocalDate())) {
 			throw new ApiException(ErrorCode.HOST_NOT_ELIGIBLE);
 		}
 
@@ -50,7 +54,6 @@ public class MeetingCreateService {
 			.orElseThrow(() -> new ApiException(ErrorCode.PLACE_NOT_FOUND));
 		Category category = this.categoryRepository.findByIdAndActiveTrue(command.categoryId())
 			.orElseThrow(() -> new ApiException(ErrorCode.CATEGORY_NOT_FOUND));
-		LocalDateTime now = LocalDateTime.now(this.clock);
 		MeetingSchedule schedule = MeetingSchedule.of(command.meetAt(), command.deadlineHoursBefore(),
 				command.checkinStartMinutesBefore(), command.checkinEndMinutesAfter());
 		if (schedule.isDeadlinePassedAt(now)) {
@@ -67,6 +70,21 @@ public class MeetingCreateService {
 		this.meetingRepository.save(meeting);
 		this.participationRepository.save(Participation.host(meeting));
 		return meeting.getId();
+	}
+
+	/** 영구 정지, 참가 제한(7일·30일, 참가와 개설을 모두 막음), 개설 제한(과도한 생성·취소) 중이면 열 수 없다 */
+	private void checkCanCreate(Member host, LocalDateTime now) {
+		if (host.getStatus() == MemberStatus.BANNED) {
+			throw new ApiException(ErrorCode.BANNED_MEMBER);
+		}
+
+		if (host.isRestrictedAt(now)) {
+			throw new ApiException(ErrorCode.MEMBER_RESTRICTED);
+		}
+
+		if (host.isCreateRestrictedAt(now)) {
+			throw new ApiException(ErrorCode.CREATE_RESTRICTED);
+		}
 	}
 
 }

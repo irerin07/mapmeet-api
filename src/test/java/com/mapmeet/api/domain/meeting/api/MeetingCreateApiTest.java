@@ -170,6 +170,44 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.error.code").value("HOST_NOT_ELIGIBLE"));
 	}
 
+	@Test
+	void 참가_제한_중이면_개설도_막혀_403_MEMBER_RESTRICTED() throws Exception {
+		Member host = fixtures.member();
+		this.jdbcTemplate.update("update member set restricted_until = ? where id = ?", clock.now().plusDays(7),
+				host.getId());
+
+		create(host, body(fixtures.place(), fixtures.category("FOOD"))).andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("MEMBER_RESTRICTED"));
+	}
+
+	@Test
+	void 개설_제한_중이면_403_CREATE_RESTRICTED() throws Exception {
+		Member host = fixtures.member();
+		this.jdbcTemplate.update("update member set create_restricted_until = ? where id = ?",
+				clock.now().plusHours(24), host.getId());
+
+		create(host, body(fixtures.place(), fixtures.category("FOOD"))).andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("CREATE_RESTRICTED"));
+	}
+
+	@Test
+	void 영구_정지된_회원은_403_BANNED_MEMBER() throws Exception {
+		Member host = fixtures.member();
+		this.jdbcTemplate.update("update member set status = 'BANNED' where id = ?", host.getId());
+
+		create(host, body(fixtures.place(), fixtures.category("FOOD"))).andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("BANNED_MEMBER"));
+	}
+
+	@Test
+	void 탈퇴한_회원의_남은_토큰이면_401_UNAUTHORIZED() throws Exception {
+		Member host = fixtures.member();
+		this.jdbcTemplate.update("call withdraw_member(?, ?)", host.getId(), clock.now());
+
+		create(host, body(fixtures.place(), fixtures.category("FOOD"))).andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+	}
+
 	/** 모든 검사를 통과하는 요청 본문. 테스트마다 필요한 칸만 바꾼다 */
 	private static Map<String, Object> body(Place place, Category category) {
 		Map<String, Object> body = new LinkedHashMap<>();

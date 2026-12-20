@@ -29,7 +29,9 @@ public enum ErrorCode {
 	CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "카테고리를 찾을 수 없습니다. 카테고리를 다시 골라 주세요."),
 	APPLICATION_DEADLINE_PASSED(HttpStatus.BAD_REQUEST, "신청 마감 시각이 이미 지났습니다. 집합 시간이나 신청 마감을 다시 정해 주세요."),
 	MEET_AT_TOO_FAR(HttpStatus.BAD_REQUEST, "모임은 오늘부터 2개월 뒤 날짜까지 열 수 있습니다."),
-	HOST_NOT_ELIGIBLE(HttpStatus.BAD_REQUEST, "방장도 모임의 성별·연령대 조건에 맞아야 합니다. 참가 조건을 다시 정해 주세요.");
+	HOST_NOT_ELIGIBLE(HttpStatus.BAD_REQUEST, "방장도 모임의 성별·연령대 조건에 맞아야 합니다. 참가 조건을 다시 정해 주세요."),
+	MEMBER_RESTRICTED(HttpStatus.FORBIDDEN, "이용 제한 기간에는 모임에 참가하거나 모임을 열 수 없습니다."),
+	CREATE_RESTRICTED(HttpStatus.FORBIDDEN, "모임 개설 제한 기간에는 모임을 열 수 없습니다.");
 
 	private final HttpStatus status;
 
