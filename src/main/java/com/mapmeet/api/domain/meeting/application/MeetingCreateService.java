@@ -1,5 +1,8 @@
 package com.mapmeet.api.domain.meeting.application;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
+
 import com.mapmeet.api.domain.category.domain.Category;
 import com.mapmeet.api.domain.category.repository.CategoryRepository;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
@@ -23,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class MeetingCreateService {
 
+	private final Clock clock;
+
 	private final MemberRepository memberRepository;
 
 	private final PlaceRepository placeRepository;
@@ -40,8 +45,16 @@ public class MeetingCreateService {
 			.orElseThrow(() -> new ApiException(ErrorCode.PLACE_NOT_FOUND));
 		Category category = this.categoryRepository.findByIdAndActiveTrue(command.categoryId())
 			.orElseThrow(() -> new ApiException(ErrorCode.CATEGORY_NOT_FOUND));
+		LocalDateTime now = LocalDateTime.now(this.clock);
 		MeetingSchedule schedule = MeetingSchedule.of(command.meetAt(), command.deadlineHoursBefore(),
 				command.checkinStartMinutesBefore(), command.checkinEndMinutesAfter());
+		if (schedule.isDeadlinePassedAt(now)) {
+			throw new ApiException(ErrorCode.APPLICATION_DEADLINE_PASSED);
+		}
+
+		if (schedule.isTooFarFrom(now.toLocalDate())) {
+			throw new ApiException(ErrorCode.MEET_AT_TOO_FAR);
+		}
 
 		Meeting meeting = Meeting.open(host, place, category, command.title(), command.description(), schedule,
 				command.capacity(), command.joinType(), command.condition(), command.kakaoMapUrl());

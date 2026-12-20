@@ -26,7 +26,9 @@ public enum ErrorCode {
 	INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "로그인이 만료되었습니다. 다시 로그인해 주세요."),
 	MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "본인인증한 정보로 가입한 회원이 없습니다."),
 	PLACE_NOT_FOUND(HttpStatus.NOT_FOUND, "장소를 찾을 수 없습니다. 장소를 다시 골라 주세요."),
-	CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "카테고리를 찾을 수 없습니다. 카테고리를 다시 골라 주세요.");
+	CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "카테고리를 찾을 수 없습니다. 카테고리를 다시 골라 주세요."),
+	APPLICATION_DEADLINE_PASSED(HttpStatus.BAD_REQUEST, "신청 마감 시각이 이미 지났습니다. 집합 시간이나 신청 마감을 다시 정해 주세요."),
+	MEET_AT_TOO_FAR(HttpStatus.BAD_REQUEST, "모임은 오늘부터 2개월 뒤 날짜까지 열 수 있습니다.");
 
 	private final HttpStatus status;
 

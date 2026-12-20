@@ -137,6 +137,28 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 		}
 	}
 
+	@Test
+	void 신청_마감_시각이_이미_지났으면_400_APPLICATION_DEADLINE_PASSED() throws Exception {
+		Member host = fixtures.member();
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+		body.put("meetAt", LocalDateTime.of(2027, 1, 4, 11, 0).toString()); // 마감 = 09:00,
+																			// 지금 10:00
+
+		create(host, body).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("APPLICATION_DEADLINE_PASSED"));
+	}
+
+	@Test
+	void 집합_날짜가_2개월_뒤_날짜를_넘으면_400_MEET_AT_TOO_FAR() throws Exception {
+		Member host = fixtures.member();
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+		body.put("meetAt", LocalDateTime.of(2027, 3, 5, 19, 0).toString()); // 오늘 1/4 +
+																			// 2개월 = 3/4
+
+		create(host, body).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("MEET_AT_TOO_FAR"));
+	}
+
 	/** 모든 검사를 통과하는 요청 본문. 테스트마다 필요한 칸만 바꾼다 */
 	private static Map<String, Object> body(Place place, Category category) {
 		Map<String, Object> body = new LinkedHashMap<>();
