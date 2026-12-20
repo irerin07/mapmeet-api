@@ -45,7 +45,7 @@ public class MeetingCreateService {
 	@Transactional
 	public long create(MeetingCreateCommand command) {
 		LocalDateTime now = LocalDateTime.now(this.clock);
-		Member host = this.memberRepository.findById(command.hostId())
+		Member host = this.memberRepository.findByIdForUpdate(command.hostId())
 			.filter((member) -> member.getStatus() != MemberStatus.WITHDRAWN)
 			.orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
 		checkCanCreate(host, now);
