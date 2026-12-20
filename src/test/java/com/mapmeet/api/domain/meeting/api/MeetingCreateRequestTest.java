@@ -185,6 +185,41 @@ class MeetingCreateRequestTest {
 				"checkinEndMinutesAfter");
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = { "https://place.map.kakao.com/12345678", "https://kko.to/AbCdEf" })
+	void 카카오맵_링크는_카카오맵_주소면_통과한다(String url) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.kakaoMapUrl = url;
+
+		assertThat(violatedFields(draft)).isEmpty();
+	}
+
+	@Test
+	void 카카오맵_링크는_비워도_된다() {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.kakaoMapUrl = null;
+
+		assertThat(violatedFields(draft)).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "http://place.map.kakao.com/1", "https://naver.me/abc",
+			"https://evil.example/https://kko.to/a", "https://kko.to/" })
+	void 카카오맵_주소가_아니면_거부한다(String url) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.kakaoMapUrl = url;
+
+		assertThat(violatedFields(draft)).containsExactly("kakaoMapUrl");
+	}
+
+	@Test
+	void 카카오맵_링크가_500자를_넘으면_거부한다() {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.kakaoMapUrl = "https://kko.to/" + "a".repeat(486);
+
+		assertThat(violatedFields(draft)).containsExactly("kakaoMapUrl");
+	}
+
 	@Test
 	void 장소_카테고리_집합_시각_참가_방식_성별_조건이_없으면_거부한다() {
 		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
