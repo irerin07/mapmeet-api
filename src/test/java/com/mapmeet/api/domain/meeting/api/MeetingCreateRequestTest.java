@@ -1,0 +1,85 @@
+package com.mapmeet.api.domain.meeting.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** 모임 개설 요청의 입력 형식. 지금 시각이 필요한 규칙(신청 마감, 2개월)은 도메인에서 검사한다 */
+class MeetingCreateRequestTest {
+
+	private static ValidatorFactory factory;
+
+	private static Validator validator;
+
+	@BeforeAll
+	static void setUp() {
+		factory = Validation.buildDefaultValidatorFactory();
+		validator = factory.getValidator();
+	}
+
+	@AfterAll
+	static void tearDown() {
+		factory.close();
+	}
+
+	@Test
+	void 기본_요청은_통과한다() {
+		assertThat(violatedFields(new MeetingCreateRequestDraft())).isEmpty();
+	}
+
+	@Test
+	void 제목은_30자까지_쓸_수_있다() {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.title = "가".repeat(30);
+
+		assertThat(violatedFields(draft)).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "", "   " })
+	void 제목이_비어_있으면_거부한다(String title) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.title = title;
+
+		assertThat(violatedFields(draft)).containsExactly("title");
+	}
+
+	@Test
+	void 제목이_31자면_거부한다() {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.title = "가".repeat(31);
+
+		assertThat(violatedFields(draft)).containsExactly("title");
+	}
+
+	@Test
+	void 장소_카테고리_집합_시각_참가_방식_성별_조건이_없으면_거부한다() {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.placeId = null;
+		draft.categoryId = null;
+		draft.meetAt = null;
+		draft.joinType = null;
+		draft.genderCondition = null;
+
+		assertThat(violatedFields(draft)).containsExactlyInAnyOrder("placeId", "categoryId", "meetAt", "joinType",
+				"genderCondition");
+	}
+
+	private static Set<String> violatedFields(MeetingCreateRequestDraft draft) {
+		return validator.validate(draft.build())
+			.stream()
+			.map((violation) -> violation.getPropertyPath().toString())
+			.collect(Collectors.toSet());
+	}
+
+}
