@@ -72,6 +72,27 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 		assertThat(fixtures.find(Meeting.class, meetingIdOf(result)).getCapacity()).isNull();
 	}
 
+	@Test
+	void 로그인하지_않으면_401() throws Exception {
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+
+		this.mockMvc.perform(post("/api/meetings").contentType(MediaType.APPLICATION_JSON).content(json(body)))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+	}
+
+	@Test
+	void 입력값_오류는_400_VALIDATION_FAILED로_칸별_오류를_알린다() throws Exception {
+		Member host = fixtures.member();
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+		body.put("title", "");
+
+		create(host, body).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+			.andExpect(jsonPath("$.error.fieldErrors[0].field").value("title"));
+		assertThat(this.jdbcTemplate.queryForObject("select count(*) from meeting", Long.class)).isZero();
+	}
+
 	/** 모든 검사를 통과하는 요청 본문. 테스트마다 필요한 칸만 바꾼다 */
 	private static Map<String, Object> body(Place place, Category category) {
 		Map<String, Object> body = new LinkedHashMap<>();
