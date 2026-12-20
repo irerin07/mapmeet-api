@@ -117,8 +117,8 @@ erDiagram
         BIGINT category_id FK
         VARCHAR title
         DATETIME meet_at
-        TINYINT capacity
-        TINYINT approved_count
+        SMALLINT capacity
+        SMALLINT approved_count
         ENUM join_type
         ENUM gender_condition
         SET age_bands
@@ -221,8 +221,8 @@ erDiagram
 | 모임 제목 | `meeting.title` VARCHAR(100) NOT NULL | 필수, 30자까지 (2026-12-20 결정). 길이는 요청 검사에서 막고, 컬럼은 여유를 둠 |
 | 모임 개설 시간 범위 | `cancel_deadline_at`, `checkin_start_at`, `checkin_end_at`, `meet_at` | 2026-12-20 결정. 방장이 신청 마감을 집합 1~24시간 전(정수 시간)으로 정함. 체크인은 집합 0~60분 전부터 10~60분 뒤까지, 10분 단위. 신청 마감 시각이 지금보다 뒤여야 하고, 집합 날짜는 오늘 + 2개월 날짜까지(달 끝은 그 달 마지막 날, 예: 12/31 → 2/28). 애플리케이션에서 검사 |
 | 방장의 참가 조건 | `gender_condition`, `age_bands` | 2026-12-20 결정. 방장도 자기 모임의 성별·연령 조건에 맞아야 개설 가능. 조건 없음(ANY, 연령대 비움)도 가능 |
-| 정원 범위 | `meeting.capacity`, `ck_meeting_capacity` | 방장이 정함(방장 포함). 2~999명 또는 '제한 없음'(2026-12-20 결정). 제한 없는 모임은 마감(FULL)이 되지 않음. **스키마 미반영**: 지금은 TINYINT(최대 255)에 NOT NULL이라 모임 생성 기능 때 마이그레이션 필요(`docs/backlog.md`) |
-| 정원(방장 포함) 동시성 | `meeting.approved_count` | `UPDATE meeting SET approved_count = approved_count + 1 WHERE id = ? AND approved_count < capacity`. 영향 행이 0이면 정원 초과. 방장은 생성 시 HOST 참가 행과 함께 1로 시작 |
+| 정원 범위 | `meeting.capacity`, `ck_meeting_capacity` | 방장이 정함(방장 포함). 2~999명 또는 '제한 없음'(2026-12-20 결정). 제한 없는 모임은 마감(FULL)이 되지 않음. 제한 없음은 `capacity = NULL`, 두 컬럼은 SMALLINT UNSIGNED이고 `ck_meeting_capacity`가 `capacity IS NULL OR capacity BETWEEN 2 AND 999`를 지킴 (Flyway V8) |
+| 정원(방장 포함) 동시성 | `meeting.approved_count` | `UPDATE meeting SET approved_count = approved_count + 1 WHERE id = ? AND (capacity IS NULL OR approved_count < capacity)`. 영향 행이 0이면 정원 초과. 방장은 생성 시 HOST 참가 행과 함께 1로 시작 |
 | 신청 마감 = 취소 기한 | `meeting.cancel_deadline_at` | 마감이 지나면 신청을 거부하고, 스케줄러가 REQUESTED 상태를 REJECTED로 바꿈(`auto_rejected = TRUE`). 신청 마감은 모임 상태로 저장하지 않음: 마감 뒤에도 RECRUITING·FULL 그대로이고, 화면의 '신청 마감'과 모집 중 모임 조회는 `cancel_deadline_at > 지금`으로 판단(`Meeting.isApplicationClosed`) |
 | 늦은 취소 | `participation.late_cancel`, `penalty_event(LATE_CANCEL)` | 기한 뒤 취소하면 두 곳에 기록 |
 | 모임 수정 범위 | 스키마 제약 없음 | 승인 참가자가 있으면 서비스 계층에서 `description`, `capacity`(≥ `approved_count`)만 수정 허용 |

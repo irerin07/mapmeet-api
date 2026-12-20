@@ -61,10 +61,11 @@ public class Meeting extends BaseTimeEntity {
 	@Column(name = "meet_at", nullable = false)
 	private LocalDateTime meetAt;
 
-	@Column(nullable = false, columnDefinition = "tinyint unsigned")
-	private int capacity;
+	/** 방장 포함 2~999명. null이면 제한 없음 (마감되지 않는다) */
+	@Column(columnDefinition = "smallint unsigned")
+	private Integer capacity;
 
-	@Column(name = "approved_count", nullable = false, columnDefinition = "tinyint unsigned")
+	@Column(name = "approved_count", nullable = false, columnDefinition = "smallint unsigned")
 	private int approvedCount;
 
 	@Enumerated(EnumType.STRING)
@@ -116,7 +117,7 @@ public class Meeting extends BaseTimeEntity {
 
 	@Builder
 	private Meeting(Member host, Place place, Category category, String title, String description, LocalDateTime meetAt,
-			int capacity, JoinType joinType, GenderCondition genderCondition, Set<AgeBand> ageBands,
+			Integer capacity, JoinType joinType, GenderCondition genderCondition, Set<AgeBand> ageBands,
 			LocalDateTime cancelDeadlineAt, LocalDateTime checkinStartAt, LocalDateTime checkinEndAt,
 			String kakaoMapUrl) {
 		this.host = host;
