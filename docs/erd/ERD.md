@@ -223,7 +223,7 @@ erDiagram
 | 같은 장소 모임 묶기 | `meeting.place_id` | 지도 핀 = 진행 중 모임이 있는 `place` |
 | 지도 영역 조회 | `place.location` SPATIAL | `MBRContains(영역, location)`과 보이는 `meeting`을 조인(`MeetingRepository.findPlacePins`). 장소 핀은 위도·경도 폭이 각각 0.3도까지인 영역만(`MapArea.fitsPlacePins`, 넘으면 400 `MAP_AREA_TOO_LARGE`). 좌표는 소수 7자리로 반올림 |
 | 지도에 보이는 모임 | `meeting(status, checkin_end_at, cancel_deadline_at)` | 항상 숨김: 취소·종료, `checkin_end_at <= 지금`, 숨긴 장소(`place.active = FALSE`). '신청 가능만'(기본)이면 RECRUITING이면서 `cancel_deadline_at > 지금`만. 핀·장소 목록·시군구 묶음이 같은 SQL 조각(`MeetingRepository.VISIBLE_MEETING`)을 쓴다 (2026-12-21 지도에서 모임 찾기) |
-| 지도 축소 시 시군구 묶음 | `district` (Flyway V10, V11에서 `sigungu`→`district`로 이름 변경), `place.district_code` | 시군구마다 이름·보이는 모임 수·모임이 있는 장소들의 평균 위치. 시군구 표는 법정동코드 전체자료(code.go.kr, 2026-11-25)의 현존 시군구 269행. `place.district_code`에 FK를 걸지 않아, 코드가 없거나 폐지된 옛 코드인 장소는 묶음에서만 빠진다 |
+| 지도 축소 시 시군구 묶음 | `district` (Flyway V10, V11에서 `sigungu`→`district`로 이름 변경), `place.district_code` | 시군구마다 이름·보이는 모임 수·모임이 있는 장소들의 평균 위치. 시군구 표는 법정동코드 전체자료(code.go.kr, 2026-11-25)의 현존 시군구 269행에서 구가 있는 시 13개를 뺀 256행(V12). 묶음은 가장 작은 시군구 단위다. `place.district_code`에 FK를 걸지 않아, 코드가 없거나 폐지된 옛 코드인 장소는 묶음에서만 빠진다 |
 | 장소 검색 | `place.name` FULLTEXT(ngram) | 한글 부분 일치 |
 | 상가정보 분기 재적재 | `place(source, source_id)` UNIQUE, `active` | upsert. 원본에서 사라진 장소는 삭제하지 않고 `active = FALSE` |
 | 비회원 지역별 모임 수 | `place.district_code`, `district` | 시군구 단위 집계 (회원용 시군구 묶음 쿼리를 다시 쓸 수 있다) |

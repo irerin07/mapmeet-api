@@ -437,7 +437,7 @@ INSERT INTO category (code, name, sort_order) VALUES
     ('TALK',   '대화', 3),
     ('ETC',    '기타', 4);
 
--- 시군구 표 (Flyway V10에서 sigungu로 만들고 V11에서 district로 이름 변경). 데이터는 V10__sigungu.sql에 있다 (법정동코드 전체자료의 현존 시군구)
+-- 시군구 표 (Flyway V10에서 sigungu로 만들고 V11에서 district로 이름 변경). 데이터는 V10__sigungu.sql(269행)에서 V12가 구가 있는 시 13행을 뺀 256행 (법정동코드 전체자료의 현존 시군구)
 CREATE TABLE district (
     code       CHAR(5)      NOT NULL COMMENT '법정동코드 앞 5자리',
     province_name VARCHAR(20)  NOT NULL COMMENT '시도 이름 (예: 서울특별시)',
