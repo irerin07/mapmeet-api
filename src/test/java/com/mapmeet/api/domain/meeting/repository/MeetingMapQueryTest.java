@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import java.util.List;
 
 import com.mapmeet.api.domain.meeting.domain.MapArea;
+import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.place.domain.Place;
 import com.mapmeet.api.support.RepositoryTestSupport;
@@ -52,6 +53,43 @@ class MeetingMapQueryTest extends RepositoryTestSupport {
 		fixtures.meeting(fixtures.member(), (m) -> m.place(east));
 
 		assertThat(this.meetingRepository.findPlacePins(CITY_HALL, clock.now(), false)).isEmpty();
+	}
+
+	@Test
+	void 취소되거나_종료된_모임은_세지_않는다() {
+		Place place = fixtures.place(37.5665, 126.9780);
+		Meeting ended = fixtures.meeting(fixtures.member(), (m) -> m.place(place));
+		Meeting canceled = fixtures.meeting(fixtures.member(), (m) -> m.place(place));
+		fixtures.meeting(fixtures.member(), (m) -> m.place(place));
+		em.createNativeQuery("update meeting set status = 'ENDED', ended_at = :now where id = :id")
+			.setParameter("now", clock.now())
+			.setParameter("id", ended.getId())
+			.executeUpdate();
+		em.createNativeQuery(
+				"update meeting set status = 'CANCELED', cancel_type = 'NO_PARTICIPANTS', canceled_at = :now where id = :id")
+			.setParameter("now", clock.now())
+			.setParameter("id", canceled.getId())
+			.executeUpdate();
+
+		assertThat(this.meetingRepository.findPlacePins(CITY_HALL, clock.now(), false))
+			.extracting(PlacePinRow::getMeetingCount)
+			.containsExactly(1L);
+	}
+
+	@Test
+	void 체크인_마감_1분_전_모임은_센다() {
+		Meeting meeting = fixtures.meeting(fixtures.member(), (m) -> m.place(fixtures.place(37.5665, 126.9780)));
+
+		assertThat(this.meetingRepository.findPlacePins(CITY_HALL, meeting.getCheckinEndAt().minusMinutes(1), false))
+			.extracting(PlacePinRow::getMeetingCount)
+			.containsExactly(1L);
+	}
+
+	@Test
+	void 체크인_마감_시각이_된_모임은_세지_않는다() {
+		Meeting meeting = fixtures.meeting(fixtures.member(), (m) -> m.place(fixtures.place(37.5665, 126.9780)));
+
+		assertThat(this.meetingRepository.findPlacePins(CITY_HALL, meeting.getCheckinEndAt(), false)).isEmpty();
 	}
 
 	@Test

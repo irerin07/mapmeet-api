@@ -53,6 +53,8 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 			join meeting m on m.place_id = p.id
 			where MBRContains(ST_GeomFromText(:envelope, 4326), p.location)
 			  and p.active
+			  and m.status in ('RECRUITING', 'FULL')
+			  and m.checkin_end_at > :now
 			group by p.id
 			""")
 	List<PlacePinRow> findPlacePins(@Param("envelope") String envelope, @Param("now") LocalDateTime now,
