@@ -442,5 +442,7 @@ CREATE TABLE district (
     code       CHAR(5)      NOT NULL COMMENT '법정동코드 앞 5자리',
     province_name VARCHAR(20)  NOT NULL COMMENT '시도 이름 (예: 서울특별시)',
     name       VARCHAR(50)  NOT NULL COMMENT '시도를 뺀 시군구 이름 (예: 종로구, 수원시 장안구). 세종은 세종특별자치시',
+    latitude   DOUBLE       NULL     COMMENT '대표 위치 위도 (V13, 경계 안의 점, 없으면 묶음 조회가 장소 평균을 쓴다)',
+    longitude  DOUBLE       NULL     COMMENT '대표 위치 경도 (V13)',
     PRIMARY KEY (code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

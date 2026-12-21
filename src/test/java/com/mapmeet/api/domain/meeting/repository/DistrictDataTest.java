@@ -46,4 +46,37 @@ class DistrictDataTest extends RepositoryTestSupport {
 					"50130 제주특별자치도 서귀포시", "51110 강원특별자치도 춘천시", "52113 전북특별자치도 전주시 덕진구");
 	}
 
+	@Test
+	void 대표_위치가_없는_시군구는_공식_경계_자료가_아직_없는_새_구_6개뿐이다() {
+		@SuppressWarnings("unchecked")
+		List<Object> codes = em
+			.createNativeQuery("select code from district where latitude is null or longitude is null order by code")
+			.getResultList();
+
+		assertThat(codes).containsExactly("28275", "28290", "41591", "41593", "41595", "41597");
+	}
+
+	@Test
+	void 대표_위치는_모두_한국_안이다() {
+		Number outside = (Number) em.createNativeQuery("""
+				select count(*) from district
+				where latitude not between 33 and 39 or longitude not between 124 and 132
+				""").getSingleResult();
+
+		assertThat(outside.longValue()).isZero();
+	}
+
+	@Test
+	void 대표_위치는_경계_자료에서_계산한_값이다() {
+		@SuppressWarnings("unchecked")
+		List<Object[]> rows = em.createNativeQuery("""
+				select code, latitude, longitude from district
+				where code in ('11110', '28155', '50130') order by code
+				""").getResultList();
+
+		assertThat(rows).extracting((r) -> r[0] + " " + r[1] + " " + r[2])
+			.containsExactly("11110 37.5949098 126.9773538", "28155 37.4709542 126.484687",
+					"50130 33.3249869 126.5816004");
+	}
+
 }

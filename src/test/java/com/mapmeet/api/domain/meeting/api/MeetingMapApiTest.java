@@ -87,8 +87,8 @@ class MeetingMapApiTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.data[0].districtCode").value("11140"))
 			.andExpect(jsonPath("$.data[0].provinceName").value("서울특별시"))
 			.andExpect(jsonPath("$.data[0].name").value("중구"))
-			.andExpect(jsonPath("$.data[0].latitude").value(37.5665))
-			.andExpect(jsonPath("$.data[0].longitude").value(126.978))
+			.andExpect(jsonPath("$.data[0].latitude").value(37.5601444))
+			.andExpect(jsonPath("$.data[0].longitude").value(126.9959719))
 			.andExpect(jsonPath("$.data[0].meetingCount").value(1));
 	}
 

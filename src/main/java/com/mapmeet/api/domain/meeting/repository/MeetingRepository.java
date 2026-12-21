@@ -76,12 +76,14 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 			@Param("applicableOnly") boolean applicableOnly);
 
 	/**
-	 * 축소한 지도의 시군구 묶음: 시군구마다 보이는 모임 수와, 보이는 모임이 있는 장소들의 평균 위치. 전국 시군구가 269개라 영역으로 자르지 않고
-	 * 모두 준다. 시군구 코드가 없거나 시군구 표에 없는(폐지된 옛 코드) 장소는 빠진다
+	 * 축소한 지도의 시군구 묶음: 시군구마다 보이는 모임 수와 고정된 대표 위치. 대표 위치가 없는 시군구(경계 자료가 아직 없는 새 구)는 보이는 모임이
+	 * 있는 장소들의 평균 위치. 전국 시군구가 256개라 영역으로 자르지 않고 모두 준다. 시군구 코드가 없거나 시군구 표에 없는(폐지된 옛 코드) 장소는
+	 * 빠진다
 	 */
 	@Query(nativeQuery = true, value = """
 			select d.code as districtCode, d.province_name as provinceName, d.name as name,
-			       round(avg(v.latitude), 7) as latitude, round(avg(v.longitude), 7) as longitude,
+			       coalesce(d.latitude, round(avg(v.latitude), 7)) as latitude,
+			       coalesce(d.longitude, round(avg(v.longitude), 7)) as longitude,
 			       sum(v.meeting_count) as meetingCount
 			from (
 			    select p.district_code,
