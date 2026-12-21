@@ -2,6 +2,7 @@ package com.mapmeet.api.domain.meeting.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.LocalDateTime;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -210,6 +211,24 @@ class MeetingCreateRequestTest {
 		draft.kakaoMapUrl = url;
 
 		assertThat(violatedFields(draft)).containsExactly("kakaoMapUrl");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "2027-01-10T19:00", "2027-01-10T19:50" })
+	void 집합_시각은_10분_단위면_통과한다(String meetAt) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.meetAt = LocalDateTime.parse(meetAt);
+
+		assertThat(violatedFields(draft)).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "2027-01-10T19:07", "2027-01-10T19:10:30", "2027-01-10T19:10:00.001" })
+	void 집합_시각이_10분_단위가_아니거나_초가_있으면_거부한다(String meetAt) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.meetAt = LocalDateTime.parse(meetAt);
+
+		assertThat(violatedFields(draft)).containsExactly("meetAt");
 	}
 
 	@Test

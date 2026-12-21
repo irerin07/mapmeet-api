@@ -258,7 +258,7 @@ API별 오류는 아래 각 절에 있다.
 | `categoryId` | number | 필수. `GET /api/categories`의 `id` |
 | `title` | string | 필수, 30자까지 |
 | `description` | string | 필수, 2000자까지 |
-| `meetAt` | datetime | 필수. 집합 시각 |
+| `meetAt` | datetime | 필수. 집합 시각. 10분 단위, 초 없음 (예: `19:00`, `19:10`). 오늘부터 2개월 뒤 날짜까지 |
 | `capacity` | number \| null | 방장 포함 2~999명. `null`이면 정원 제한 없음 (마감되지 않고 신청 마감까지 모집) |
 | `joinType` | string | 필수. `APPROVAL`(방장 승인) 또는 `INSTANT`(바로 참가) |
 | `genderCondition` | string | 필수. `ANY`, `MALE`, `FEMALE` |
