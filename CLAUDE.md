@@ -39,6 +39,7 @@
 
 - 패키지는 도메인으로 먼저, 그 안은 계층으로 나눈다: `domain/<도메인>/{api, application, domain, repository, infra}`. 필요한 계층만 만든다. 도메인을 가리지 않는 것은 `global/{config, security, error, response, paging, common}`
 - 레이어를 절대 건너뛰지 않는다: Controller(`api`) → Service(`application`) → Repository(`repository`). 컨트롤러는 리포지토리와 `infra`를 직접 쓰지 않는다. 서비스는 `api`와 `infra`를 모른다. `domain`은 다른 계층을 모르고, `global`은 `domain`을 모른다
+- 서비스는 다른 도메인의 리포지토리를 직접 쓰지 않고, 그 도메인 `application`의 입구(`MemberLock`, `PlaceReader` 등)를 거친다. 자세한 것은 `.claude/rules/persistence.md`
 - `LayerDependencyTest`·`PagingRuleTest`·`ResponseEnvelopeRuleTest`(ArchUnit)가 구조 규칙을 검사한다. 깨지면 규칙이 아니라 코드를 고친다
 - 스키마는 Flyway로만 바꾸고, 커밋된 마이그레이션은 고치지 않는다: `/new-migration` 스킬
 

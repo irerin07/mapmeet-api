@@ -4,23 +4,22 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+import com.mapmeet.api.domain.category.application.CategoryReader;
 import com.mapmeet.api.domain.category.domain.Category;
-import com.mapmeet.api.domain.category.repository.CategoryRepository;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MeetingSchedule;
 import com.mapmeet.api.domain.meeting.domain.Participation;
 import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
 import com.mapmeet.api.domain.meeting.repository.ParticipationRepository;
+import com.mapmeet.api.domain.member.application.MemberLock;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.member.domain.MemberStatus;
-import com.mapmeet.api.domain.member.repository.MemberRepository;
+import com.mapmeet.api.domain.place.application.PlaceReader;
 import com.mapmeet.api.domain.place.domain.Place;
-import com.mapmeet.api.domain.place.repository.PlaceRepository;
 import com.mapmeet.api.global.error.ApiException;
 import com.mapmeet.api.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 
-import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,11 +33,11 @@ public class MeetingCreateService {
 
 	private final Clock clock;
 
-	private final MemberRepository memberRepository;
+	private final MemberLock memberLock;
 
-	private final PlaceRepository placeRepository;
+	private final PlaceReader placeReader;
 
-	private final CategoryRepository categoryRepository;
+	private final CategoryReader categoryReader;
 
 	private final MeetingRepository meetingRepository;
 
@@ -47,7 +46,8 @@ public class MeetingCreateService {
 	@Transactional
 	public long create(MeetingCreateCommand command) {
 		LocalDateTime now = LocalDateTime.now(this.clock);
-		Member host = lockHost(command.hostId());
+		// 트랜잭션의 첫 DB 읽기여야 한다 (MemberLock 참고). 이 앞에 조회를 넣지 않는다
+		Member host = this.memberLock.lockActive(command.hostId());
 
 		// 회원 행을 잠근 뒤 찾으므로 같은 키의 동시 요청도 앞 요청이 커밋한 모임을 본다. 재전송은 다른 검사(3개 제한 등) 전에 처음 결과를
 		// 돌려준다
@@ -66,10 +66,8 @@ public class MeetingCreateService {
 			throw new ApiException(ErrorCode.HOST_NOT_ELIGIBLE);
 		}
 
-		Place place = this.placeRepository.findByIdAndActiveTrue(command.placeId())
-			.orElseThrow(() -> new ApiException(ErrorCode.PLACE_NOT_FOUND));
-		Category category = this.categoryRepository.findByIdAndActiveTrue(command.categoryId())
-			.orElseThrow(() -> new ApiException(ErrorCode.CATEGORY_NOT_FOUND));
+		Place place = this.placeReader.getActive(command.placeId());
+		Category category = this.categoryReader.getActive(command.categoryId());
 		MeetingSchedule schedule = MeetingSchedule.of(command.meetAt(), command.deadlineHoursBefore(),
 				command.checkinStartMinutesBefore(), command.checkinEndMinutesAfter());
 		if (schedule.isDeadlinePassedAt(now)) {
@@ -87,21 +85,6 @@ public class MeetingCreateService {
 		this.meetingRepository.save(meeting);
 		this.participationRepository.save(Participation.host(meeting));
 		return meeting.getId();
-	}
-
-	/**
-	 * 방장 회원 행을 잠근다. 같은 회원의 앞 요청이 3초 넘게 잠금을 쥐고 있으면 기다리지 않고 409로 돌려보낸다 (화면은 같은 멱등키로 다시 보내면
-	 * 된다)
-	 */
-	private Member lockHost(long hostId) {
-		try {
-			return this.memberRepository.findByIdForUpdate(hostId)
-				.filter((member) -> member.getStatus() != MemberStatus.WITHDRAWN)
-				.orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
-		}
-		catch (PessimisticLockingFailureException ex) {
-			throw new ApiException(ErrorCode.REQUEST_IN_PROGRESS);
-		}
 	}
 
 	/** 영구 정지, 참가 제한(7일·30일, 참가와 개설을 모두 막음), 개설 제한(과도한 생성·취소) 중이면 열 수 없다 */

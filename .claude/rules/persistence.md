@@ -16,7 +16,10 @@ paths:
 - 트랜잭션(`@Transactional`)은 서비스에 건다
 - 규칙에 쓰는 "지금"은 반드시 주입받은 `Clock`에서 가져온다 (`LocalDateTime.now(clock)`). `LocalDateTime.now()` 직접 호출 금지. 시간대는 Asia/Seoul
 - 승인 인원(`approved_count`)처럼 동시성이 걸린 값은 조건부 UPDATE로 바꾼다 (읽고 더해서 저장하지 않는다)
-- 같은 회원의 요청을 한 줄로 세워야 하면(개수를 세고 저장, 멱등키 확인) `MemberRepository.findByIdForUpdate`를 트랜잭션의 첫 조회로 부른다. 잠금은 3초까지만 기다린다. 한도를 넘어 생기는 `PessimisticLockingFailureException`은 409 `REQUEST_IN_PROGRESS`로 바꾼다 (`MeetingCreateService.lockHost`)
+- 서비스는 다른 도메인의 리포지토리를 직접 쓰지 않는다. 다른 도메인의 데이터는 그 도메인 `application`의 입구(`MemberLock`, `PlaceReader`, `CategoryReader`)로 얻는다. "쓸 수 있는 회원·장소" 같은 판단과 그 예외 변환은 그 도메인 안에 한 번만 둔다 (`LayerDependencyTest`가 막는다)
+  - 입구는 `@Component`이고 `@Transactional`을 붙이지 않아 부르는 쪽 트랜잭션에 참여한다. 이름은 하는 일로 짓는다: 조회는 `<도메인>Reader.getActive(id)`, 잠금은 `MemberLock`
+  - 입구가 없으면 그 도메인 `application`에 새로 만든다. 다른 도메인 서비스끼리 서로 부르지 않는다 (순환이 생긴다)
+- 같은 회원의 요청을 한 줄로 세워야 하면(개수를 세고 저장, 멱등키 확인) `MemberLock.lockActive(memberId)`를 **트랜잭션의 첫 DB 읽기**로 부른다. 앞에 일반 조회가 있으면 그 시점 스냅샷을 계속 보게 되어 잠금이 검사를 지켜 주지 못한다. 잠금은 3초까지만 기다리고, 넘으면 409 `REQUEST_IN_PROGRESS`, 탈퇴 회원은 401 `UNAUTHORIZED` (`MemberLock`이 바꾼다)
 - 유니크 중복은 미리 조회하지 말고 제약 위반을 잡아 `ErrorCode`로 바꾼다 (동시에 들어오면 조회는 둘 다 통과한다)
 - 외부 연동은 `application`에 인터페이스를 두고 `infra`가 구현한다 (예: `IdentityVerificationClient`)
 - CI 원문은 저장하지 않는다. `CiHasher`(HMAC-SHA256) 결과만 저장·비교한다
