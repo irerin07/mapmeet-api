@@ -4,7 +4,7 @@ import java.util.Optional;
 
 import com.mapmeet.api.domain.member.domain.Member;
 
-/** 회원 행 잠금. 같은 회원의 요청을 한 줄로 세울 때 쓴다 */
+/** 회원 행 잠금. 다른 곳에서는 직접 쓰지 않고 {@code MemberLock}을 거친다 */
 public interface MemberLockRepository {
 
 	/**

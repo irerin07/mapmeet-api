@@ -1,8 +1,17 @@
 package com.mapmeet.api.architecture;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import com.tngtech.archunit.core.domain.Dependency;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.BeforeAll;
@@ -23,6 +32,11 @@ class LayerDependencyTest {
 	private static final String REPOSITORY = "com.mapmeet.api.domain.*.repository..";
 
 	private static final String INFRA = "com.mapmeet.api.domain.*.infra..";
+
+	private static final Pattern DOMAIN_PACKAGE = Pattern.compile("com\\.mapmeet\\.api\\.domain\\.(\\w+)(\\..*)?");
+
+	private static final Pattern REPOSITORY_PACKAGE = Pattern
+		.compile("com\\.mapmeet\\.api\\.domain\\.(\\w+)\\.repository(\\..*)?");
 
 	private static JavaClasses classes;
 
@@ -58,6 +72,11 @@ class LayerDependencyTest {
 	}
 
 	@Test
+	void 서비스는_다른_도메인의_리포지토리를_직접_쓰지_않고_그_도메인의_서비스를_거친다() {
+		classes().that().resideInAPackage(APPLICATION).should(notUseRepositoriesOfOtherDomains()).check(classes);
+	}
+
+	@Test
 	void 리포지토리는_리포지토리와_도메인만_안다() {
 		noClasses().that()
 			.resideInAPackage(REPOSITORY)
@@ -90,6 +109,32 @@ class LayerDependencyTest {
 			.dependOnClassesThat()
 			.resideInAPackage("com.mapmeet.api.domain..")
 			.check(classes);
+	}
+
+	/**
+	 * "쓸 수 있는 회원·장소" 같은 판단과 그 예외 처리는 그 도메인 안에 둔다. 다른 도메인의 데이터는 그 도메인 application의 입구(예:
+	 * MemberLock, PlaceReader)로만 얻는다.
+	 */
+	private static ArchCondition<JavaClass> notUseRepositoriesOfOtherDomains() {
+		return new ArchCondition<>("다른 도메인의 리포지토리를 쓰지 않는다") {
+
+			@Override
+			public void check(JavaClass service, ConditionEvents events) {
+				String ownDomain = domainOf(service.getPackageName());
+				for (Dependency dependency : service.getDirectDependenciesFromSelf()) {
+					Matcher repository = REPOSITORY_PACKAGE.matcher(dependency.getTargetClass().getPackageName());
+					if (repository.matches() && !repository.group(1).equals(ownDomain)) {
+						events.add(SimpleConditionEvent.violated(dependency, dependency.getDescription()));
+					}
+				}
+			}
+
+		};
+	}
+
+	private static String domainOf(String packageName) {
+		Matcher domain = DOMAIN_PACKAGE.matcher(packageName);
+		return domain.matches() ? domain.group(1) : "";
 	}
 
 }
