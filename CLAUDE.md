@@ -18,6 +18,7 @@
 - 기획서는 사용자가 겪는 규칙의 기준이다. 작업 중에 사용자가 정한 규칙(기획 결정)은 PR을 만들기 전에 기획서에도 반영하고, 문서 맨 위 날짜를 그날로 고친다. 기획서를 고치면 업데이트 로그(Claude Docs '지도 모임 앱 기획서 업데이트 로그', https://claude.ai/artifact/8Pkr3RXkgJZykLjGJbd6sR)에 버전을 하나 추가한다: '버전 요약' 표 맨 위에 한 줄, '상세 변경 내역' 맨 위에 유형·섹션·내용 표와 경위, 문서 맨 위 날짜. 바탕화면의 `update-log.html`·PDF는 v1.17까지의 옛 사본이라 더 고치지 않는다. 오류 코드·API 형식·스키마 같은 구현 세부는 넣지 않고 저장소 문서(ERD, README, PR 설명)에만 둔다
 - 프런트엔드용 API 문서는 `docs/api.md`(기준)와 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX, 사본)다. API를 추가·변경·삭제하면 같은 PR에서 `docs/api.md`를 고치고, PR을 만들기 전에 Docs 사본도 같은 내용으로 맞추고 맨 위 날짜를 그날로 고친다. 엔드포인트 목록이 어긋나면 `ApiDocsCoverageTest`가 빌드를 실패시킨다 (필드·오류 코드는 검사하지 못하니 직접 맞춘다)
 - 아직 하지 않은 일은 `docs/backlog.md`에 있다. 관련 기능을 시작할 때 확인하고, 끝내면 그 항목을 지운다
+- 남은 작업의 순서와 단계는 `docs/roadmap.md`에 있다(쉬운 것부터). 작업을 시작할 때 그 단계로 기능 체크리스트를 만들고, 단계가 끝나면 체크한다
 - 영역별 코드 규칙은 `.claude/rules/`에 있고, 해당 경로의 파일을 다룰 때 불려 온다: `api.md`(컨트롤러·응답·오류), `persistence.md`(엔티티·서비스·리포지토리·페이징 쿼리), `java-style.md`(빈 줄·포맷), `testing.md`, `schema.md`
 
 ## 개발 방식: TDD (모든 기능에 엄격히 적용)
