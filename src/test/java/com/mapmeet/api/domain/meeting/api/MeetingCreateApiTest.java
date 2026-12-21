@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -233,6 +234,16 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 					.checkinEndAt(pastMeetAt.plusMinutes(40)));
 
 		create(host, body(fixtures.place(), fixtures.category("FOOD"))).andExpect(status().isCreated());
+	}
+
+	@Test
+	void 방장_연령대는_모임_날짜의_만_나이로_판정한다() throws Exception {
+		// 오늘(1/4) 29세, 모임 날(1/10) 30세
+		Member host = fixtures.member((m) -> m.birthDate(LocalDate.of(1997, 1, 8)));
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+		body.put("ageBands", List.of("THIRTIES"));
+
+		create(host, body).andExpect(status().isCreated());
 	}
 
 	/** 모든 검사를 통과하는 요청 본문. 테스트마다 필요한 칸만 바꾼다 */

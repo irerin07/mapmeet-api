@@ -49,7 +49,7 @@ public class MeetingCreateService {
 			.filter((member) -> member.getStatus() != MemberStatus.WITHDRAWN)
 			.orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
 		checkCanCreate(host, now);
-		if (!command.condition().allows(host.getGender(), host.getBirthDate(), now.toLocalDate())) {
+		if (!command.condition().allows(host.getGender(), host.getBirthDate(), command.meetAt().toLocalDate())) {
 			throw new ApiException(ErrorCode.HOST_NOT_ELIGIBLE);
 		}
 
