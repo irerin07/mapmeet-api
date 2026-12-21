@@ -19,6 +19,10 @@ paths:
 - 서비스는 다른 도메인의 리포지토리를 직접 쓰지 않는다. 다른 도메인의 데이터는 그 도메인 `application`의 입구(`MemberLock`, `PlaceReader`, `CategoryReader`)로 얻는다. "쓸 수 있는 회원·장소" 같은 판단과 그 예외 변환은 그 도메인 안에 한 번만 둔다 (`LayerDependencyTest`가 막는다)
   - 입구는 `@Component`이고 `@Transactional`을 붙이지 않아 부르는 쪽 트랜잭션에 참여한다. 이름은 하는 일로 짓는다: 조회는 `<도메인>Reader.getActive(id)`, 잠금은 `MemberLock`
   - 입구가 없으면 그 도메인 `application`에 새로 만든다. 다른 도메인 서비스끼리 서로 부르지 않는다 (순환이 생긴다)
+- 같은 도메인 안의 리포지토리는 엔티티가 달라도 서비스가 직접 쓴다 (`MeetingCreateService` → `MeetingRepository`·`ParticipationRepository`, `SignupService` → 회원 리포지토리 3개). 경계는 엔티티가 아니라 도메인(패키지)이다
+  - 대신 판단은 서비스에 짜지 않는다. 상태·역할을 정하는 규칙은 엔티티 메서드·정적 팩터리에(`Participation.host(meeting)`, `Participation.request(meeting, member)`), 반복되는 조회 조건은 이름 붙인 리포지토리 메서드에 둔다. 서비스는 언제 만들고 저장할지만 안다
+  - 이 부분은 ArchUnit으로 막을 수 없어 리뷰로 지킨다. 서비스에 `if (status == ... && role == ...)` 같은 판단이 보이면 엔티티로 옮긴다
+  - 입구 클래스는 미리 만들지 않는다. 같은 도메인의 서비스 두 곳 이상에서 같은 판단·조회 조건이 반복될 때 엔티티·리포지토리 메서드로 모은다
 - 같은 회원의 요청을 한 줄로 세워야 하면(개수를 세고 저장, 멱등키 확인) `MemberLock.lockActive(memberId)`를 **트랜잭션의 첫 DB 읽기**로 부른다. 앞에 일반 조회가 있으면 그 시점 스냅샷을 계속 보게 되어 잠금이 검사를 지켜 주지 못한다. 잠금은 3초까지만 기다리고, 넘으면 409 `REQUEST_IN_PROGRESS`, 탈퇴 회원은 401 `UNAUTHORIZED` (`MemberLock`이 바꾼다)
 - 유니크 중복은 미리 조회하지 말고 제약 위반을 잡아 `ErrorCode`로 바꾼다 (동시에 들어오면 조회는 둘 다 통과한다)
 - 외부 연동은 `application`에 인터페이스를 두고 `infra`가 구현한다 (예: `IdentityVerificationClient`)
