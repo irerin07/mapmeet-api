@@ -27,7 +27,7 @@ erDiagram
     category ||--o{ category : 하위
     category ||--o{ meeting : 분류
     place ||--o{ meeting : 같은_장소_한_핀
-    sigungu ||--o{ place : 시군구_묶음_FK_없음
+    district ||--o{ place : 시군구_묶음_FK_없음
     meeting ||--o{ participation : 참가자
     meeting ||--o{ chat_message : 채팅방
     meeting ||--o{ cancel_request : 방장_취소
@@ -105,15 +105,15 @@ erDiagram
         ENUM source
         VARCHAR source_id
         VARCHAR name
-        CHAR sigungu_code
+        CHAR district_code
         POINT location
         VARCHAR data_version
         BOOLEAN active
     }
 
-    sigungu {
+    district {
         CHAR code PK
-        VARCHAR sido_name
+        VARCHAR province_name
         VARCHAR name
     }
 
@@ -223,10 +223,10 @@ erDiagram
 | 같은 장소 모임 묶기 | `meeting.place_id` | 지도 핀 = 진행 중 모임이 있는 `place` |
 | 지도 영역 조회 | `place.location` SPATIAL | `MBRContains(영역, location)`과 보이는 `meeting`을 조인(`MeetingRepository.findPlacePins`). 장소 핀은 위도·경도 폭이 각각 0.3도까지인 영역만(`MapArea.fitsPlacePins`, 넘으면 400 `MAP_AREA_TOO_LARGE`). 좌표는 소수 7자리로 반올림 |
 | 지도에 보이는 모임 | `meeting(status, checkin_end_at, cancel_deadline_at)` | 항상 숨김: 취소·종료, `checkin_end_at <= 지금`, 숨긴 장소(`place.active = FALSE`). '신청 가능만'(기본)이면 RECRUITING이면서 `cancel_deadline_at > 지금`만. 핀·장소 목록·시군구 묶음이 같은 SQL 조각(`MeetingRepository.VISIBLE_MEETING`)을 쓴다 (2026-12-21 지도에서 모임 찾기) |
-| 지도 축소 시 시군구 묶음 | `sigungu` (Flyway V10), `place.sigungu_code` | 시군구마다 이름·보이는 모임 수·모임이 있는 장소들의 평균 위치. 시군구 표는 법정동코드 전체자료(code.go.kr, 2026-11-25)의 현존 시군구 269행. `place.sigungu_code`에 FK를 걸지 않아, 코드가 없거나 폐지된 옛 코드인 장소는 묶음에서만 빠진다 |
+| 지도 축소 시 시군구 묶음 | `district` (Flyway V10, V11에서 `sigungu`→`district`로 이름 변경), `place.district_code` | 시군구마다 이름·보이는 모임 수·모임이 있는 장소들의 평균 위치. 시군구 표는 법정동코드 전체자료(code.go.kr, 2026-11-25)의 현존 시군구 269행. `place.district_code`에 FK를 걸지 않아, 코드가 없거나 폐지된 옛 코드인 장소는 묶음에서만 빠진다 |
 | 장소 검색 | `place.name` FULLTEXT(ngram) | 한글 부분 일치 |
 | 상가정보 분기 재적재 | `place(source, source_id)` UNIQUE, `active` | upsert. 원본에서 사라진 장소는 삭제하지 않고 `active = FALSE` |
-| 비회원 지역별 모임 수 | `place.sigungu_code`, `sigungu` | 시군구 단위 집계 (회원용 시군구 묶음 쿼리를 다시 쓸 수 있다) |
+| 비회원 지역별 모임 수 | `place.district_code`, `district` | 시군구 단위 집계 (회원용 시군구 묶음 쿼리를 다시 쓸 수 있다) |
 | 진행 중 모임 1인당 3개 | `meeting(host_id, status)` 인덱스 | 생성 시 `member` 행을 `FOR UPDATE`로 잠근 뒤 RECRUITING·FULL이면서 `checkin_end_at > 지금`인 모임 수를 확인(`MeetingRepository.countActiveHostedMeetings`). 방장이 종료를 누르지 않아 자동 종료(48시간)를 기다리는 모임은 세지 않음. 잠금은 `MemberRepository.findByIdForUpdate`(트랜잭션의 첫 조회). 잠금 대기는 3초까지만(그 조회 동안만 연결의 `innodb_lock_wait_timeout`을 3으로 줄였다가 되돌림, MySQL은 쿼리별 대기 시간을 지원하지 않음). 넘으면 409 `REQUEST_IN_PROGRESS`. 한 방장의 모임 행은 `host_id`로 충분히 좁혀지므로 인덱스에 `checkin_end_at`을 더하지 않음 (모임 개설 기능에서 판단) |
 | 모임 중복 개설 방지 | `uk_meeting_host_create_request_key` (`host_id`, `create_request_key`) | 2026-12-21 결정. 화면이 개설 화면마다 만든 UUID를 `Idempotency-Key` 헤더로 보낸다. 서비스가 `member` 행을 잠근 뒤 같은 방장·같은 키의 모임을 찾으면 새로 만들지 않고 그 모임 ID를 돌려준다(3개 제한 등 다른 검사보다 먼저). 유니크 제약이 마지막 안전장치. 키 없는 옛 모임은 NULL |
 | 방장 같은 시각 중복 개설 금지 | `meeting(host_id, status)` 인덱스 | 2026-12-21 결정. 방장은 같은 집합 시각(`meet_at`)에 모집중·마감 모임을 둘 가질 수 없다(장소 무관, 다른 기기에서 각각 연 경우 포함). `member` 행 잠금 안에서 `MeetingRepository.existsActiveHostedMeetingAt`으로 확인. 시각이 다른 겹침(19:00과 19:30)은 모임에 종료 예정 시각이 없어 막지 않음(백로그) |

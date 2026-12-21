@@ -35,7 +35,7 @@ class RegionMeetingQueryTest extends RepositoryTestSupport {
 		fixtures.meeting(fixtures.member(), (m) -> m.place(gwanghwamun));
 
 		assertThat(this.meetingRepository.findRegionPins(clock.now(), false))
-			.extracting(RegionPinRow::getSigunguCode, RegionPinRow::getSidoName, RegionPinRow::getName,
+			.extracting(RegionPinRow::getDistrictCode, RegionPinRow::getProvinceName, RegionPinRow::getName,
 					RegionPinRow::getLatitude, RegionPinRow::getLongitude, RegionPinRow::getMeetingCount)
 			.containsExactlyInAnyOrder(tuple(JUNG_GU, "서울특별시", "중구", 37.5655, 126.979, 3L),
 					tuple(JONGNO_GU, "서울특별시", "종로구", 37.576, 126.9769, 1L));

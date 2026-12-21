@@ -68,7 +68,7 @@ class EntityMappingTest extends RepositoryTestSupport {
 			.source(PlaceSource.SANGGA)
 			.sourceId("S-1")
 			.name("스타벅스 시청점")
-			.sigunguCode("11140")
+			.districtCode("11140")
 			.location(WGS84.createPoint(new Coordinate(126.9780, 37.5665)))
 			.dataVersion("202609")
 			.build());
