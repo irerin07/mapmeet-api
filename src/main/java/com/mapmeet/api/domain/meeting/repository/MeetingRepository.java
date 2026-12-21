@@ -6,12 +6,25 @@ import java.util.Optional;
 
 import com.mapmeet.api.domain.meeting.domain.MapArea;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.global.paging.PagedResult;
+import com.mapmeet.api.global.paging.Paging;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface MeetingRepository extends JpaRepository<Meeting, Long> {
+
+	/**
+	 * 지도·장소 목록에 보이는 모임 (별칭 m, 파라미터 :now, :applicableOnly). 취소·종료된 모임과 체크인 마감 시각이 된 모임은 항상
+	 * 숨긴다. 신청 가능만 보기(:applicableOnly)면 모집중이면서 신청 마감 전인 모임만 남긴다. 텍스트 블록은 이어 붙이는 쪽의 끝 공백을
+	 * 지우므로 괄호로 감싸 {@code and(...)}로 붙게 한다
+	 */
+	String VISIBLE_MEETING = """
+			(m.status in ('RECRUITING', 'FULL')
+			  and m.checkin_end_at > :now
+			  and (not :applicableOnly or (m.status = 'RECRUITING' and m.cancel_deadline_at > :now)))
+			""";
 
 	/**
 	 * 1인당 진행 중 모임 3개 제한에 쓰는 개수. 진행 중 = 모집중·마감이면서 체크인 마감 시각이 지나지 않은 모임. 종료를 누르지 않아 자동
@@ -53,9 +66,7 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 			join meeting m on m.place_id = p.id
 			where MBRContains(ST_GeomFromText(:envelope, 4326), p.location)
 			  and p.active
-			  and m.status in ('RECRUITING', 'FULL')
-			  and m.checkin_end_at > :now
-			  and (not :applicableOnly or (m.status = 'RECRUITING' and m.cancel_deadline_at > :now))
+			  and """ + VISIBLE_MEETING + """
 			group by p.id
 			""")
 	List<PlacePinRow> findPlacePins(@Param("envelope") String envelope, @Param("now") LocalDateTime now,
@@ -66,6 +77,29 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 		return "POLYGON((%s %s, %s %s, %s %s, %s %s, %s %s))".formatted(area.swLat(), area.swLng(), area.neLat(),
 				area.swLng(), area.neLat(), area.neLng(), area.swLat(), area.neLng(), area.swLat(), area.swLng());
 	}
+
+	/** 핀을 눌렀을 때 그 장소의 보이는 모임. 집합 시각 순, count 없이 다음 페이지 여부만 안다 */
+	default PagedResult<PlaceMeetingRow> findPlaceMeetings(long placeId, LocalDateTime now, boolean applicableOnly,
+			int page, int size) {
+		List<PlaceMeetingRow> rows = findPlaceMeetings(placeId, now, applicableOnly, Paging.offset(page, size),
+				Paging.fetchSize(size));
+
+		return PagedResult.fromFetched(rows, page, size);
+	}
+
+	@Query(nativeQuery = true, value = """
+			select m.id as id, m.title as title, c.code as categoryCode, c.name as categoryName,
+			       m.meet_at as meetAt, m.capacity as capacity, m.approved_count as approvedCount,
+			       m.status as status, m.cancel_deadline_at as cancelDeadlineAt
+			from meeting m
+			join category c on c.id = m.category_id
+			where m.place_id = :placeId
+			  and """ + VISIBLE_MEETING + """
+			order by m.meet_at, m.id
+			limit :limit offset :offset
+			""")
+	List<PlaceMeetingRow> findPlaceMeetings(@Param("placeId") long placeId, @Param("now") LocalDateTime now,
+			@Param("applicableOnly") boolean applicableOnly, @Param("offset") long offset, @Param("limit") int limit);
 
 	/** 같은 개설 요청 키로 이미 만든 모임의 ID (uk_meeting_host_create_request_key) */
 	@Query("select m.id from Meeting m where m.host.id = :hostId and m.createRequestKey = :key")
