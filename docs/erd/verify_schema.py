@@ -13,7 +13,7 @@ t('회원 5명 생성', M.format(x=',role') + ",".join(
     f"('u{i}@t.dev','h','이름{i}','{'MALE' if i%2 else 'FEMALE'}','1995-0{i}-01',REPEAT('{i}',64),'닉{i}','{'ADMIN' if i==5 else 'USER'}')" for i in range(1,6)))
 t('CI 중복 가입 차단', M.format(x='') + "('x@t.dev','h','중복','MALE','1990-01-01',REPEAT('1',64),'닉x')", 'fail')
 t('탈퇴 회원 CI NULL 여러 명 허용', M.format(x='') + "(NULL,'h','탈퇴1','MALE','1990-01-01',NULL,'탈퇴1'),(NULL,'h','탈퇴2','MALE','1990-01-01',NULL,'탈퇴2')")
-P = "INSERT INTO place (source,source_id,name,sigungu_code,location,data_version) VALUES "
+P = "INSERT INTO place (source,source_id,name,district_code,location,data_version) VALUES "
 t('장소 적재 (위도 경도 순서)', P + "('SANGGA','S1','스타벅스 시청점','11140',ST_GeomFromText('POINT(37.5665 126.9780)',4326),'202609'),('PARK','P1','서울숲공원','11200',ST_GeomFromText('POINT(37.5444 127.0374)',4326),'202609')")
 t('경도 위도 순서로 넣으면 거부', P + "('SANGGA','S2','잘못된 좌표',NULL,ST_GeomFromText('POINT(126.9780 37.5665)',4326),'202609')", 'fail')
 t('같은 원본 레코드 중복 차단', P + "('SANGGA','S1','중복',NULL,ST_GeomFromText('POINT(37.5 127.0)',4326),'202609')", 'fail')

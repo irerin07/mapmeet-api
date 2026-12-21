@@ -168,7 +168,12 @@ public class Meeting extends BaseTimeEntity {
 
 	/** 신청 마감은 상태로 저장하지 않는다. 신청 마감 시각(= 취소 기한)이 되면 마감이다 */
 	public boolean isApplicationClosed(LocalDateTime now) {
-		return !now.isBefore(this.cancelDeadlineAt);
+		return isApplicationClosed(this.cancelDeadlineAt, now);
+	}
+
+	/** 엔티티 없이 조회한 목록 행에도 같은 규칙을 쓴다 */
+	public static boolean isApplicationClosed(LocalDateTime cancelDeadlineAt, LocalDateTime now) {
+		return !now.isBefore(cancelDeadlineAt);
 	}
 
 }

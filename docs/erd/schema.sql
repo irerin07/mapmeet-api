@@ -117,7 +117,7 @@ CREATE TABLE place (
     industry_name   VARCHAR(100)  NULL,
     road_address    VARCHAR(300)  NULL,
     jibun_address   VARCHAR(300)  NULL,
-    sigungu_code    CHAR(5)       NULL     COMMENT '비회원 지역별 모임 수 집계용',
+    district_code   CHAR(5)       NULL     COMMENT '시군구 코드. 지도 시군구 묶음·비회원 지역별 모임 수 집계용 (V11에서 sigungu_code에서 이름 변경)',
     location        POINT         NOT NULL SRID 4326,
     data_version    VARCHAR(20)   NOT NULL COMMENT '적재 기준 (예: 202609)',
     active          BOOLEAN       NOT NULL DEFAULT TRUE COMMENT '재적재 때 원본에서 사라지면 FALSE. 모임이 참조하므로 삭제하지 않음',
@@ -127,7 +127,7 @@ CREATE TABLE place (
     UNIQUE KEY uk_place_source (source, source_id),
     SPATIAL KEY sidx_place_location (location),
     FULLTEXT KEY ftx_place_name (name) WITH PARSER ngram,
-    KEY idx_place_sigungu (sigungu_code)
+    KEY idx_place_district (district_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ---------------------------------------------------------------
@@ -436,3 +436,13 @@ INSERT INTO category (code, name, sort_order) VALUES
     ('SPORTS', '운동', 2),
     ('TALK',   '대화', 3),
     ('ETC',    '기타', 4);
+
+-- 시군구 표 (Flyway V10에서 sigungu로 만들고 V11에서 district로 이름 변경). 데이터는 V10__sigungu.sql(269행)에서 V12가 구가 있는 시 13행을 뺀 256행 (법정동코드 전체자료의 현존 시군구)
+CREATE TABLE district (
+    code       CHAR(5)      NOT NULL COMMENT '법정동코드 앞 5자리',
+    province_name VARCHAR(20)  NOT NULL COMMENT '시도 이름 (예: 서울특별시)',
+    name       VARCHAR(50)  NOT NULL COMMENT '시도를 뺀 시군구 이름 (예: 종로구, 수원시 장안구). 세종은 세종특별자치시',
+    latitude   DOUBLE       NULL     COMMENT '대표 위치 위도 (V13, 경계 안의 점, 없으면 묶음 조회가 장소 평균을 쓴다)',
+    longitude  DOUBLE       NULL     COMMENT '대표 위치 경도 (V13)',
+    PRIMARY KEY (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

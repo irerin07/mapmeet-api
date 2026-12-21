@@ -53,9 +53,9 @@ public class Place extends BaseTimeEntity {
 	@Column(name = "jibun_address", length = 300)
 	private String jibunAddress;
 
-	/** 비회원 지역별 모임 수 집계용 시군구 코드 */
-	@Column(name = "sigungu_code", length = 5, columnDefinition = "char(5)")
-	private String sigunguCode;
+	/** 시군구 코드 (법정동코드 앞 5자리). 지도 축소 시 시군구 묶음과 비회원 지역별 모임 수 집계용 */
+	@Column(name = "district_code", length = 5, columnDefinition = "char(5)")
+	private String districtCode;
 
 	/** SRID 4326. JTS Point는 x = 경도, y = 위도 */
 	@Column(nullable = false, columnDefinition = "point")
@@ -70,7 +70,7 @@ public class Place extends BaseTimeEntity {
 
 	@Builder
 	private Place(PlaceSource source, String sourceId, String name, String industryCode, String industryName,
-			String roadAddress, String jibunAddress, String sigunguCode, Point location, String dataVersion) {
+			String roadAddress, String jibunAddress, String districtCode, Point location, String dataVersion) {
 		this.source = source;
 		this.sourceId = sourceId;
 		this.name = name;
@@ -78,7 +78,7 @@ public class Place extends BaseTimeEntity {
 		this.industryName = industryName;
 		this.roadAddress = roadAddress;
 		this.jibunAddress = jibunAddress;
-		this.sigunguCode = sigunguCode;
+		this.districtCode = districtCode;
 		this.location = location;
 		this.dataVersion = dataVersion;
 		this.active = true;

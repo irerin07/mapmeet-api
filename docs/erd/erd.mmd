@@ -12,6 +12,7 @@ erDiagram
     category ||--o{ category : 하위
     category ||--o{ meeting : 분류
     place ||--o{ meeting : 같은_장소_한_핀
+    district ||--o{ place : 시군구_묶음_FK_없음
     meeting ||--o{ participation : 참가자
     meeting ||--o{ chat_message : 채팅방
     meeting ||--o{ cancel_request : 방장_취소
@@ -89,10 +90,18 @@ erDiagram
         ENUM source
         VARCHAR source_id
         VARCHAR name
-        CHAR sigungu_code
+        CHAR district_code
         POINT location
         VARCHAR data_version
         BOOLEAN active
+    }
+
+    district {
+        CHAR code PK
+        VARCHAR province_name
+        VARCHAR name
+        DOUBLE latitude
+        DOUBLE longitude
     }
 
     meeting {

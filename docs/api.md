@@ -16,6 +16,10 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `POST /api/auth/password-reset` | 비밀번호 재설정 | 불필요 |
 | `GET /api/categories` | 카테고리 목록 | 불필요 |
 | `POST /api/meetings` | 모임 개설 | 필요 |
+| `GET /api/meetings/{meetingId}` | 모임 상세 | 필요 |
+| `GET /api/map/places` | 지도 핀 (확대한 지도의 장소별 모임 수) | 필요 |
+| `GET /api/map/regions` | 시군구 묶음 (축소한 지도의 시군구별 모임 수) | 필요 |
+| `GET /api/places/{placeId}/meetings` | 핀을 눌렀을 때 그 장소의 모임 목록 | 필요 |
 
 ## 공통
 
@@ -315,3 +319,152 @@ API별 오류는 아래 각 절에 있다.
 | 409 | `HOST_SCHEDULE_CONFLICT` | 방장에게 같은 집합 시각의 모집중·마감 모임이 이미 있음 (장소는 상관없음) | 집합 시각을 바꾸게 한다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원의 앞선 개설 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 **같은 `Idempotency-Key`로** 다시 보낸다. 앞 요청이 성공했으면 그 모임을 받는다 |
 | 400 | `INVALID_IDEMPOTENCY_KEY` | `Idempotency-Key` 헤더가 없거나 UUID 형식이 아님 | 화면 버그. 개설 화면을 열 때 UUID를 만들어 붙인다 |
+
+### `GET /api/meetings/{meetingId}`
+
+모임 상세를 준다. 취소·종료된 모임도 볼 수 있다 (참가했던 모임을 다시 열 때).
+
+응답 200:
+
+```json
+{
+  "data": {
+    "meetingId": 31,
+    "title": "저녁 모임",
+    "description": "같이 저녁 먹어요",
+    "category": {"code": "FOOD", "name": "맛집"},
+    "place": {"placeId": 12, "name": "을지로 골뱅이", "roadAddress": "서울특별시 중구 세종대로 110", "latitude": 37.5665, "longitude": 126.978},
+    "host": {"memberId": 7, "nickname": "골뱅이러버", "admin": false},
+    "meetAt": "2027-01-10T19:00:00",
+    "capacity": 4,
+    "approvedCount": 2,
+    "joinType": "APPROVAL",
+    "genderCondition": "ANY",
+    "ageBands": ["TWENTIES", "THIRTIES"],
+    "cancelDeadlineAt": "2027-01-10T17:00:00",
+    "checkinStartAt": "2027-01-10T18:40:00",
+    "checkinEndAt": "2027-01-10T19:40:00",
+    "status": "RECRUITING",
+    "applicationClosed": false,
+    "kakaoMapUrl": null
+  }
+}
+```
+
+- `host.nickname`: 탈퇴한 회원이면 `null`. 화면은 '탈퇴한 회원'으로 보여 준다
+- `host.admin`: `true`면 닉네임 옆에 운영자 배지를 단다
+- `capacity`: `null`이면 정원 제한 없음. `ageBands`: 비어 있으면 연령 무관
+- `cancelDeadlineAt`: 신청 마감이자 무료 취소 기한
+- `status`: `RECRUITING`(모집중), `FULL`(정원 참), `ENDED`(종료), `CANCELED`(취소)
+- `applicationClosed`: 서버 시각 기준으로 신청 마감 시각이 지났으면 `true`. 휴대폰 시계로 계산하지 말고 이 값으로 '신청 마감'을 표시한다
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아가고 목록을 다시 불러온다 |
+| 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
+
+## 지도
+
+지도에는 진행 중인 모임만 보인다. 취소·종료된 모임과 체크인 시간이 끝난 모임은 어떤 보기에서도 나오지 않는다.
+
+보기 파라미터 `applicableOnly`(기본 `true`, '신청 가능만'):
+
+- `true`: 모집중이면서 신청 마감 전인 모임만 센다
+- `false`: 정원이 찬 모임과 신청 마감이 지난 모임도 센다. 화면은 이런 모임에 '마감'을 표시한다
+
+### `GET /api/map/places`
+
+확대한 지도에서 보이는 영역 안의 핀을 준다. 영역은 위도·경도 폭이 각각 0.3도까지 받는다. 핀 하나는 장소 하나이고, 그 장소에서 보이는 모임 수가 붙는다. 같은 장소의 모임은 핀 하나로 묶인다.
+
+쿼리 파라미터:
+
+| 이름 | 타입 | 규칙 |
+|---|---|---|
+| `swLat`, `swLng` | number | 필수. 화면 남서쪽 꼭짓점의 위도(-90~90)·경도(-180~180) |
+| `neLat`, `neLng` | number | 필수. 화면 북동쪽 꼭짓점의 위도·경도. 남서쪽보다 커야 한다 |
+| `applicableOnly` | boolean | 선택, 기본 `true`. 위 '보기 파라미터' 참고 |
+
+```
+GET /api/map/places?swLat=37.55&swLng=126.96&neLat=37.58&neLng=126.99
+```
+
+응답 200 (순서 없음):
+
+```json
+{"data": [{"placeId": 12, "name": "을지로 골뱅이", "latitude": 37.5665, "longitude": 126.978, "meetingCount": 2}]}
+```
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 400 | `VALIDATION_FAILED` | 꼭짓점이 빠졌거나 범위 밖, 남서쪽이 북동쪽보다 크거나 같음 | 화면 버그. 지도에서 받은 영역을 그대로 보낸다 |
+| 400 | `MAP_AREA_TOO_LARGE` | 영역의 위도 폭이나 경도 폭이 0.3도(서울시 크기 정도)를 넘음 | 이 축척부터는 시군구 묶음(`GET /api/map/regions`)으로 바꿔 그린다 |
+| 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
+
+### `GET /api/map/regions`
+
+축소한 지도에서 쓰는 시군구 묶음을 준다. 시군구마다 이름, 보이는 모임 수, 묶음을 그릴 위치가 붙는다. 위치는 시군구마다 정해진 대표 위치라 모임이 바뀌어도 움직이지 않는다. 전국 시군구(256개)를 한 번에 주므로 영역을 보내지 않는다. 지도를 움직일 때마다 다시 부를 필요 없이, 축소 화면에 들어갈 때 한 번 받으면 된다.
+
+장소 핀(`GET /api/map/places`)이 `MAP_AREA_TOO_LARGE`를 돌려주는 축척(위도나 경도 폭 0.3도 초과)부터 이 묶음으로 바꿔 그린다. 묶음을 누르면 그 위치로 확대해 장소 핀을 받는다.
+
+쿼리 파라미터:
+
+| 이름 | 타입 | 규칙 |
+|---|---|---|
+| `applicableOnly` | boolean | 선택, 기본 `true`. 위 '보기 파라미터' 참고 |
+
+응답 200 (순서 없음, 모임이 있는 시군구만):
+
+```json
+{"data": [{"districtCode": "11140", "provinceName": "서울특별시", "name": "중구", "latitude": 37.5601444, "longitude": 126.9959719, "meetingCount": 3}]}
+```
+
+- `districtCode`: 시군구 코드(5자리). 구가 있는 시는 구 단위로 나뉜다 (수원시는 장안구·권선구·팔달구·영통구 4개)
+- `provinceName`: 시도 이름
+- `name`: 시도를 뺀 이름. 구가 있는 시는 `수원시 장안구`처럼 시 이름이 붙는다. 세종은 `세종특별자치시`
+- `latitude`, `longitude`: 묶음을 그릴 위치. 시군구 경계 안의 고정된 점이다. 경계 자료가 아직 없는 새 구(인천 서해구·검단구, 화성시 만세·효행·병점·동탄구)는 그 구에서 모임이 있는 장소들의 평균 위치라 모임에 따라 조금 움직인다
+- 시군구 정보가 없는 장소의 모임은 묶음에서 빠진다 (장소 핀에는 나온다)
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
+
+### `GET /api/places/{placeId}/meetings`
+
+핀을 눌렀을 때 그 장소의 모임 목록을 준다. 지도 핀과 같은 보기 조건을 따르고, 집합 시각이 이른 순서다.
+
+쿼리 파라미터:
+
+| 이름 | 타입 | 규칙 |
+|---|---|---|
+| `applicableOnly` | boolean | 선택, 기본 `true`. 위 '보기 파라미터' 참고. 핀을 받을 때와 같은 값을 보낸다 |
+| `page`, `size` | number | 선택. 공통 페이징 규칙 (1부터, 기본 20, 최대 100) |
+
+응답 200:
+
+```json
+{
+  "data": [
+    {
+      "meetingId": 31,
+      "title": "저녁 모임",
+      "category": {"code": "FOOD", "name": "맛집"},
+      "meetAt": "2027-01-10T19:00:00",
+      "capacity": 4,
+      "approvedCount": 2,
+      "status": "RECRUITING",
+      "applicationClosed": false
+    }
+  ],
+  "page": {"number": 1, "size": 20, "hasNext": false}
+}
+```
+
+- `capacity`: 방장 포함 정원. `null`이면 정원 제한 없음
+- `approvedCount`: 승인된 인원 (방장 포함)
+- `status`: `RECRUITING`(모집중) 또는 `FULL`(정원 참)
+- `applicationClosed`: 서버 시각 기준으로 신청 마감 시각이 지났으면 `true`. 휴대폰 시계로 계산하지 말고 이 값으로 '신청 마감'을 표시한다. `status`가 `FULL`이거나 이 값이 `true`면 '마감'으로 보여 준다
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 404 | `PLACE_NOT_FOUND` | 없는 장소이거나, 원본 데이터에서 사라져 숨긴 장소 | 핀 목록을 다시 불러온다 |
+| 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
