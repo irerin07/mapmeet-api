@@ -33,6 +33,7 @@ public enum ErrorCode {
 	MEMBER_RESTRICTED(HttpStatus.FORBIDDEN, "이용 제한 기간에는 모임에 참가하거나 모임을 열 수 없습니다."),
 	CREATE_RESTRICTED(HttpStatus.FORBIDDEN, "모임 개설 제한 기간에는 모임을 열 수 없습니다."),
 	ACTIVE_MEETING_LIMIT(HttpStatus.CONFLICT, "진행 중인 모임은 3개까지 열 수 있습니다."),
+	HOST_SCHEDULE_CONFLICT(HttpStatus.CONFLICT, "같은 집합 시각에 이미 진행 중인 모임이 있습니다. 집합 시각을 바꿔 주세요."),
 	INVALID_IDEMPOTENCY_KEY(HttpStatus.BAD_REQUEST, "요청 키가 없거나 형식이 올바르지 않습니다. 앱을 최신 버전으로 업데이트해 주세요.");
 
 	private final HttpStatus status;

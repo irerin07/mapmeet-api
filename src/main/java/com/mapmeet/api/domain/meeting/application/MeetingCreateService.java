@@ -59,6 +59,10 @@ public class MeetingCreateService {
 		}
 
 		checkCanCreate(host, now);
+		if (this.meetingRepository.existsActiveHostedMeetingAt(host.getId(), command.meetAt())) {
+			throw new ApiException(ErrorCode.HOST_SCHEDULE_CONFLICT);
+		}
+
 		if (!command.condition().allows(host.getGender(), host.getBirthDate(), command.meetAt().toLocalDate())) {
 			throw new ApiException(ErrorCode.HOST_NOT_ELIGIBLE);
 		}

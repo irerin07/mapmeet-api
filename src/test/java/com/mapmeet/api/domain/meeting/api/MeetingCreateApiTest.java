@@ -284,6 +284,17 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 			.isEqualTo(3);
 	}
 
+	@Test
+	void 같은_집합_시각에_진행_중인_모임이_있으면_장소가_달라도_409_HOST_SCHEDULE_CONFLICT() throws Exception {
+		Member host = fixtures.member();
+		Meeting existing = fixtures.meeting(host);
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+		body.put("meetAt", existing.getMeetAt().toString());
+
+		create(host, body).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("HOST_SCHEDULE_CONFLICT"));
+	}
+
 	/** 모든 검사를 통과하는 요청 본문. 테스트마다 필요한 칸만 바꾼다 */
 	private static Map<String, Object> body(Place place, Category category) {
 		Map<String, Object> body = new LinkedHashMap<>();

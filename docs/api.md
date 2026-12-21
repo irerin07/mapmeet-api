@@ -312,4 +312,5 @@ API별 오류는 아래 각 절에 있다.
 | 403 | `CREATE_RESTRICTED` | 모임을 자주 만들고 취소해 개설만 제한된 기간 | `message`를 보여 주고 개설 화면을 닫는다 |
 | 403 | `BANNED_MEMBER` | 영구 정지된 계정 | 저장한 토큰을 지우고 로그인 화면으로 |
 | 409 | `ACTIVE_MEETING_LIMIT` | 진행 중인 모임(모집중·마감이면서 체크인 마감 전)이 이미 3개 | 체크인이 끝나거나 모임이 종료·취소된 뒤 다시 열 수 있다고 안내 |
+| 409 | `HOST_SCHEDULE_CONFLICT` | 방장에게 같은 집합 시각의 모집중·마감 모임이 이미 있음 (장소는 상관없음) | 집합 시각을 바꾸게 한다 |
 | 400 | `INVALID_IDEMPOTENCY_KEY` | `Idempotency-Key` 헤더가 없거나 UUID 형식이 아님 | 화면 버그. 개설 화면을 열 때 UUID를 만들어 붙인다 |
