@@ -22,7 +22,7 @@
 - [x] C6. [DB] 장소의 모임 목록은 보이는 모임만 집합 시각 순으로 주고, 다음 페이지 여부를 안다. 신청 가능만 필터를 따른다
 - [x] C7. [API] `GET /api/map/places` 정상 응답과 로그인 필요(401)
 - [x] C8. [API] 너무 넓은 영역은 400 `MAP_AREA_TOO_LARGE`, 뒤집힌 영역은 400 `VALIDATION_FAILED`
-- [ ] C9. [API] `GET /api/places/{placeId}/meetings` 정상 응답(페이징)과 없는·숨긴 장소 404 `PLACE_NOT_FOUND`
+- [x] C9. [API] `GET /api/places/{placeId}/meetings` 정상 응답(페이징)과 없는·숨긴 장소 404 `PLACE_NOT_FOUND`
 - [ ] C10. [API] `GET /api/meetings/{meetingId}` 상세(방장 운영자 표시, 신청 마감 여부)와 없는 모임 404 `MEETING_NOT_FOUND`
 - [ ] C11. [DB] 시군구 표를 만들고, 시군구별 모임 수·이름·장소 평균 위치를 센다. 시군구 코드 없는 장소는 빠지고 보기 조건은 핀과 같다
 - [ ] C12. [API] `GET /api/map/regions` 정상 응답

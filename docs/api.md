@@ -17,6 +17,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `GET /api/categories` | 카테고리 목록 | 불필요 |
 | `POST /api/meetings` | 모임 개설 | 필요 |
 | `GET /api/map/places` | 지도 핀 (확대한 지도의 장소별 모임 수) | 필요 |
+| `GET /api/places/{placeId}/meetings` | 핀을 눌렀을 때 그 장소의 모임 목록 | 필요 |
 
 ## 공통
 
@@ -352,4 +353,45 @@ GET /api/map/places?swLat=37.55&swLng=126.96&neLat=37.58&neLng=126.99
 |---|---|---|---|
 | 400 | `VALIDATION_FAILED` | 꼭짓점이 빠졌거나 범위 밖, 남서쪽이 북동쪽보다 크거나 같음 | 화면 버그. 지도에서 받은 영역을 그대로 보낸다 |
 | 400 | `MAP_AREA_TOO_LARGE` | 영역의 위도 폭이나 경도 폭이 0.3도(서울시 크기 정도)를 넘음 | 이 축척부터는 시군구 묶음(`GET /api/map/regions`)으로 바꿔 그린다 |
+| 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
+
+### `GET /api/places/{placeId}/meetings`
+
+핀을 눌렀을 때 그 장소의 모임 목록을 준다. 지도 핀과 같은 보기 조건을 따르고, 집합 시각이 이른 순서다.
+
+쿼리 파라미터:
+
+| 이름 | 타입 | 규칙 |
+|---|---|---|
+| `applicableOnly` | boolean | 선택, 기본 `true`. 위 '보기 파라미터' 참고. 핀을 받을 때와 같은 값을 보낸다 |
+| `page`, `size` | number | 선택. 공통 페이징 규칙 (1부터, 기본 20, 최대 100) |
+
+응답 200:
+
+```json
+{
+  "data": [
+    {
+      "meetingId": 31,
+      "title": "저녁 모임",
+      "category": {"code": "FOOD", "name": "맛집"},
+      "meetAt": "2027-01-10T19:00:00",
+      "capacity": 4,
+      "approvedCount": 2,
+      "status": "RECRUITING",
+      "applicationClosed": false
+    }
+  ],
+  "page": {"number": 1, "size": 20, "hasNext": false}
+}
+```
+
+- `capacity`: 방장 포함 정원. `null`이면 정원 제한 없음
+- `approvedCount`: 승인된 인원 (방장 포함)
+- `status`: `RECRUITING`(모집중) 또는 `FULL`(정원 참)
+- `applicationClosed`: 서버 시각 기준으로 신청 마감 시각이 지났으면 `true`. 휴대폰 시계로 계산하지 말고 이 값으로 '신청 마감'을 표시한다. `status`가 `FULL`이거나 이 값이 `true`면 '마감'으로 보여 준다
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 404 | `PLACE_NOT_FOUND` | 없는 장소이거나, 원본 데이터에서 사라져 숨긴 장소 | 핀 목록을 다시 불러온다 |
 | 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
