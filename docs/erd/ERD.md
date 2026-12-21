@@ -8,7 +8,7 @@
 
 ![ERD](erd.svg)
 
-> erd.svg는 `member_agreement` 추가 전 그림입니다. 최신 구조는 아래 Mermaid 원본을 보세요.
+> erd.svg는 `member_agreement` 추가 전 그림입니다 (V8~V10 반영 안 됨). 최신 구조는 아래 Mermaid 원본을 보세요.
 
 이미지가 보이지 않으면 아래 Mermaid 원본([erd.mmd](erd.mmd))을 쓰세요. 따옴표 없이 작성해 어느 Mermaid 뷰어에서도 그대로 그려집니다. 컬럼 설명은 [schema.sql](schema.sql)의 COMMENT에 있습니다.
 

@@ -26,4 +26,4 @@
 - [x] C10. [API] `GET /api/meetings/{meetingId}` 상세(방장 운영자 표시, 신청 마감 여부)와 없는 모임 404 `MEETING_NOT_FOUND`
 - [x] C11. [DB] 시군구 표를 만들고, 시군구별 모임 수·이름·장소 평균 위치를 센다. 시군구 코드 없는 장소는 빠지고 보기 조건은 핀과 같다
 - [x] C12. [API] `GET /api/map/regions` 정상 응답
-- [ ] C13. 문서: `docs/api.md`·Docs 사본, ERD 규칙 표·`erd.mmd`·`erd.svg`, 백로그(필터·전체 목록 추가, erd.svg 항목 삭제), 기획서·업데이트 로그
+- [x] C13. 문서: `docs/api.md`·Docs 사본, ERD 규칙 표·`erd.mmd`·`erd.svg`, 백로그(필터·전체 목록 추가, erd.svg 항목 삭제), 기획서·업데이트 로그
