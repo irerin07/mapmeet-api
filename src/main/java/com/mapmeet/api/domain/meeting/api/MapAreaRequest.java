@@ -1,5 +1,6 @@
 package com.mapmeet.api.domain.meeting.api;
 
+import com.mapmeet.api.domain.meeting.domain.MapArea;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -19,6 +20,10 @@ public record MapAreaRequest(
 	static final String LATITUDE_MESSAGE = "위도는 -90부터 90까지 입력해 주세요.";
 
 	static final String LONGITUDE_MESSAGE = "경도는 -180부터 180까지 입력해 주세요.";
+
+	MapArea toMapArea() {
+		return new MapArea(this.swLat, this.swLng, this.neLat, this.neLng);
+	}
 
 	/** 남서쪽 꼭짓점이 북동쪽보다 위도·경도 모두 작아야 한다. 값이 빠졌으면 각 필드 검사가 알린다 */
 	@AssertTrue(message = "지도 영역의 남서쪽 좌표가 북동쪽 좌표보다 작아야 합니다.")

@@ -20,7 +20,7 @@
 - [x] C4. [DB] 취소·종료된 모임과 체크인 마감 시각이 된 모임은 세지 않는다 (마감 1분 전은 센다)
 - [x] C5. [DB] 신청 가능만이면 정원 찬 모임과 신청 마감 시각이 된 모임은 세지 않는다 (마감 1분 전은 센다). 끄면 센다
 - [x] C6. [DB] 장소의 모임 목록은 보이는 모임만 집합 시각 순으로 주고, 다음 페이지 여부를 안다. 신청 가능만 필터를 따른다
-- [ ] C7. [API] `GET /api/map/places` 정상 응답과 로그인 필요(401)
+- [x] C7. [API] `GET /api/map/places` 정상 응답과 로그인 필요(401)
 - [ ] C8. [API] 너무 넓은 영역은 400 `MAP_AREA_TOO_LARGE`, 뒤집힌 영역은 400 `VALIDATION_FAILED`
 - [ ] C9. [API] `GET /api/places/{placeId}/meetings` 정상 응답(페이징)과 없는·숨긴 장소 404 `PLACE_NOT_FOUND`
 - [ ] C10. [API] `GET /api/meetings/{meetingId}` 상세(방장 운영자 표시, 신청 마감 여부)와 없는 모임 404 `MEETING_NOT_FOUND`

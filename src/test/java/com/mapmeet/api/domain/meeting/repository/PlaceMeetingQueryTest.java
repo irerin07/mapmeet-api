@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.function.Consumer;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.PlaceMeetingRow;
 import com.mapmeet.api.domain.place.domain.Place;
 import com.mapmeet.api.global.paging.PagedResult;
 import com.mapmeet.api.support.RepositoryTestSupport;

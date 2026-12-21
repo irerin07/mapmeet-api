@@ -1,0 +1,69 @@
+package com.mapmeet.api.domain.meeting.api;
+
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.place.domain.Place;
+import com.mapmeet.api.support.IntegrationTestSupport;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/**
+ * 지도 핀 API. 보이는 모임의 조건과 경계값은 MeetingMapQueryTest, 영역 폭 경계값은 MapAreaTest가 맡는다. 여기서는 정상 흐름,
+ * 기본 보기(신청 가능만), 오류 코드마다 대표 사례를 본다.
+ */
+class MeetingMapApiTest extends IntegrationTestSupport {
+
+	@Autowired
+	JdbcTemplate jdbcTemplate;
+
+	@Test
+	void 영역_안_장소마다_핀을_준다() throws Exception {
+		Place place = fixtures.place(37.5665, 126.9780);
+		fixtures.meeting(fixtures.member(), (m) -> m.place(place));
+
+		this.mockMvc.perform(cityHall().with(auth.as(fixtures.member())))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data", hasSize(1)))
+			.andExpect(jsonPath("$.data[0].placeId").value(place.getId()))
+			.andExpect(jsonPath("$.data[0].name").value(place.getName()))
+			.andExpect(jsonPath("$.data[0].latitude").value(37.5665))
+			.andExpect(jsonPath("$.data[0].longitude").value(126.978))
+			.andExpect(jsonPath("$.data[0].meetingCount").value(1));
+	}
+
+	@Test
+	void 기본은_신청_가능한_모임만_세고_끄면_정원_찬_모임도_센다() throws Exception {
+		Place place = fixtures.place(37.5665, 126.9780);
+		Meeting full = fixtures.meeting(fixtures.member(), (m) -> m.place(place));
+		this.jdbcTemplate.update("update meeting set status = 'FULL' where id = ?", full.getId());
+
+		this.mockMvc.perform(cityHall().with(auth.as(fixtures.member())))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data", hasSize(0)));
+		this.mockMvc.perform(cityHall().param("applicableOnly", "false").with(auth.as(fixtures.member())))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data[0].meetingCount").value(1));
+	}
+
+	@Test
+	void 로그인하지_않으면_401() throws Exception {
+		this.mockMvc.perform(cityHall())
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+	}
+
+	private static MockHttpServletRequestBuilder cityHall() {
+		return get("/api/map/places").param("swLat", "37.55")
+			.param("swLng", "126.96")
+			.param("neLat", "37.58")
+			.param("neLng", "126.99");
+	}
+
+}

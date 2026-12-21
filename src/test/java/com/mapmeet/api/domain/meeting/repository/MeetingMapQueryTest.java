@@ -7,6 +7,7 @@ import java.util.List;
 
 import com.mapmeet.api.domain.meeting.domain.MapArea;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.PlacePinRow;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.place.domain.Place;
 import com.mapmeet.api.support.RepositoryTestSupport;

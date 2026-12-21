@@ -6,6 +6,8 @@ import java.util.Optional;
 
 import com.mapmeet.api.domain.meeting.domain.MapArea;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.PlaceMeetingRow;
+import com.mapmeet.api.domain.meeting.domain.PlacePinRow;
 import com.mapmeet.api.global.paging.PagedResult;
 import com.mapmeet.api.global.paging.Paging;
 

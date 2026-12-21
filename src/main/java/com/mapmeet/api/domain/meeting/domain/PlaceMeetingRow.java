@@ -1,8 +1,8 @@
-package com.mapmeet.api.domain.meeting.repository;
+package com.mapmeet.api.domain.meeting.domain;
 
 import java.time.LocalDateTime;
 
-/** 장소의 모임 목록 한 줄 */
+/** 장소의 모임 목록 한 줄 (조회 결과 모양) */
 public interface PlaceMeetingRow {
 
 	Long getId();
