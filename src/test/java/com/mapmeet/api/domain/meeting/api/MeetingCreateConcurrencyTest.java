@@ -34,6 +34,9 @@ class MeetingCreateConcurrencyTest extends IntegrationTestSupport {
 
 	private static final int REQUESTS = 5;
 
+	/** 연타·재전송 폭주를 흉내 낸다. DB 연결 풀(기본 10개)보다 훨씬 많다 */
+	private static final int MANY_REQUESTS = 100;
+
 	@Autowired
 	JdbcTemplate jdbcTemplate;
 
@@ -124,6 +127,51 @@ class MeetingCreateConcurrencyTest extends IntegrationTestSupport {
 			.formatted(fixtures.place().getId(), fixtures.category("FOOD").getId());
 	}
 
+	@Test
+	void 같은_멱등키로_동시에_100번_보내도_모임은_1개이고_응답은_같은_모임_ID_아니면_처리_중_409다() throws Exception {
+		Member host = fixtures.member();
+		String key = UUID.randomUUID().toString();
+
+		List<MockHttpServletResponse> responses = sendAtOnce(host, () -> key, MANY_REQUESTS);
+
+		long meetingId = this.jdbcTemplate.queryForObject("select id from meeting where host_id = ?", Long.class,
+				host.getId());
+		assertThat(responses).extracting(MockHttpServletResponse::getStatus).isSubsetOf(201, 409);
+		assertThat(responses).filteredOn((response) -> response.getStatus() == 201)
+			.extracting(MeetingCreateConcurrencyTest::meetingIdOf)
+			.isNotEmpty()
+			.containsOnly(meetingId);
+		assertThat(responses).filteredOn((response) -> response.getStatus() == 409)
+			.extracting(MeetingCreateConcurrencyTest::errorCodeOf)
+			.isSubsetOf("REQUEST_IN_PROGRESS");
+		assertThat(meetingCountOf(host)).isEqualTo(1);
+	}
+
+	@Test
+	void 진행_중_모임이_2개인_회원이_동시에_100개를_열어도_1개만_생기고_500은_없다() throws Exception {
+		Member host = fixtures.member();
+		fixtures.meeting(host);
+		fixtures.meeting(host);
+
+		List<MockHttpServletResponse> responses = sendAtOnce(host, () -> UUID.randomUUID().toString(), MANY_REQUESTS);
+
+		assertThat(responses).filteredOn((response) -> response.getStatus() == 201).hasSize(1);
+		assertThat(responses).filteredOn((response) -> response.getStatus() != 201)
+			.extracting(MeetingCreateConcurrencyTest::errorCodeOf)
+			.hasSize(MANY_REQUESTS - 1)
+			.isSubsetOf("ACTIVE_MEETING_LIMIT", "HOST_SCHEDULE_CONFLICT", "REQUEST_IN_PROGRESS");
+		assertThat(meetingCountOf(host)).isEqualTo(3);
+	}
+
+	private static String errorCodeOf(MockHttpServletResponse response) {
+		try {
+			return JsonPath.read(response.getContentAsString(), "$.error.code");
+		}
+		catch (UnsupportedEncodingException ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
 	private long meetingCountOf(Member host) {
 		return this.jdbcTemplate.queryForObject("select count(*) from meeting where host_id = ?", Long.class,
 				host.getId());
@@ -140,13 +188,18 @@ class MeetingCreateConcurrencyTest extends IntegrationTestSupport {
 
 	/** 여러 스레드가 같은 순간에 개설 요청을 보낸다. 키는 요청마다 keys에서 받는다 */
 	private List<MockHttpServletResponse> sendAtOnce(Member host, Supplier<String> keys) throws Exception {
+		return sendAtOnce(host, keys, REQUESTS);
+	}
+
+	private List<MockHttpServletResponse> sendAtOnce(Member host, Supplier<String> keys, int requests)
+			throws Exception {
 		String body = requestBody();
-		CountDownLatch ready = new CountDownLatch(REQUESTS);
+		CountDownLatch ready = new CountDownLatch(requests);
 		CountDownLatch start = new CountDownLatch(1);
-		ExecutorService executor = Executors.newFixedThreadPool(REQUESTS);
+		ExecutorService executor = Executors.newFixedThreadPool(requests);
 		try {
 			List<Future<MockHttpServletResponse>> futures = new ArrayList<>();
-			for (int i = 0; i < REQUESTS; i++) {
+			for (int i = 0; i < requests; i++) {
 				String key = keys.get();
 				futures.add(executor.submit(() -> {
 					ready.countDown();
@@ -166,7 +219,7 @@ class MeetingCreateConcurrencyTest extends IntegrationTestSupport {
 
 			List<MockHttpServletResponse> responses = new ArrayList<>();
 			for (Future<MockHttpServletResponse> future : futures) {
-				responses.add(future.get(30, TimeUnit.SECONDS));
+				responses.add(future.get(60, TimeUnit.SECONDS));
 			}
 
 			return responses;
