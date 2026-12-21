@@ -1,5 +1,6 @@
 package com.mapmeet.api.domain.meeting.api;
 
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 import com.mapmeet.api.domain.meeting.application.MeetingCreateService;
@@ -34,16 +35,19 @@ public class MeetingController {
 	public ApiResponse<MeetingCreateResponse> create(@AuthenticationPrincipal Long memberId,
 			@RequestHeader(name = IDEMPOTENCY_KEY_HEADER, required = false) String idempotencyKey,
 			@Valid @RequestBody MeetingCreateRequest request) {
-		checkIdempotencyKey(idempotencyKey);
+		String createRequestKey = normalizeIdempotencyKey(idempotencyKey);
+		long meetingId = this.meetingCreateService.create(request.toCommand(memberId, createRequestKey));
 
-		return ApiResponse.of(new MeetingCreateResponse(this.meetingCreateService.create(request.toCommand(memberId))));
+		return ApiResponse.of(new MeetingCreateResponse(meetingId));
 	}
 
-	/** 화면이 개설 화면마다 만드는 UUID(소문자·대문자 모두, 하이픈 포함 36자) */
-	private static void checkIdempotencyKey(String key) {
+	/** 화면이 개설 화면마다 만드는 UUID(하이픈 포함 36자). 대소문자만 다른 키는 같은 키로 보도록 소문자로 맞춘다 */
+	private static String normalizeIdempotencyKey(String key) {
 		if (key == null || !UUID_PATTERN.matcher(key).matches()) {
 			throw new ApiException(ErrorCode.INVALID_IDEMPOTENCY_KEY);
 		}
+
+		return key.toLowerCase(Locale.ROOT);
 	}
 
 }

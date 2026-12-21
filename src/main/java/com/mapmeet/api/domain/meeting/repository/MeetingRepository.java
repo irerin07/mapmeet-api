@@ -1,6 +1,7 @@
 package com.mapmeet.api.domain.meeting.repository;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 
@@ -22,5 +23,9 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 			  and m.checkinEndAt > :now
 			""")
 	long countActiveHostedMeetings(@Param("hostId") Long hostId, @Param("now") LocalDateTime now);
+
+	/** 같은 개설 요청 키로 이미 만든 모임의 ID (uk_meeting_host_create_request_key) */
+	@Query("select m.id from Meeting m where m.host.id = :hostId and m.createRequestKey = :key")
+	Optional<Long> findIdByCreateRequestKey(@Param("hostId") Long hostId, @Param("key") String key);
 
 }

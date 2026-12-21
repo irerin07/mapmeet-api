@@ -2,6 +2,7 @@ package com.mapmeet.api.domain.meeting.application;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import com.mapmeet.api.domain.category.domain.Category;
 import com.mapmeet.api.domain.category.repository.CategoryRepository;
@@ -48,6 +49,15 @@ public class MeetingCreateService {
 		Member host = this.memberRepository.findByIdForUpdate(command.hostId())
 			.filter((member) -> member.getStatus() != MemberStatus.WITHDRAWN)
 			.orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+
+		// 회원 행을 잠근 뒤 찾으므로 같은 키의 동시 요청도 앞 요청이 커밋한 모임을 본다. 재전송은 다른 검사(3개 제한 등) 전에 처음 결과를
+		// 돌려준다
+		Optional<Long> alreadyCreated = this.meetingRepository.findIdByCreateRequestKey(host.getId(),
+				command.createRequestKey());
+		if (alreadyCreated.isPresent()) {
+			return alreadyCreated.get();
+		}
+
 		checkCanCreate(host, now);
 		if (!command.condition().allows(host.getGender(), host.getBirthDate(), command.meetAt().toLocalDate())) {
 			throw new ApiException(ErrorCode.HOST_NOT_ELIGIBLE);
@@ -68,7 +78,8 @@ public class MeetingCreateService {
 		}
 
 		Meeting meeting = Meeting.open(host, place, category, command.title(), command.description(), schedule,
-				command.capacity(), command.joinType(), command.condition(), command.kakaoMapUrl());
+				command.capacity(), command.joinType(), command.condition(), command.kakaoMapUrl(),
+				command.createRequestKey());
 
 		this.meetingRepository.save(meeting);
 		this.participationRepository.save(Participation.host(meeting));

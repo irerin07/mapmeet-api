@@ -266,6 +266,24 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 			.isZero();
 	}
 
+	@Test
+	void 같은_멱등키로_다시_요청하면_새로_만들지_않고_같은_모임을_돌려준다() throws Exception {
+		Member host = fixtures.member();
+		fixtures.meeting(host);
+		fixtures.meeting(host);
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+		String key = UUID.randomUUID().toString();
+		long first = meetingIdOf(create(host, body, key).andExpect(status().isCreated()));
+
+		// 이 모임으로 진행 중 3개가 찼지만, 재전송은 409가 아니라 처음 결과를 돌려받는다
+		long retried = meetingIdOf(create(host, body, key.toUpperCase()).andExpect(status().isCreated()));
+
+		assertThat(retried).isEqualTo(first);
+		assertThat(this.jdbcTemplate.queryForObject("select count(*) from meeting where host_id = ?", Long.class,
+				host.getId()))
+			.isEqualTo(3);
+	}
+
 	/** 모든 검사를 통과하는 요청 본문. 테스트마다 필요한 칸만 바꾼다 */
 	private static Map<String, Object> body(Place place, Category category) {
 		Map<String, Object> body = new LinkedHashMap<>();

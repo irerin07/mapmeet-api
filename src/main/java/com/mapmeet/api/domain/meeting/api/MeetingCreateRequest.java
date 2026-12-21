@@ -34,12 +34,12 @@ public record MeetingCreateRequest(@NotNull Long placeId, @NotNull Long category
 				regexp = "^https://(place\\.map\\.kakao\\.com|kko\\.to)/\\S+$",
 				message = KAKAO_MAP_MESSAGE) String kakaoMapUrl) {
 
-	MeetingCreateCommand toCommand(long hostId) {
+	MeetingCreateCommand toCommand(long hostId, String createRequestKey) {
 		return new MeetingCreateCommand(hostId, this.placeId, this.categoryId, this.title, this.description,
 				this.meetAt, this.capacity, this.joinType,
 				new ParticipationCondition(this.genderCondition, this.ageBands == null ? Set.of() : this.ageBands),
-				this.deadlineHoursBefore, this.checkinStartMinutesBefore, this.checkinEndMinutesAfter,
-				this.kakaoMapUrl);
+				this.deadlineHoursBefore, this.checkinStartMinutesBefore, this.checkinEndMinutesAfter, this.kakaoMapUrl,
+				createRequestKey);
 	}
 
 	private static final String CAPACITY_MESSAGE = "정원은 방장을 포함해 2~999명으로 정하거나 비워 두세요(제한 없음).";
