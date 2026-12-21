@@ -103,6 +103,16 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 	List<PlaceMeetingRow> findPlaceMeetings(@Param("placeId") long placeId, @Param("now") LocalDateTime now,
 			@Param("applicableOnly") boolean applicableOnly, @Param("offset") long offset, @Param("limit") int limit);
 
+	/** 상세 화면용. 방장·장소·카테고리를 함께 읽는다 (open-in-view를 끄므로 트랜잭션 밖에서 지연 로딩할 수 없다) */
+	@Query("""
+			select m from Meeting m
+			join fetch m.host
+			join fetch m.place
+			join fetch m.category
+			where m.id = :id
+			""")
+	Optional<Meeting> findDetailById(@Param("id") Long id);
+
 	/** 같은 개설 요청 키로 이미 만든 모임의 ID (uk_meeting_host_create_request_key) */
 	@Query("select m.id from Meeting m where m.host.id = :hostId and m.createRequestKey = :key")
 	Optional<Long> findIdByCreateRequestKey(@Param("hostId") Long hostId, @Param("key") String key);

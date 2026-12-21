@@ -38,7 +38,10 @@ public enum ErrorCode {
 	INVALID_IDEMPOTENCY_KEY(HttpStatus.BAD_REQUEST, "요청 키가 없거나 형식이 올바르지 않습니다. 앱을 최신 버전으로 업데이트해 주세요."),
 
 	// 지도
-	MAP_AREA_TOO_LARGE(HttpStatus.BAD_REQUEST, "지도를 더 확대해 주세요.");
+	MAP_AREA_TOO_LARGE(HttpStatus.BAD_REQUEST, "지도를 더 확대해 주세요."),
+
+	// 모임 조회
+	MEETING_NOT_FOUND(HttpStatus.NOT_FOUND, "모임을 찾을 수 없습니다.");
 
 	private final HttpStatus status;
 

@@ -16,6 +16,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `POST /api/auth/password-reset` | 비밀번호 재설정 | 불필요 |
 | `GET /api/categories` | 카테고리 목록 | 불필요 |
 | `POST /api/meetings` | 모임 개설 | 필요 |
+| `GET /api/meetings/{meetingId}` | 모임 상세 | 필요 |
 | `GET /api/map/places` | 지도 핀 (확대한 지도의 장소별 모임 수) | 필요 |
 | `GET /api/places/{placeId}/meetings` | 핀을 눌렀을 때 그 장소의 모임 목록 | 필요 |
 
@@ -317,6 +318,49 @@ API별 오류는 아래 각 절에 있다.
 | 409 | `HOST_SCHEDULE_CONFLICT` | 방장에게 같은 집합 시각의 모집중·마감 모임이 이미 있음 (장소는 상관없음) | 집합 시각을 바꾸게 한다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원의 앞선 개설 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 **같은 `Idempotency-Key`로** 다시 보낸다. 앞 요청이 성공했으면 그 모임을 받는다 |
 | 400 | `INVALID_IDEMPOTENCY_KEY` | `Idempotency-Key` 헤더가 없거나 UUID 형식이 아님 | 화면 버그. 개설 화면을 열 때 UUID를 만들어 붙인다 |
+
+### `GET /api/meetings/{meetingId}`
+
+모임 상세를 준다. 취소·종료된 모임도 볼 수 있다 (참가했던 모임을 다시 열 때).
+
+응답 200:
+
+```json
+{
+  "data": {
+    "meetingId": 31,
+    "title": "저녁 모임",
+    "description": "같이 저녁 먹어요",
+    "category": {"code": "FOOD", "name": "맛집"},
+    "place": {"placeId": 12, "name": "을지로 골뱅이", "roadAddress": "서울특별시 중구 세종대로 110", "latitude": 37.5665, "longitude": 126.978},
+    "host": {"memberId": 7, "nickname": "골뱅이러버", "admin": false},
+    "meetAt": "2027-01-10T19:00:00",
+    "capacity": 4,
+    "approvedCount": 2,
+    "joinType": "APPROVAL",
+    "genderCondition": "ANY",
+    "ageBands": ["TWENTIES", "THIRTIES"],
+    "cancelDeadlineAt": "2027-01-10T17:00:00",
+    "checkinStartAt": "2027-01-10T18:40:00",
+    "checkinEndAt": "2027-01-10T19:40:00",
+    "status": "RECRUITING",
+    "applicationClosed": false,
+    "kakaoMapUrl": null
+  }
+}
+```
+
+- `host.nickname`: 탈퇴한 회원이면 `null`. 화면은 '탈퇴한 회원'으로 보여 준다
+- `host.admin`: `true`면 닉네임 옆에 운영자 배지를 단다
+- `capacity`: `null`이면 정원 제한 없음. `ageBands`: 비어 있으면 연령 무관
+- `cancelDeadlineAt`: 신청 마감이자 무료 취소 기한
+- `status`: `RECRUITING`(모집중), `FULL`(정원 참), `ENDED`(종료), `CANCELED`(취소)
+- `applicationClosed`: 서버 시각 기준으로 신청 마감 시각이 지났으면 `true`. 휴대폰 시계로 계산하지 말고 이 값으로 '신청 마감'을 표시한다
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아가고 목록을 다시 불러온다 |
+| 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
 
 ## 지도
 
