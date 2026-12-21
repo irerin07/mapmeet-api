@@ -33,6 +33,14 @@ public class MeetingMapController {
 			.toList());
 	}
 
+	/** 축소한 지도의 시군구 묶음. 전국을 한 번에 준다 */
+	@GetMapping("/api/map/regions")
+	public ApiResponse<List<RegionPinResponse>> regionPins(
+			@RequestParam(defaultValue = "true") boolean applicableOnly) {
+		return ApiResponse
+			.of(this.meetingMapService.findRegionPins(applicableOnly).stream().map(RegionPinResponse::from).toList());
+	}
+
 	/** 핀을 눌렀을 때 그 장소의 모임 목록. 집합 시각 순 */
 	@GetMapping("/api/places/{placeId}/meetings")
 	public ApiResponse<List<PlaceMeetingResponse>> placeMeetings(@PathVariable long placeId,

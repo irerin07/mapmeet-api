@@ -77,6 +77,40 @@ class MeetingMapApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 축소한_지도에는_시군구마다_묶음을_준다() throws Exception {
+		Place place = fixtures.place(37.5665, 126.9780, "11140");
+		fixtures.meeting(fixtures.member(), (m) -> m.place(place));
+
+		this.mockMvc.perform(get("/api/map/regions").with(auth.as(fixtures.member())))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data", hasSize(1)))
+			.andExpect(jsonPath("$.data[0].sigunguCode").value("11140"))
+			.andExpect(jsonPath("$.data[0].sidoName").value("서울특별시"))
+			.andExpect(jsonPath("$.data[0].name").value("중구"))
+			.andExpect(jsonPath("$.data[0].latitude").value(37.5665))
+			.andExpect(jsonPath("$.data[0].longitude").value(126.978))
+			.andExpect(jsonPath("$.data[0].meetingCount").value(1));
+	}
+
+	@Test
+	void 시군구_묶음도_기본은_신청_가능한_모임만_센다() throws Exception {
+		Meeting full = fixtures.meeting(fixtures.member(), (m) -> m.place(fixtures.place(37.5665, 126.9780, "11140")));
+		this.jdbcTemplate.update("update meeting set status = 'FULL' where id = ?", full.getId());
+
+		this.mockMvc.perform(get("/api/map/regions").with(auth.as(fixtures.member())))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data", hasSize(0)));
+		this.mockMvc.perform(get("/api/map/regions").param("applicableOnly", "false").with(auth.as(fixtures.member())))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data[0].meetingCount").value(1));
+	}
+
+	@Test
+	void 시군구_묶음도_로그인하지_않으면_401() throws Exception {
+		this.mockMvc.perform(get("/api/map/regions")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	void 로그인하지_않으면_401() throws Exception {
 		this.mockMvc.perform(cityHall())
 			.andExpect(status().isUnauthorized())

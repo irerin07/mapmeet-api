@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.mapmeet.api.domain.meeting.domain.MapArea;
 import com.mapmeet.api.domain.meeting.domain.PlacePinRow;
+import com.mapmeet.api.domain.meeting.domain.RegionPinRow;
 import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
 import com.mapmeet.api.domain.place.application.PlaceReader;
 import com.mapmeet.api.domain.place.domain.Place;
@@ -36,6 +37,12 @@ public class MeetingMapService {
 		}
 
 		return this.meetingRepository.findPlacePins(area, LocalDateTime.now(this.clock), applicableOnly);
+	}
+
+	/** 축소한 지도의 시군구 묶음. 전국 시군구를 모두 준다 */
+	@Transactional(readOnly = true)
+	public List<RegionPinRow> findRegionPins(boolean applicableOnly) {
+		return this.meetingRepository.findRegionPins(LocalDateTime.now(this.clock), applicableOnly);
 	}
 
 	/** 핀을 눌렀을 때 그 장소의 보이는 모임. 없거나 숨긴 장소면 404 {@code PLACE_NOT_FOUND} */
