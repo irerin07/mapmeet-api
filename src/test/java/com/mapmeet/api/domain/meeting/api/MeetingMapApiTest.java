@@ -53,6 +53,30 @@ class MeetingMapApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 영역이_장소_핀을_주기에_너무_넓으면_400_MAP_AREA_TOO_LARGE() throws Exception {
+		this.mockMvc
+			.perform(get("/api/map/places").param("swLat", "37.4")
+				.param("swLng", "126.8")
+				.param("neLat", "37.8")
+				.param("neLng", "127.0")
+				.with(auth.as(fixtures.member())))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("MAP_AREA_TOO_LARGE"));
+	}
+
+	@Test
+	void 남서쪽과_북동쪽이_뒤집힌_영역은_400_VALIDATION_FAILED() throws Exception {
+		this.mockMvc
+			.perform(get("/api/map/places").param("swLat", "37.58")
+				.param("swLng", "126.96")
+				.param("neLat", "37.55")
+				.param("neLng", "126.99")
+				.with(auth.as(fixtures.member())))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+	}
+
+	@Test
 	void 로그인하지_않으면_401() throws Exception {
 		this.mockMvc.perform(cityHall())
 			.andExpect(status().isUnauthorized())
