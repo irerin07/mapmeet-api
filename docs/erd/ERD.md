@@ -218,7 +218,7 @@ erDiagram
 | 장소 검색 | `place.name` FULLTEXT(ngram) | 한글 부분 일치 |
 | 상가정보 분기 재적재 | `place(source, source_id)` UNIQUE, `active` | upsert. 원본에서 사라진 장소는 삭제하지 않고 `active = FALSE` |
 | 비회원 지역별 모임 수 | `place.sigungu_code` | 시군구 단위 집계 |
-| 진행 중 모임 1인당 3개 | `meeting(host_id, status)` 인덱스 | 생성 시 `member` 행을 `FOR UPDATE`로 잠근 뒤 RECRUITING·FULL이면서 `checkin_end_at > 지금`인 모임 수를 확인(`MeetingRepository.countActiveHostedMeetings`). 방장이 종료를 누르지 않아 자동 종료(48시간)를 기다리는 모임은 세지 않음. 잠금은 `MemberRepository.findByIdForUpdate`(트랜잭션의 첫 조회). 한 방장의 모임 행은 `host_id`로 충분히 좁혀지므로 인덱스에 `checkin_end_at`을 더하지 않음 (모임 개설 기능에서 판단) |
+| 진행 중 모임 1인당 3개 | `meeting(host_id, status)` 인덱스 | 생성 시 `member` 행을 `FOR UPDATE`로 잠근 뒤 RECRUITING·FULL이면서 `checkin_end_at > 지금`인 모임 수를 확인(`MeetingRepository.countActiveHostedMeetings`). 방장이 종료를 누르지 않아 자동 종료(48시간)를 기다리는 모임은 세지 않음. 잠금은 `MemberRepository.findByIdForUpdate`(트랜잭션의 첫 조회). 잠금 대기는 3초까지만(그 조회 동안만 연결의 `innodb_lock_wait_timeout`을 3으로 줄였다가 되돌림, MySQL은 쿼리별 대기 시간을 지원하지 않음). 넘으면 409 `REQUEST_IN_PROGRESS`. 한 방장의 모임 행은 `host_id`로 충분히 좁혀지므로 인덱스에 `checkin_end_at`을 더하지 않음 (모임 개설 기능에서 판단) |
 | 모임 중복 개설 방지 | `uk_meeting_host_create_request_key` (`host_id`, `create_request_key`) | 2026-12-21 결정. 화면이 개설 화면마다 만든 UUID를 `Idempotency-Key` 헤더로 보낸다. 서비스가 `member` 행을 잠근 뒤 같은 방장·같은 키의 모임을 찾으면 새로 만들지 않고 그 모임 ID를 돌려준다(3개 제한 등 다른 검사보다 먼저). 유니크 제약이 마지막 안전장치. 키 없는 옛 모임은 NULL |
 | 방장 같은 시각 중복 개설 금지 | `meeting(host_id, status)` 인덱스 | 2026-12-21 결정. 방장은 같은 집합 시각(`meet_at`)에 모집중·마감 모임을 둘 가질 수 없다(장소 무관, 다른 기기에서 각각 연 경우 포함). `member` 행 잠금 안에서 `MeetingRepository.existsActiveHostedMeetingAt`으로 확인. 시각이 다른 겹침(19:00과 19:30)은 모임에 종료 예정 시각이 없어 막지 않음(백로그) |
 | 모임 제목 | `meeting.title` VARCHAR(100) NOT NULL | 필수, 30자까지 (2026-12-20 결정). 길이는 요청 검사에서 막고, 컬럼은 여유를 둠 |
