@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -62,6 +63,7 @@ class MeetingCreateConcurrencyTest extends IntegrationTestSupport {
 					start.await();
 					return this.mockMvc
 						.perform(post("/api/meetings").with(auth.as(host))
+							.header("Idempotency-Key", UUID.randomUUID().toString())
 							.contentType(MediaType.APPLICATION_JSON)
 							.content(body))
 						.andReturn()

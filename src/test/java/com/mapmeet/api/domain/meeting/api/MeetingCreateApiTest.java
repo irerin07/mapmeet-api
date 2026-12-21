@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.jayway.jsonpath.JsonPath;
@@ -246,6 +247,25 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 		create(host, body).andExpect(status().isCreated());
 	}
 
+	@Test
+	void 멱등키_헤더가_없으면_400_INVALID_IDEMPOTENCY_KEY() throws Exception {
+		Member host = fixtures.member();
+
+		createWithoutKey(host, body(fixtures.place(), fixtures.category("FOOD"))).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("INVALID_IDEMPOTENCY_KEY"));
+	}
+
+	@Test
+	void 멱등키가_UUID_형식이_아니면_400_INVALID_IDEMPOTENCY_KEY() throws Exception {
+		Member host = fixtures.member();
+
+		create(host, body(fixtures.place(), fixtures.category("FOOD")), "not-a-uuid").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("INVALID_IDEMPOTENCY_KEY"));
+		assertThat(this.jdbcTemplate.queryForObject("select count(*) from meeting where host_id = ?", Long.class,
+				host.getId()))
+			.isZero();
+	}
+
 	/** 모든 검사를 통과하는 요청 본문. 테스트마다 필요한 칸만 바꾼다 */
 	private static Map<String, Object> body(Place place, Category category) {
 		Map<String, Object> body = new LinkedHashMap<>();
@@ -265,7 +285,19 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 		return body;
 	}
 
+	/** 화면처럼 요청마다 새 멱등키를 붙여 보낸다 */
 	private ResultActions create(Member host, Map<String, Object> body) throws Exception {
+		return create(host, body, UUID.randomUUID().toString());
+	}
+
+	private ResultActions create(Member host, Map<String, Object> body, String idempotencyKey) throws Exception {
+		return this.mockMvc.perform(post("/api/meetings").with(auth.as(host))
+			.header("Idempotency-Key", idempotencyKey)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(json(body)));
+	}
+
+	private ResultActions createWithoutKey(Member host, Map<String, Object> body) throws Exception {
 		return this.mockMvc.perform(
 				post("/api/meetings").with(auth.as(host)).contentType(MediaType.APPLICATION_JSON).content(json(body)));
 	}
