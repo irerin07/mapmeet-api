@@ -104,6 +104,10 @@ public class Meeting extends BaseTimeEntity {
 	@Column(name = "kakao_map_url", length = 500)
 	private String kakaoMapUrl;
 
+	/** 개설 요청의 멱등키. 같은 키로 다시 온 요청은 새로 만들지 않고 이 모임을 돌려준다 */
+	@Column(name = "create_request_key", length = 36)
+	private String createRequestKey;
+
 	@Column(name = "ended_at")
 	private LocalDateTime endedAt;
 
@@ -119,7 +123,7 @@ public class Meeting extends BaseTimeEntity {
 	private Meeting(Member host, Place place, Category category, String title, String description, LocalDateTime meetAt,
 			Integer capacity, JoinType joinType, GenderCondition genderCondition, Set<AgeBand> ageBands,
 			LocalDateTime cancelDeadlineAt, LocalDateTime checkinStartAt, LocalDateTime checkinEndAt,
-			String kakaoMapUrl) {
+			String kakaoMapUrl, String createRequestKey) {
 		this.host = host;
 		this.place = place;
 		this.category = category;
@@ -136,6 +140,7 @@ public class Meeting extends BaseTimeEntity {
 		this.checkinEndAt = checkinEndAt;
 		this.status = MeetingStatus.RECRUITING;
 		this.kakaoMapUrl = kakaoMapUrl;
+		this.createRequestKey = createRequestKey;
 	}
 
 	/** 방장이 새 모임을 연다. 모집중 상태로 시작하고, 방장은 승인 인원 1명으로 센다 (방장 참가 행은 서비스가 함께 저장한다) */

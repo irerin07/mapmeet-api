@@ -152,6 +152,7 @@ CREATE TABLE meeting (
     status              ENUM('RECRUITING','FULL','ENDED','CANCELED') NOT NULL DEFAULT 'RECRUITING',
     attendance_judged_at DATETIME     NULL     COMMENT '노쇼 판정 배치 완료 시각 (중복 실행 방지)',
     kakao_map_url       VARCHAR(500)  NULL     COMMENT '방장이 붙여 넣은 카카오맵 링크',
+    create_request_key  VARCHAR(36)   NULL     COMMENT '개설 요청 멱등키(UUID). 같은 키 재요청은 이 모임을 돌려준다',
     ended_at            DATETIME      NULL,
     canceled_at         DATETIME      NULL,
     cancel_type         ENUM('NO_PARTICIPANTS','AGREED','ADMIN') NULL
@@ -165,6 +166,7 @@ CREATE TABLE meeting (
     KEY idx_meeting_checkin_end (status, checkin_end_at),
     KEY idx_meeting_deadline (status, cancel_deadline_at),
     KEY idx_meeting_host_cancel (host_id, cancel_type, canceled_at),
+    UNIQUE KEY uk_meeting_host_create_request_key (host_id, create_request_key),
     CONSTRAINT fk_meeting_host FOREIGN KEY (host_id) REFERENCES member (id),
     CONSTRAINT fk_meeting_place FOREIGN KEY (place_id) REFERENCES place (id),
     CONSTRAINT fk_meeting_category FOREIGN KEY (category_id) REFERENCES category (id),
