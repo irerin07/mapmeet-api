@@ -1,0 +1,19 @@
+package com.mapmeet.api.domain.member.repository;
+
+import java.util.Optional;
+
+import com.mapmeet.api.domain.member.domain.Member;
+
+/** 회원 행 잠금. 같은 회원의 요청을 한 줄로 세울 때 쓴다 */
+public interface MemberLockRepository {
+
+	/**
+	 * 회원 행을 잠그고 읽는다 (SELECT ... FOR UPDATE). 같은 회원의 요청이 동시에 들어와도 개수를 세고 저장하는 일을 한 번에 하나씩
+	 * 하게 한다. 트랜잭션의 첫 조회로 불러야 이어지는 조회가 다른 요청이 커밋한 행을 본다.
+	 * <p>
+	 * 잠금은 3초까지만 기다린다. 넘으면 {@code PessimisticLockingFailureException}이 난다. 오래 기다리는 요청이 DB
+	 * 연결을 쥐고 있어 다른 회원의 요청까지 막지 않게 하려는 것이다.
+	 */
+	Optional<Member> findByIdForUpdate(Long id);
+
+}

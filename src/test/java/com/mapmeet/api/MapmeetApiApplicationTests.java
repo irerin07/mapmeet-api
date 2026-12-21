@@ -64,7 +64,7 @@ class MapmeetApiApplicationTests extends IntegrationTestSupport {
 	void 유효한_토큰이면_인증을_통과한다() throws Exception {
 		String token = jwtTokenProvider.createAccessToken(1L, "USER");
 		// 아직 없는 경로라 404지만, 401이 아니면 인증 필터를 통과한 것이다
-		mockMvc.perform(get("/api/meetings").header("Authorization", "Bearer " + token))
+		mockMvc.perform(get("/api/not-found-for-auth-test").header("Authorization", "Bearer " + token))
 			.andExpect(status().isNotFound());
 		assertThat(jwtTokenProvider.authenticate(token + "x")).isEmpty();
 	}

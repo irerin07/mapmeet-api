@@ -1,6 +1,6 @@
 # API 문서 (프런트엔드용)
 
-기준일: 2026-12-20. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
+기준일: 2026-12-21. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
 
 API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드포인트마다 메서드와 경로를 코드 표기로 쓴 `###` 제목(예: ### `GET /api/categories`)이 있어야 하고, 빠지거나 없는 API가 적혀 있으면 `ApiDocsCoverageTest`가 빌드를 실패시킨다.
 
@@ -15,6 +15,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `POST /api/auth/logout` | 로그아웃 (이 기기만) | 불필요 (리프레시 토큰 사용) |
 | `POST /api/auth/password-reset` | 비밀번호 재설정 | 불필요 |
 | `GET /api/categories` | 카테고리 목록 | 불필요 |
+| `POST /api/meetings` | 모임 개설 | 필요 |
 
 ## 공통
 
@@ -242,3 +243,75 @@ API별 오류는 아래 각 절에 있다.
 순서는 화면에 보여 줄 순서다.
 
 `code`는 바뀌지 않는 값이니 화면 분기(아이콘 등)는 `code`로 하고, 보여 줄 글자는 `name`을 쓴다.
+
+## 모임
+
+### `POST /api/meetings`
+
+모임을 연다. 로그인한 회원이 방장이 되고, 방장은 승인된 참가자로 정원에 포함된다.
+
+요청 헤더:
+
+| 헤더 | 규칙 |
+|---|---|
+| `Idempotency-Key` | 필수. UUID(36자). 개설 화면을 열 때 하나 만들고, 그 화면에서 다시 보내는 요청(버튼 연타, 응답 없음 뒤 재전송)에는 같은 값을 쓴다. 새 모임을 만들려면 화면을 다시 열어 새 값을 만든다 |
+
+요청:
+
+| 필드 | 타입 | 규칙 |
+|---|---|---|
+| `placeId` | number | 필수. 장소 검색에서 고른 장소 ID |
+| `categoryId` | number | 필수. `GET /api/categories`의 `id` |
+| `title` | string | 필수, 30자까지 |
+| `description` | string | 필수, 2000자까지 |
+| `meetAt` | datetime | 필수. 집합 시각. 10분 단위, 초 없음 (예: `19:00`, `19:10`). 오늘부터 2개월 뒤 날짜까지 |
+| `capacity` | number \| null | 방장 포함 2~999명. `null`이면 정원 제한 없음 (마감되지 않고 신청 마감까지 모집) |
+| `joinType` | string | 필수. `APPROVAL`(방장 승인) 또는 `INSTANT`(바로 참가) |
+| `genderCondition` | string | 필수. `ANY`, `MALE`, `FEMALE` |
+| `ageBands` | string[] | `TWENTIES`, `THIRTIES`, `FORTIES`, `FIFTY_PLUS` 중 여러 개. 비우거나 `null`이면 연령 무관 (만 나이 기준) |
+| `deadlineHoursBefore` | number | 필수. 신청 마감(= 무료 취소 기한)을 집합 몇 시간 전으로 할지. 1~24 정수 |
+| `checkinStartMinutesBefore` | number | 필수. 체크인 시작을 집합 몇 분 전으로 할지. 0~60, 10분 단위 |
+| `checkinEndMinutesAfter` | number | 필수. 체크인 끝(노쇼 판정)을 집합 몇 분 뒤로 할지. 10~60, 10분 단위 |
+| `kakaoMapUrl` | string \| null | 선택. `https://place.map.kakao.com/` 또는 `https://kko.to/`로 시작, 500자까지 |
+
+```json
+{
+  "placeId": 12,
+  "categoryId": 1,
+  "title": "저녁 모임",
+  "description": "같이 저녁 먹어요",
+  "meetAt": "2027-01-10T19:00:00",
+  "capacity": 4,
+  "joinType": "APPROVAL",
+  "genderCondition": "ANY",
+  "ageBands": [],
+  "deadlineHoursBefore": 2,
+  "checkinStartMinutesBefore": 20,
+  "checkinEndMinutesAfter": 40,
+  "kakaoMapUrl": null
+}
+```
+
+응답 201:
+
+```json
+{"data": {"meetingId": 1}}
+```
+
+같은 `Idempotency-Key`로 다시 보내면 모임을 새로 만들지 않고 처음 만든 모임의 `meetingId`를 201로 돌려준다. 그 사이 진행 중 모임이 3개가 되었어도 마찬가지다. 응답을 못 받았을 때는 같은 키로 다시 보내면 된다.
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 404 | `PLACE_NOT_FOUND` | 없는 장소이거나, 원본 데이터에서 사라져 숨긴 장소 | 장소를 다시 고르게 한다 |
+| 404 | `CATEGORY_NOT_FOUND` | 없거나 쓰지 않는 카테고리 | 카테고리 목록을 다시 불러온다 |
+| 400 | `APPLICATION_DEADLINE_PASSED` | 집합 시각에서 신청 마감 시간을 뺀 시각이 이미 지남 | 집합 시각이나 신청 마감 시간을 바꾸게 한다 |
+| 400 | `MEET_AT_TOO_FAR` | 집합 날짜가 오늘에서 2개월 뒤 날짜를 넘음 (예: 10/25부터 12/25 모임을 열 수 있음) | 날짜 선택을 2개월 뒤까지로 막는다 |
+| 400 | `HOST_NOT_ELIGIBLE` | 방장 본인이 고른 성별·연령대 조건에 맞지 않음 (나이는 모임 날짜 기준 만 나이) | 방장 성별·나이에 맞는 조건만 고를 수 있게 한다 |
+| 401 | `UNAUTHORIZED` | 로그인하지 않았거나, 탈퇴한 회원의 남은 토큰 | 로그인 화면으로 |
+| 403 | `MEMBER_RESTRICTED` | 노쇼 등으로 7일·30일 이용 제한 중 (참가와 개설 모두 막힘) | `message`를 보여 주고 개설 화면을 닫는다 |
+| 403 | `CREATE_RESTRICTED` | 모임을 자주 만들고 취소해 개설만 제한된 기간 | `message`를 보여 주고 개설 화면을 닫는다 |
+| 403 | `BANNED_MEMBER` | 영구 정지된 계정 | 저장한 토큰을 지우고 로그인 화면으로 |
+| 409 | `ACTIVE_MEETING_LIMIT` | 진행 중인 모임(모집중·마감이면서 체크인 마감 전)이 이미 3개 | 체크인이 끝나거나 모임이 종료·취소된 뒤 다시 열 수 있다고 안내 |
+| 409 | `HOST_SCHEDULE_CONFLICT` | 방장에게 같은 집합 시각의 모집중·마감 모임이 이미 있음 (장소는 상관없음) | 집합 시각을 바꾸게 한다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 회원의 앞선 개설 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 **같은 `Idempotency-Key`로** 다시 보낸다. 앞 요청이 성공했으면 그 모임을 받는다 |
+| 400 | `INVALID_IDEMPOTENCY_KEY` | `Idempotency-Key` 헤더가 없거나 UUID 형식이 아님 | 화면 버그. 개설 화면을 열 때 UUID를 만들어 붙인다 |

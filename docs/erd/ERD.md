@@ -117,8 +117,8 @@ erDiagram
         BIGINT category_id FK
         VARCHAR title
         DATETIME meet_at
-        TINYINT capacity
-        TINYINT approved_count
+        SMALLINT capacity
+        SMALLINT approved_count
         ENUM join_type
         ENUM gender_condition
         SET age_bands
@@ -129,6 +129,7 @@ erDiagram
         ENUM cancel_type
         DATETIME canceled_at
         DATETIME attendance_judged_at
+        VARCHAR create_request_key UK
     }
 
     participation {
@@ -217,10 +218,14 @@ erDiagram
 | 장소 검색 | `place.name` FULLTEXT(ngram) | 한글 부분 일치 |
 | 상가정보 분기 재적재 | `place(source, source_id)` UNIQUE, `active` | upsert. 원본에서 사라진 장소는 삭제하지 않고 `active = FALSE` |
 | 비회원 지역별 모임 수 | `place.sigungu_code` | 시군구 단위 집계 |
-| 진행 중 모임 1인당 3개 | `meeting(host_id, status)` 인덱스 | 생성 시 `member` 행을 `FOR UPDATE`로 잠근 뒤 RECRUITING·FULL이면서 `checkin_end_at > 지금`인 모임 수를 확인(`MeetingRepository.countActiveHostedMeetings`). 방장이 종료를 누르지 않아 자동 종료(48시간)를 기다리는 모임은 세지 않음. 인덱스에 `checkin_end_at`을 더할지는 모임 생성 기능 때 판단 |
+| 진행 중 모임 1인당 3개 | `meeting(host_id, status)` 인덱스 | 생성 시 `member` 행을 `FOR UPDATE`로 잠근 뒤 RECRUITING·FULL이면서 `checkin_end_at > 지금`인 모임 수를 확인(`MeetingRepository.countActiveHostedMeetings`). 방장이 종료를 누르지 않아 자동 종료(48시간)를 기다리는 모임은 세지 않음. 잠금은 `MemberRepository.findByIdForUpdate`(트랜잭션의 첫 조회). 잠금 대기는 3초까지만(그 조회 동안만 연결의 `innodb_lock_wait_timeout`을 3으로 줄였다가 되돌림, MySQL은 쿼리별 대기 시간을 지원하지 않음). 넘으면 409 `REQUEST_IN_PROGRESS`. 한 방장의 모임 행은 `host_id`로 충분히 좁혀지므로 인덱스에 `checkin_end_at`을 더하지 않음 (모임 개설 기능에서 판단) |
+| 모임 중복 개설 방지 | `uk_meeting_host_create_request_key` (`host_id`, `create_request_key`) | 2026-12-21 결정. 화면이 개설 화면마다 만든 UUID를 `Idempotency-Key` 헤더로 보낸다. 서비스가 `member` 행을 잠근 뒤 같은 방장·같은 키의 모임을 찾으면 새로 만들지 않고 그 모임 ID를 돌려준다(3개 제한 등 다른 검사보다 먼저). 유니크 제약이 마지막 안전장치. 키 없는 옛 모임은 NULL |
+| 방장 같은 시각 중복 개설 금지 | `meeting(host_id, status)` 인덱스 | 2026-12-21 결정. 방장은 같은 집합 시각(`meet_at`)에 모집중·마감 모임을 둘 가질 수 없다(장소 무관, 다른 기기에서 각각 연 경우 포함). `member` 행 잠금 안에서 `MeetingRepository.existsActiveHostedMeetingAt`으로 확인. 시각이 다른 겹침(19:00과 19:30)은 모임에 종료 예정 시각이 없어 막지 않음(백로그) |
 | 모임 제목 | `meeting.title` VARCHAR(100) NOT NULL | 필수, 30자까지 (2026-12-20 결정). 길이는 요청 검사에서 막고, 컬럼은 여유를 둠 |
-| 정원 범위 | `meeting.capacity`, `ck_meeting_capacity` | 방장이 정함(방장 포함). 2~999명 또는 '제한 없음'(2026-12-20 결정). 제한 없는 모임은 마감(FULL)이 되지 않음. **스키마 미반영**: 지금은 TINYINT(최대 255)에 NOT NULL이라 모임 생성 기능 때 마이그레이션 필요(`docs/backlog.md`) |
-| 정원(방장 포함) 동시성 | `meeting.approved_count` | `UPDATE meeting SET approved_count = approved_count + 1 WHERE id = ? AND approved_count < capacity`. 영향 행이 0이면 정원 초과. 방장은 생성 시 HOST 참가 행과 함께 1로 시작 |
+| 모임 개설 시간 범위 | `cancel_deadline_at`, `checkin_start_at`, `checkin_end_at`, `meet_at` | 2026-12-20 결정. 방장이 신청 마감을 집합 1~24시간 전(정수 시간)으로 정함. 체크인은 집합 0~60분 전부터 10~60분 뒤까지, 10분 단위. 신청 마감 시각이 지금보다 뒤여야 하고, 집합 날짜는 오늘 + 2개월 날짜까지(달 끝은 그 달 마지막 날, 예: 12/31 → 2/28). 애플리케이션에서 검사 |
+| 방장의 참가 조건 | `gender_condition`, `age_bands` | 2026-12-20 결정. 방장도 자기 모임의 성별·연령 조건에 맞아야 개설 가능. 조건 없음(ANY, 연령대 비움)도 가능. 연령대는 모임 날짜 기준 만 나이로 판정(2026-12-21 결정) |
+| 정원 범위 | `meeting.capacity`, `ck_meeting_capacity` | 방장이 정함(방장 포함). 2~999명 또는 '제한 없음'(2026-12-20 결정). 제한 없는 모임은 마감(FULL)이 되지 않음. 제한 없음은 `capacity = NULL`, 두 컬럼은 SMALLINT UNSIGNED이고 `ck_meeting_capacity`가 `capacity IS NULL OR capacity BETWEEN 2 AND 999`를 지킴 (Flyway V8) |
+| 정원(방장 포함) 동시성 | `meeting.approved_count` | `UPDATE meeting SET approved_count = approved_count + 1 WHERE id = ? AND (capacity IS NULL OR approved_count < capacity)`. 영향 행이 0이면 정원 초과. 방장은 생성 시 HOST 참가 행과 함께 1로 시작 |
 | 신청 마감 = 취소 기한 | `meeting.cancel_deadline_at` | 마감이 지나면 신청을 거부하고, 스케줄러가 REQUESTED 상태를 REJECTED로 바꿈(`auto_rejected = TRUE`). 신청 마감은 모임 상태로 저장하지 않음: 마감 뒤에도 RECRUITING·FULL 그대로이고, 화면의 '신청 마감'과 모집 중 모임 조회는 `cancel_deadline_at > 지금`으로 판단(`Meeting.isApplicationClosed`) |
 | 늦은 취소 | `participation.late_cancel`, `penalty_event(LATE_CANCEL)` | 기한 뒤 취소하면 두 곳에 기록 |
 | 모임 수정 범위 | 스키마 제약 없음 | 승인 참가자가 있으면 서비스 계층에서 `description`, `capacity`(≥ `approved_count`)만 수정 허용 |

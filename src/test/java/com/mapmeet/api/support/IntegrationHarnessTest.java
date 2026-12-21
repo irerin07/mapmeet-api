@@ -46,7 +46,7 @@ class IntegrationHarnessTest extends IntegrationTestSupport {
 
 	@Test
 	void 토큰은_시계를_따라_만료된다() throws Exception {
-		var request = get("/api/meetings").with(this.auth.as(this.fixtures.member()));
+		var request = get("/api/not-found-for-auth-test").with(this.auth.as(this.fixtures.member()));
 		// 인증을 통과하면 아직 없는 경로라 404, 실패하면 401
 		this.mockMvc.perform(request).andExpect(status().isNotFound());
 

@@ -118,4 +118,19 @@ public class Member extends BaseTimeEntity {
 		this.createRestrictedUntil = until;
 	}
 
+	/** 7일·30일 참가 제한의 종료 시각을 쓴다 (sanction의 캐시). 제한 기간에는 참가와 개설을 모두 막는다 */
+	public void restrictUntil(LocalDateTime until) {
+		this.restrictedUntil = until;
+	}
+
+	/** 참가 제한 중인지. 종료 시각이 되면 풀린다 */
+	public boolean isRestrictedAt(LocalDateTime now) {
+		return this.restrictedUntil != null && this.restrictedUntil.isAfter(now);
+	}
+
+	/** 모임 개설 제한 중인지. 종료 시각이 되면 풀린다 */
+	public boolean isCreateRestrictedAt(LocalDateTime now) {
+		return this.createRestrictedUntil != null && this.createRestrictedUntil.isAfter(now);
+	}
+
 }

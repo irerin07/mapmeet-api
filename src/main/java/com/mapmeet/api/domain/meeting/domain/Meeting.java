@@ -61,10 +61,11 @@ public class Meeting extends BaseTimeEntity {
 	@Column(name = "meet_at", nullable = false)
 	private LocalDateTime meetAt;
 
-	@Column(nullable = false, columnDefinition = "tinyint unsigned")
-	private int capacity;
+	/** 방장 포함 2~999명. null이면 제한 없음 (마감되지 않는다) */
+	@Column(columnDefinition = "smallint unsigned")
+	private Integer capacity;
 
-	@Column(name = "approved_count", nullable = false, columnDefinition = "tinyint unsigned")
+	@Column(name = "approved_count", nullable = false, columnDefinition = "smallint unsigned")
 	private int approvedCount;
 
 	@Enumerated(EnumType.STRING)
@@ -103,6 +104,10 @@ public class Meeting extends BaseTimeEntity {
 	@Column(name = "kakao_map_url", length = 500)
 	private String kakaoMapUrl;
 
+	/** 개설 요청의 멱등키. 같은 키로 다시 온 요청은 새로 만들지 않고 이 모임을 돌려준다 */
+	@Column(name = "create_request_key", length = 36)
+	private String createRequestKey;
+
 	@Column(name = "ended_at")
 	private LocalDateTime endedAt;
 
@@ -116,9 +121,9 @@ public class Meeting extends BaseTimeEntity {
 
 	@Builder
 	private Meeting(Member host, Place place, Category category, String title, String description, LocalDateTime meetAt,
-			int capacity, JoinType joinType, GenderCondition genderCondition, Set<AgeBand> ageBands,
+			Integer capacity, JoinType joinType, GenderCondition genderCondition, Set<AgeBand> ageBands,
 			LocalDateTime cancelDeadlineAt, LocalDateTime checkinStartAt, LocalDateTime checkinEndAt,
-			String kakaoMapUrl) {
+			String kakaoMapUrl, String createRequestKey) {
 		this.host = host;
 		this.place = place;
 		this.category = category;
@@ -135,6 +140,30 @@ public class Meeting extends BaseTimeEntity {
 		this.checkinEndAt = checkinEndAt;
 		this.status = MeetingStatus.RECRUITING;
 		this.kakaoMapUrl = kakaoMapUrl;
+		this.createRequestKey = createRequestKey;
+	}
+
+	/** 방장이 새 모임을 연다. 모집중 상태로 시작하고, 방장은 승인 인원 1명으로 센다 (방장 참가 행은 서비스가 함께 저장한다) */
+	public static Meeting open(Member host, Place place, Category category, String title, String description,
+			MeetingSchedule schedule, Integer capacity, JoinType joinType, ParticipationCondition condition,
+			String kakaoMapUrl, String createRequestKey) {
+		return Meeting.builder()
+			.host(host)
+			.place(place)
+			.category(category)
+			.title(title)
+			.description(description)
+			.meetAt(schedule.meetAt())
+			.capacity(capacity)
+			.joinType(joinType)
+			.genderCondition(condition.genderCondition())
+			.ageBands(condition.ageBands())
+			.cancelDeadlineAt(schedule.cancelDeadlineAt())
+			.checkinStartAt(schedule.checkinStartAt())
+			.checkinEndAt(schedule.checkinEndAt())
+			.kakaoMapUrl(kakaoMapUrl)
+			.createRequestKey(createRequestKey)
+			.build();
 	}
 
 	/** 신청 마감은 상태로 저장하지 않는다. 신청 마감 시각(= 취소 기한)이 되면 마감이다 */

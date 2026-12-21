@@ -24,7 +24,18 @@ public enum ErrorCode {
 	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 맞지 않습니다."),
 	BANNED_MEMBER(HttpStatus.FORBIDDEN, "이용이 영구 정지된 계정입니다."),
 	INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "로그인이 만료되었습니다. 다시 로그인해 주세요."),
-	MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "본인인증한 정보로 가입한 회원이 없습니다.");
+	MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "본인인증한 정보로 가입한 회원이 없습니다."),
+	PLACE_NOT_FOUND(HttpStatus.NOT_FOUND, "장소를 찾을 수 없습니다. 장소를 다시 골라 주세요."),
+	CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "카테고리를 찾을 수 없습니다. 카테고리를 다시 골라 주세요."),
+	APPLICATION_DEADLINE_PASSED(HttpStatus.BAD_REQUEST, "신청 마감 시각이 이미 지났습니다. 집합 시간이나 신청 마감을 다시 정해 주세요."),
+	MEET_AT_TOO_FAR(HttpStatus.BAD_REQUEST, "모임은 오늘부터 2개월 뒤 날짜까지 열 수 있습니다."),
+	HOST_NOT_ELIGIBLE(HttpStatus.BAD_REQUEST, "방장도 모임의 성별·연령대 조건에 맞아야 합니다. 참가 조건을 다시 정해 주세요."),
+	MEMBER_RESTRICTED(HttpStatus.FORBIDDEN, "이용 제한 기간에는 모임에 참가하거나 모임을 열 수 없습니다."),
+	CREATE_RESTRICTED(HttpStatus.FORBIDDEN, "모임 개설 제한 기간에는 모임을 열 수 없습니다."),
+	ACTIVE_MEETING_LIMIT(HttpStatus.CONFLICT, "진행 중인 모임은 3개까지 열 수 있습니다."),
+	HOST_SCHEDULE_CONFLICT(HttpStatus.CONFLICT, "같은 집합 시각에 이미 진행 중인 모임이 있습니다. 집합 시각을 바꿔 주세요."),
+	REQUEST_IN_PROGRESS(HttpStatus.CONFLICT, "같은 요청을 처리하고 있습니다. 잠시 뒤 다시 시도해 주세요."),
+	INVALID_IDEMPOTENCY_KEY(HttpStatus.BAD_REQUEST, "요청 키가 없거나 형식이 올바르지 않습니다. 앱을 최신 버전으로 업데이트해 주세요.");
 
 	private final HttpStatus status;
 

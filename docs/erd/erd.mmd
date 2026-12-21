@@ -102,8 +102,8 @@ erDiagram
         BIGINT category_id FK
         VARCHAR title
         DATETIME meet_at
-        TINYINT capacity
-        TINYINT approved_count
+        SMALLINT capacity
+        SMALLINT approved_count
         ENUM join_type
         ENUM gender_condition
         SET age_bands
@@ -114,6 +114,7 @@ erDiagram
         ENUM cancel_type
         DATETIME canceled_at
         DATETIME attendance_judged_at
+        VARCHAR create_request_key UK
     }
 
     participation {

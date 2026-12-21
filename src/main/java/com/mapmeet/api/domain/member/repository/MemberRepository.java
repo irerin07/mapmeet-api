@@ -6,7 +6,7 @@ import com.mapmeet.api.domain.member.domain.Member;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface MemberRepository extends JpaRepository<Member, Long> {
+public interface MemberRepository extends JpaRepository<Member, Long>, MemberLockRepository {
 
 	Optional<Member> findByEmail(String email);
 
