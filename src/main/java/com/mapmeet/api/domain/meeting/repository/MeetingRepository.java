@@ -1,8 +1,10 @@
 package com.mapmeet.api.domain.meeting.repository;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
+import com.mapmeet.api.domain.meeting.domain.MapArea;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -33,6 +35,34 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 			                   com.mapmeet.api.domain.meeting.domain.MeetingStatus.FULL)
 			""")
 	boolean existsActiveHostedMeetingAt(@Param("hostId") Long hostId, @Param("meetAt") LocalDateTime meetAt);
+
+	/** 지도 핀: 영역 안 장소마다 보이는 모임 수 */
+	default List<PlacePinRow> findPlacePins(MapArea area, LocalDateTime now, boolean applicableOnly) {
+		return findPlacePins(envelope(area), now, applicableOnly);
+	}
+
+	/**
+	 * SPATIAL 인덱스를 타도록 MBRContains로 영역을 거른다 (ST_Distance_Sphere 같은 함수는 인덱스를 쓰지 않는다). 좌표는
+	 * MySQL이 126.98000000000002처럼 오차를 붙여 돌려주므로 소수 7자리(약 1cm)로 반올림한다
+	 */
+	@Query(nativeQuery = true, value = """
+			select p.id as placeId, p.name as name,
+			       round(ST_Latitude(p.location), 7) as latitude, round(ST_Longitude(p.location), 7) as longitude,
+			       count(*) as meetingCount
+			from place p
+			join meeting m on m.place_id = p.id
+			where MBRContains(ST_GeomFromText(:envelope, 4326), p.location)
+			  and p.active
+			group by p.id
+			""")
+	List<PlacePinRow> findPlacePins(@Param("envelope") String envelope, @Param("now") LocalDateTime now,
+			@Param("applicableOnly") boolean applicableOnly);
+
+	/** 영역을 SRID 4326 다각형 WKT로. 4326은 위도·경도 순서다 */
+	private static String envelope(MapArea area) {
+		return "POLYGON((%s %s, %s %s, %s %s, %s %s, %s %s))".formatted(area.swLat(), area.swLng(), area.neLat(),
+				area.swLng(), area.neLat(), area.neLng(), area.swLat(), area.neLng(), area.swLat(), area.swLng());
+	}
 
 	/** 같은 개설 요청 키로 이미 만든 모임의 ID (uk_meeting_host_create_request_key) */
 	@Query("select m.id from Meeting m where m.host.id = :hostId and m.createRequestKey = :key")
