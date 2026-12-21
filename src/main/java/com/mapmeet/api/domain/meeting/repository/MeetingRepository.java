@@ -55,6 +55,7 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 			  and p.active
 			  and m.status in ('RECRUITING', 'FULL')
 			  and m.checkin_end_at > :now
+			  and (not :applicableOnly or (m.status = 'RECRUITING' and m.cancel_deadline_at > :now))
 			group by p.id
 			""")
 	List<PlacePinRow> findPlacePins(@Param("envelope") String envelope, @Param("now") LocalDateTime now,

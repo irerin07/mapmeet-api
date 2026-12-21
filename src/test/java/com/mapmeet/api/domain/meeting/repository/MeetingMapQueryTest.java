@@ -93,6 +93,42 @@ class MeetingMapQueryTest extends RepositoryTestSupport {
 	}
 
 	@Test
+	void 신청_가능만이면_정원이_찬_모임은_세지_않는다() {
+		Place place = fixtures.place(37.5665, 126.9780);
+		Meeting full = fixtures.meeting(fixtures.member(), (m) -> m.place(place));
+		fixtures.meeting(fixtures.member(), (m) -> m.place(place));
+		em.createNativeQuery("update meeting set status = 'FULL' where id = :id")
+			.setParameter("id", full.getId())
+			.executeUpdate();
+
+		assertThat(this.meetingRepository.findPlacePins(CITY_HALL, clock.now(), true))
+			.extracting(PlacePinRow::getMeetingCount)
+			.containsExactly(1L);
+		assertThat(this.meetingRepository.findPlacePins(CITY_HALL, clock.now(), false))
+			.extracting(PlacePinRow::getMeetingCount)
+			.containsExactly(2L);
+	}
+
+	@Test
+	void 신청_가능만이면_신청_마감_1분_전_모임은_센다() {
+		Meeting meeting = fixtures.meeting(fixtures.member(), (m) -> m.place(fixtures.place(37.5665, 126.9780)));
+
+		assertThat(this.meetingRepository.findPlacePins(CITY_HALL, meeting.getCancelDeadlineAt().minusMinutes(1), true))
+			.extracting(PlacePinRow::getMeetingCount)
+			.containsExactly(1L);
+	}
+
+	@Test
+	void 신청_가능만이면_신청_마감_시각이_된_모임은_세지_않고_끄면_센다() {
+		Meeting meeting = fixtures.meeting(fixtures.member(), (m) -> m.place(fixtures.place(37.5665, 126.9780)));
+
+		assertThat(this.meetingRepository.findPlacePins(CITY_HALL, meeting.getCancelDeadlineAt(), true)).isEmpty();
+		assertThat(this.meetingRepository.findPlacePins(CITY_HALL, meeting.getCancelDeadlineAt(), false))
+			.extracting(PlacePinRow::getMeetingCount)
+			.containsExactly(1L);
+	}
+
+	@Test
 	void 원본에서_사라져_숨긴_장소는_빠진다() {
 		Place hidden = fixtures.place(37.5665, 126.9780);
 		fixtures.meeting(fixtures.member(), (m) -> m.place(hidden));
