@@ -19,16 +19,16 @@ import jakarta.validation.constraints.Size;
 public record MeetingCreateRequest(@NotNull Long placeId, @NotNull Long categoryId,
 		@NotBlank @Size(max = 30, message = "제목은 30자까지 입력해 주세요.") String title,
 		@NotBlank @Size(max = 2000, message = "설명은 2000자까지 입력해 주세요.") String description,
-		@NotNull @TenMinuteStep(message = "집합 시각은 10분 단위로 정해 주세요.") LocalDateTime meetAt,
+		@NotNull @OnTenMinuteMark(message = "집합 시각은 10분 단위로 정해 주세요.") LocalDateTime meetAt,
 		@Min(value = 2, message = CAPACITY_MESSAGE) @Max(value = 999, message = CAPACITY_MESSAGE) Integer capacity,
 		@NotNull JoinType joinType, @NotNull GenderCondition genderCondition, Set<AgeBand> ageBands,
 		@NotNull(message = DEADLINE_MESSAGE) @Min(value = 1, message = DEADLINE_MESSAGE) @Max(value = 24,
 				message = DEADLINE_MESSAGE) Integer deadlineHoursBefore,
 		@NotNull(message = CHECKIN_START_MESSAGE) @Min(value = 0, message = CHECKIN_START_MESSAGE) @Max(value = 60,
-				message = CHECKIN_START_MESSAGE) @TenMinuteStep(
+				message = CHECKIN_START_MESSAGE) @TenMinuteMultiple(
 						message = CHECKIN_START_MESSAGE) Integer checkinStartMinutesBefore,
 		@NotNull(message = CHECKIN_END_MESSAGE) @Min(value = 10, message = CHECKIN_END_MESSAGE) @Max(value = 60,
-				message = CHECKIN_END_MESSAGE) @TenMinuteStep(
+				message = CHECKIN_END_MESSAGE) @TenMinuteMultiple(
 						message = CHECKIN_END_MESSAGE) Integer checkinEndMinutesAfter,
 		@Size(max = 500, message = KAKAO_MAP_MESSAGE) @Pattern(
 				regexp = "^https://(place\\.map\\.kakao\\.com|kko\\.to)/\\S+$",
