@@ -8,6 +8,7 @@ import com.mapmeet.api.domain.meeting.domain.MapArea;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.PlaceMeetingRow;
 import com.mapmeet.api.domain.meeting.domain.PlacePinRow;
+import com.mapmeet.api.domain.meeting.domain.RegionPinRow;
 import com.mapmeet.api.global.paging.PagedResult;
 import com.mapmeet.api.global.paging.Paging;
 
@@ -73,6 +74,30 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 			""")
 	List<PlacePinRow> findPlacePins(@Param("envelope") String envelope, @Param("now") LocalDateTime now,
 			@Param("applicableOnly") boolean applicableOnly);
+
+	/**
+	 * 축소한 지도의 시군구 묶음: 시군구마다 보이는 모임 수와, 보이는 모임이 있는 장소들의 평균 위치. 전국 시군구가 269개라 영역으로 자르지 않고
+	 * 모두 준다. 시군구 코드가 없거나 시군구 표에 없는(폐지된 옛 코드) 장소는 빠진다
+	 */
+	@Query(nativeQuery = true, value = """
+			select s.code as sigunguCode, s.sido_name as sidoName, s.name as name,
+			       round(avg(v.latitude), 7) as latitude, round(avg(v.longitude), 7) as longitude,
+			       sum(v.meeting_count) as meetingCount
+			from (
+			    select p.sigungu_code,
+			           ST_Latitude(p.location) as latitude, ST_Longitude(p.location) as longitude,
+			           count(*) as meeting_count
+			    from place p
+			    join meeting m on m.place_id = p.id
+			    where p.active
+			      and p.sigungu_code is not null
+			      and""" + VISIBLE_MEETING + """
+			    group by p.id
+			) v
+			join sigungu s on s.code = v.sigungu_code
+			group by s.code
+			""")
+	List<RegionPinRow> findRegionPins(@Param("now") LocalDateTime now, @Param("applicableOnly") boolean applicableOnly);
 
 	/** 영역을 SRID 4326 다각형 WKT로. 4326은 위도·경도 순서다 */
 	private static String envelope(MapArea area) {

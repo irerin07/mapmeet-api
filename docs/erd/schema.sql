@@ -436,3 +436,11 @@ INSERT INTO category (code, name, sort_order) VALUES
     ('SPORTS', '운동', 2),
     ('TALK',   '대화', 3),
     ('ETC',    '기타', 4);
+
+-- 시군구 표 (Flyway V10). 데이터 269행은 V10__sigungu.sql에 있다 (법정동코드 전체자료의 현존 시군구)
+CREATE TABLE sigungu (
+    code       CHAR(5)      NOT NULL COMMENT '법정동코드 앞 5자리',
+    sido_name  VARCHAR(20)  NOT NULL COMMENT '시도 이름 (예: 서울특별시)',
+    name       VARCHAR(50)  NOT NULL COMMENT '시도를 뺀 시군구 이름 (예: 종로구, 수원시 장안구). 세종은 세종특별자치시',
+    PRIMARY KEY (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

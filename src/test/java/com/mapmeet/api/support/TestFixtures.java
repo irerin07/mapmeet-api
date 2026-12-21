@@ -91,14 +91,20 @@ public class TestFixtures {
 		return place(37.5665, 126.9780);
 	}
 
+	/** 서울 중구(11140) 장소 */
 	public Place place(double latitude, double longitude) {
+		return place(latitude, longitude, "11140");
+	}
+
+	/** sigunguCode가 null이면 시군구를 모르는 장소 */
+	public Place place(double latitude, double longitude, String sigunguCode) {
 		long n = SEQ.incrementAndGet();
 		return persist(Place.builder()
 			.source(PlaceSource.SANGGA)
 			.sourceId("TEST-" + n)
 			.name("테스트 장소 " + n)
 			.roadAddress("서울특별시 중구 세종대로 110")
-			.sigunguCode("11140")
+			.sigunguCode(sigunguCode)
 			.location(WGS84.createPoint(new Coordinate(longitude, latitude))) // JTS는 (경도,
 																				// 위도)
 			.dataVersion("TEST")
