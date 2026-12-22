@@ -1,0 +1,46 @@
+package com.mapmeet.api.global.error;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
+import jakarta.validation.constraints.NotNull;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/** message를 적지 않은 검사가 쓰는 공용 문구 (ValidationMessages.properties) */
+class ValidationMessagesTest {
+
+	private static ValidatorFactory factory;
+
+	private static Validator validator;
+
+	@BeforeAll
+	static void setUp() {
+		factory = Validation.buildDefaultValidatorFactory();
+		validator = factory.getValidator();
+	}
+
+	@AfterAll
+	static void tearDown() {
+		factory.close();
+	}
+
+	@Test
+	void 필수값이_없으면_필수_입력값이라고_알린다() {
+		record Request(@NotNull Long placeId) {
+		}
+
+		assertThat(messages(new Request(null))).containsExactly("필수 입력값입니다.");
+	}
+
+	private static List<String> messages(Object request) {
+		return validator.validate(request).stream().map(ConstraintViolation::getMessage).toList();
+	}
+
+}
