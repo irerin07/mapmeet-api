@@ -13,6 +13,8 @@ import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.stereotype.Service;
+
 /**
  * 레이어를 건너뛰지 않는다: Controller(api) → Service(application) → Repository. 기본 패키지가
  * com.mapmeet.api라서 "..api.."로 쓰면 모든 클래스가 걸리므로 도메인 아래 계층을 정확히 지정한다.
@@ -73,6 +75,22 @@ class LayerDependencyTest {
 	}
 
 	@Test
+	void 리포지토리와_외부_연동_구현체도_다른_도메인의_리포지토리를_쓰지_않는다() {
+		classes().that()
+			.resideInAnyPackage(REPOSITORY, INFRA)
+			.should(notUseRepositoriesOfOtherDomains())
+			.check(ProductionClasses.ALL);
+	}
+
+	@Test
+	void 서비스는_다른_도메인의_서비스를_부르지_않고_입구를_거친다() {
+		classes().that()
+			.resideInAPackage(APPLICATION)
+			.should(notUseServicesOfOtherDomains())
+			.check(ProductionClasses.ALL);
+	}
+
+	@Test
 	void 리포지토리는_리포지토리와_도메인만_안다() {
 		noClasses().that()
 			.resideInAPackage(REPOSITORY)
@@ -125,6 +143,26 @@ class LayerDependencyTest {
 				for (Dependency dependency : service.getDirectDependenciesFromSelf()) {
 					Matcher repository = REPOSITORY_PACKAGE.matcher(dependency.getTargetClass().getPackageName());
 					if (repository.matches() && !repository.group(1).equals(ownDomain)) {
+						events.add(SimpleConditionEvent.violated(dependency, dependency.getDescription()));
+					}
+				}
+			}
+
+		};
+	}
+
+	/**
+	 * 도메인 서비스끼리 서로 부르면 순환이 생긴다. 다른 도메인에는 입구(@Component인 MemberLock, PlaceReader 등)만 열어 둔다
+	 */
+	private static ArchCondition<JavaClass> notUseServicesOfOtherDomains() {
+		return new ArchCondition<>("다른 도메인의 @Service를 쓰지 않는다") {
+
+			@Override
+			public void check(JavaClass service, ConditionEvents events) {
+				String ownDomain = domainOf(service.getPackageName());
+				for (Dependency dependency : service.getDirectDependenciesFromSelf()) {
+					JavaClass target = dependency.getTargetClass();
+					if (target.isAnnotatedWith(Service.class) && !domainOf(target.getPackageName()).equals(ownDomain)) {
 						events.add(SimpleConditionEvent.violated(dependency, dependency.getDescription()));
 					}
 				}
