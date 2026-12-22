@@ -156,6 +156,8 @@ gh pr create --base develop
 git config core.hooksPath .githooks
 ```
 
+켜지 않은 채 Claude Code 세션을 시작하면 SessionStart 훅(`.claude/hooks/check_githooks.py`)이 알려 준다.
+
 ## 스키마 관리
 
 - 스키마는 Flyway만 바꾼다. JPA는 `ddl-auto: validate`로 엔티티와 테이블이 맞는지만 확인한다.
