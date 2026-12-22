@@ -2,8 +2,6 @@ package com.mapmeet.api.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
-import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.data.domain.Page;
@@ -25,8 +23,7 @@ class PagingRuleTest {
 			.dependOnClassesThat()
 			.belongToAnyOf(Pageable.class, PageRequest.class, Page.class, Slice.class)
 			.because("페이징은 page·size를 int로 받아 Paging.offset()으로 처리한다")
-			.check(new ClassFileImporter().withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-				.importPackages("com.mapmeet.api"));
+			.check(ProductionClasses.ALL);
 	}
 
 }

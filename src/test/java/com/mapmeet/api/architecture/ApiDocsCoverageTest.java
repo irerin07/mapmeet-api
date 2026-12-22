@@ -3,8 +3,6 @@ package com.mapmeet.api.architecture;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.core.domain.JavaClass;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.core.importer.ImportOption;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
@@ -58,9 +56,7 @@ class ApiDocsCoverageTest {
 
 	private static Set<String> controllerEndpoints() {
 		Set<String> endpoints = new TreeSet<>();
-		for (JavaClass controller : new ClassFileImporter()
-			.withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-			.importPackages("com.mapmeet.api")) {
+		for (JavaClass controller : ProductionClasses.ALL) {
 			if (controller.isAnnotatedWith(RestController.class)) {
 				endpoints.addAll(endpointsOf(controller.reflect()));
 			}
