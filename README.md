@@ -146,7 +146,7 @@ gh pr create --base develop
 | 장치 | 하는 일 |
 |---|---|
 | Spring Java Format | `.\gradlew.bat format`으로 정리, `build`가 포맷을 검사 |
-| git 훅 (`.githooks/`) | pre-commit: 브랜치 규칙(main·develop 직접 커밋 금지, 이름 규칙), 포맷 검사, 커밋된 마이그레이션 수정·삭제 차단. pre-push: main·develop 직접 push 차단 |
+| git 훅 (`.githooks/`) | pre-commit: 브랜치 규칙(main·develop 직접 커밋 금지, 이름 규칙), 포맷 검사, 커밋된 마이그레이션 수정·삭제 차단. commit-msg: 제목 다음 줄이 빈 줄인지 검사. pre-push: main·develop 직접 push 차단 |
 | GitHub Actions (`.github/workflows/ci.yml`) | main·develop push와 모든 PR마다 `build` 실행, 실패하면 테스트 리포트 첨부 |
 | Claude Code (`CLAUDE.md`, `.claude/`) | 핵심 작업 규칙(`CLAUDE.md`, 항상 불러옴), 경로별 코드 규칙(`.claude/rules/`, 해당 파일을 다룰 때만 불러옴), 커밋된 마이그레이션 수정·강제 push·볼륨 삭제를 막는 훅, TDD 훅, 테스트 게이트, `/tdd`·`/verify`·`/new-migration`·`/git-flow` 스킬, `rule-reviewer` 검토 에이전트 |
 
