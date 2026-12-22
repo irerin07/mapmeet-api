@@ -11,7 +11,7 @@ import java.util.Map;
 
 import com.mapmeet.api.domain.identity.application.MockIdentity;
 import com.mapmeet.api.domain.identity.infra.MockIdentityVerificationClient;
-import com.mapmeet.api.domain.member.domain.Gender;
+import com.mapmeet.api.global.common.Gender;
 import com.mapmeet.api.support.IntegrationTestSupport;
 import com.mapmeet.api.support.TestClock;
 import org.junit.jupiter.api.Test;

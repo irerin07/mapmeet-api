@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.util.Set;
 
-import com.mapmeet.api.domain.member.domain.Gender;
+import com.mapmeet.api.global.common.Gender;
 
 /** 모임의 참가 조건. 연령대가 비어 있으면 연령 무관 */
 public record ParticipationCondition(GenderCondition genderCondition, Set<AgeBand> ageBands) {

@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-import com.mapmeet.api.domain.member.domain.Gender;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.member.domain.RefreshToken;
+import com.mapmeet.api.global.common.Gender;
 import com.mapmeet.api.support.RepositoryTestSupport;
 import org.junit.jupiter.api.Test;
 
