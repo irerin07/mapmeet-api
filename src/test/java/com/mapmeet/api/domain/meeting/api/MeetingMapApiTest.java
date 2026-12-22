@@ -77,6 +77,19 @@ class MeetingMapApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 좌표가_숫자가_아니면_400_INVALID_REQUEST() throws Exception {
+		this.mockMvc
+			.perform(get("/api/map/places").param("swLat", "abc")
+				.param("swLng", "126.96")
+				.param("neLat", "37.58")
+				.param("neLng", "126.99")
+				.with(auth.as(fixtures.member())))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"))
+			.andExpect(jsonPath("$.error.fieldErrors").doesNotExist());
+	}
+
+	@Test
 	void 축소한_지도에는_시군구마다_묶음을_준다() throws Exception {
 		Place place = fixtures.place(37.5665, 126.9780, "11140");
 		fixtures.meeting(fixtures.member(), (m) -> m.place(place));
