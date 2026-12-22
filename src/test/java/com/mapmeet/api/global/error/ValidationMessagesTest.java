@@ -2,6 +2,7 @@ package com.mapmeet.api.global.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import jakarta.validation.ConstraintViolation;
@@ -9,6 +10,7 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Size;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -46,6 +48,14 @@ class ValidationMessagesTest {
 		}
 
 		assertThat(messages(new Request("가".repeat(51)))).containsExactly("50자까지 입력해 주세요.");
+	}
+
+	@Test
+	void 과거가_아닌_날짜면_오늘보다_앞선_날짜를_입력하라고_알린다() {
+		record Request(@Past LocalDate birthDate) {
+		}
+
+		assertThat(messages(new Request(LocalDate.of(9999, 12, 31)))).containsExactly("오늘보다 앞선 날짜를 입력해 주세요.");
 	}
 
 	private static List<String> messages(Object request) {
