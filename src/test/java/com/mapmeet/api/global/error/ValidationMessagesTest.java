@@ -9,6 +9,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Size;
@@ -56,6 +57,14 @@ class ValidationMessagesTest {
 		}
 
 		assertThat(messages(new Request(LocalDate.of(9999, 12, 31)))).containsExactly("오늘보다 앞선 날짜를 입력해 주세요.");
+	}
+
+	@Test
+	void 이메일_형식이_틀리면_이메일_형식으로_입력하라고_알린다() {
+		record Request(@Email String email) {
+		}
+
+		assertThat(messages(new Request("andy"))).containsExactly("이메일 형식으로 입력해 주세요.");
 	}
 
 	private static List<String> messages(Object request) {
