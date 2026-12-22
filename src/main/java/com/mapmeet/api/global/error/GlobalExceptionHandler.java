@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -29,9 +30,16 @@ public class GlobalExceptionHandler {
 		return respond(ErrorResponse.of(ex.errorCode()), ex.errorCode());
 	}
 
-	/** @Valid 요청 본문 검사 실패. 어느 필드가 왜 틀렸는지 함께 알린다 */
+	/**
+	 * @Valid 요청 객체 검사 실패. 어느 필드가 왜 틀렸는지 함께 알린다. 쿼리 파라미터를 필드 타입으로 바꾸지 못한 경우(예: swLat=abc)는
+	 * 규칙 위반이 아니라 읽을 수 없는 요청이다
+	 */
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
+		if (ex.getBindingResult().getFieldErrors().stream().anyMatch(FieldError::isBindingFailure)) {
+			return respond(ErrorResponse.of(ErrorCode.INVALID_REQUEST), ErrorCode.INVALID_REQUEST);
+		}
+
 		List<FieldErrorResponse> fieldErrors = ex.getBindingResult()
 			.getFieldErrors()
 			.stream()
