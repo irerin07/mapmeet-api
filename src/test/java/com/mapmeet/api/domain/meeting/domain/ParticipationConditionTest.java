@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDate;
 import java.util.Set;
 
-import com.mapmeet.api.domain.member.domain.Gender;
+import com.mapmeet.api.global.common.Gender;
 import org.junit.jupiter.api.Test;
 
 /** 모임의 참가 조건(성별, 연령대). 방장도 자기 모임의 조건에 맞아야 개설할 수 있다 */

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import com.mapmeet.api.global.common.Gender;
 import org.junit.jupiter.api.Test;
 
 /**

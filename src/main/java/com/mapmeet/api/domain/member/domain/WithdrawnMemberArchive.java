@@ -3,6 +3,7 @@ package com.mapmeet.api.domain.member.domain;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import com.mapmeet.api.global.common.Gender;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

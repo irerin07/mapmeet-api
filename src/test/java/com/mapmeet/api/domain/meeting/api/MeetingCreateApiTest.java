@@ -18,9 +18,9 @@ import com.jayway.jsonpath.JsonPath;
 import com.mapmeet.api.domain.category.domain.Category;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
-import com.mapmeet.api.domain.member.domain.Gender;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.place.domain.Place;
+import com.mapmeet.api.global.common.Gender;
 import com.mapmeet.api.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
 
