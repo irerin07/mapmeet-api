@@ -3,7 +3,6 @@ package com.mapmeet.api.domain.member.application;
 import java.time.Clock;
 import java.time.LocalDateTime;
 
-import com.mapmeet.api.domain.member.domain.MemberStatus;
 import com.mapmeet.api.domain.member.domain.RefreshToken;
 import com.mapmeet.api.domain.member.repository.RefreshTokenRepository;
 import com.mapmeet.api.global.error.ApiException;
@@ -49,7 +48,7 @@ public class TokenRefreshService {
 			throw new ApiException(ErrorCode.INVALID_REFRESH_TOKEN);
 		}
 
-		if (stored.getMember().getStatus() == MemberStatus.BANNED) {
+		if (stored.getMember().isBanned()) {
 			throw new ApiException(ErrorCode.BANNED_MEMBER);
 		}
 

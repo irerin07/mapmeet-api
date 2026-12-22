@@ -4,7 +4,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.mapmeet.api.domain.member.domain.Member;
-import com.mapmeet.api.domain.member.domain.MemberStatus;
 import com.mapmeet.api.domain.member.repository.MemberRepository;
 import com.mapmeet.api.global.error.ApiException;
 import com.mapmeet.api.global.error.ErrorCode;
@@ -46,7 +45,7 @@ public class LoginService {
 		}
 
 		Member member = found.get();
-		if (member.getStatus() == MemberStatus.BANNED) {
+		if (member.isBanned()) {
 			throw new ApiException(ErrorCode.BANNED_MEMBER);
 		}
 

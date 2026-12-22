@@ -13,7 +13,6 @@ import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
 import com.mapmeet.api.domain.meeting.repository.ParticipationRepository;
 import com.mapmeet.api.domain.member.application.MemberLock;
 import com.mapmeet.api.domain.member.domain.Member;
-import com.mapmeet.api.domain.member.domain.MemberStatus;
 import com.mapmeet.api.domain.place.application.PlaceReader;
 import com.mapmeet.api.domain.place.domain.Place;
 import com.mapmeet.api.global.error.ApiException;
@@ -89,7 +88,7 @@ public class MeetingCreateService {
 
 	/** 영구 정지, 참가 제한(7일·30일, 참가와 개설을 모두 막음), 개설 제한(과도한 생성·취소) 중이면 열 수 없다 */
 	private void checkCanCreate(Member host, LocalDateTime now) {
-		if (host.getStatus() == MemberStatus.BANNED) {
+		if (host.isBanned()) {
 			throw new ApiException(ErrorCode.BANNED_MEMBER);
 		}
 
