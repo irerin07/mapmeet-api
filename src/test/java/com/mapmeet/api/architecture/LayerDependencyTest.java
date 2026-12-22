@@ -8,13 +8,9 @@ import java.util.regex.Pattern;
 
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
-import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.core.importer.ImportOption;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -38,14 +34,6 @@ class LayerDependencyTest {
 	private static final Pattern REPOSITORY_PACKAGE = Pattern
 		.compile("com\\.mapmeet\\.api\\.domain\\.(\\w+)\\.repository(\\..*)?");
 
-	private static JavaClasses classes;
-
-	@BeforeAll
-	static void importClasses() {
-		classes = new ClassFileImporter().withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-			.importPackages("com.mapmeet.api");
-	}
-
 	@Test
 	void 컨트롤러는_리포지토리를_직접_쓰지_않고_서비스를_거친다() {
 		noClasses().that()
@@ -53,12 +41,17 @@ class LayerDependencyTest {
 			.should()
 			.dependOnClassesThat()
 			.resideInAPackage(REPOSITORY)
-			.check(classes);
+			.check(ProductionClasses.ALL);
 	}
 
 	@Test
 	void 컨트롤러는_외부_연동_구현체를_직접_쓰지_않고_서비스를_거친다() {
-		noClasses().that().resideInAPackage(API).should().dependOnClassesThat().resideInAPackage(INFRA).check(classes);
+		noClasses().that()
+			.resideInAPackage(API)
+			.should()
+			.dependOnClassesThat()
+			.resideInAPackage(INFRA)
+			.check(ProductionClasses.ALL);
 	}
 
 	@Test
@@ -68,12 +61,15 @@ class LayerDependencyTest {
 			.should()
 			.dependOnClassesThat()
 			.resideInAnyPackage(API, INFRA)
-			.check(classes);
+			.check(ProductionClasses.ALL);
 	}
 
 	@Test
 	void 서비스는_다른_도메인의_리포지토리를_직접_쓰지_않고_그_도메인의_서비스를_거친다() {
-		classes().that().resideInAPackage(APPLICATION).should(notUseRepositoriesOfOtherDomains()).check(classes);
+		classes().that()
+			.resideInAPackage(APPLICATION)
+			.should(notUseRepositoriesOfOtherDomains())
+			.check(ProductionClasses.ALL);
 	}
 
 	@Test
@@ -83,7 +79,7 @@ class LayerDependencyTest {
 			.should()
 			.dependOnClassesThat()
 			.resideInAnyPackage(API, APPLICATION, INFRA)
-			.check(classes);
+			.check(ProductionClasses.ALL);
 	}
 
 	@Test
@@ -93,12 +89,17 @@ class LayerDependencyTest {
 			.should()
 			.dependOnClassesThat()
 			.resideInAnyPackage(API, APPLICATION, REPOSITORY, INFRA)
-			.check(classes);
+			.check(ProductionClasses.ALL);
 	}
 
 	@Test
 	void 외부_연동_구현체는_컨트롤러를_모른다() {
-		noClasses().that().resideInAPackage(INFRA).should().dependOnClassesThat().resideInAPackage(API).check(classes);
+		noClasses().that()
+			.resideInAPackage(INFRA)
+			.should()
+			.dependOnClassesThat()
+			.resideInAPackage(API)
+			.check(ProductionClasses.ALL);
 	}
 
 	@Test
@@ -108,7 +109,7 @@ class LayerDependencyTest {
 			.should()
 			.dependOnClassesThat()
 			.resideInAPackage("com.mapmeet.api.domain..")
-			.check(classes);
+			.check(ProductionClasses.ALL);
 	}
 
 	/**

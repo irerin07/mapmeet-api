@@ -21,7 +21,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest
 @ActiveProfiles("local")
 @AutoConfigureMockMvc
-@Import({ TestHarnessConfiguration.class, TestAuth.class, DatabaseCleaner.class })
+@Import({ TestHarnessConfiguration.class, TestPasswordEncoderConfiguration.class, TestAuth.class,
+		DatabaseCleaner.class })
 public abstract class IntegrationTestSupport {
 
 	@Autowired

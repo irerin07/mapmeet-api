@@ -7,8 +7,6 @@ import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaParameterizedType;
 import com.tngtech.archunit.core.domain.JavaType;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.conditions.ArchConditions;
 import org.junit.jupiter.api.Test;
@@ -33,8 +31,7 @@ class ResponseEnvelopeRuleTest {
 			.areMetaAnnotatedWith(RequestMapping.class)
 			.should(returnWrappedBody())
 			.because("프론트가 모든 성공 응답을 data로 읽는다")
-			.check(new ClassFileImporter().withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-				.importPackages("com.mapmeet.api"));
+			.check(ProductionClasses.ALL);
 	}
 
 	private static ArchCondition<JavaMethod> returnWrappedBody() {
