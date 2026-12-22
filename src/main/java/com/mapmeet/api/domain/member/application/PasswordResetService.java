@@ -7,7 +7,6 @@ import com.mapmeet.api.domain.identity.application.CiHasher;
 import com.mapmeet.api.domain.identity.application.IdentityVerificationClient;
 import com.mapmeet.api.domain.identity.application.VerifiedIdentity;
 import com.mapmeet.api.domain.member.domain.Member;
-import com.mapmeet.api.domain.member.domain.MemberStatus;
 import com.mapmeet.api.domain.member.repository.MemberRepository;
 import com.mapmeet.api.domain.member.repository.RefreshTokenRepository;
 import com.mapmeet.api.global.error.ApiException;
@@ -49,7 +48,7 @@ public class PasswordResetService {
 
 		Member member = this.memberRepository.findByCiHash(this.ciHasher.hash(identity.ci()))
 			.orElseThrow(() -> new ApiException(ErrorCode.MEMBER_NOT_FOUND));
-		if (member.getStatus() == MemberStatus.BANNED) {
+		if (member.isBanned()) {
 			throw new ApiException(ErrorCode.BANNED_MEMBER);
 		}
 

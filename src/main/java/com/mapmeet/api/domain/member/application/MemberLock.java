@@ -1,7 +1,6 @@
 package com.mapmeet.api.domain.member.application;
 
 import com.mapmeet.api.domain.member.domain.Member;
-import com.mapmeet.api.domain.member.domain.MemberStatus;
 import com.mapmeet.api.domain.member.repository.MemberRepository;
 import com.mapmeet.api.global.error.ApiException;
 import com.mapmeet.api.global.error.ErrorCode;
@@ -30,7 +29,7 @@ public class MemberLock {
 	public Member lockActive(long memberId) {
 		try {
 			return this.memberRepository.findByIdForUpdate(memberId)
-				.filter((member) -> member.getStatus() != MemberStatus.WITHDRAWN)
+				.filter((member) -> !member.isWithdrawn())
 				.orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
 		}
 		catch (PessimisticLockingFailureException ex) {

@@ -123,6 +123,16 @@ public class Member extends BaseTimeEntity {
 		this.restrictedUntil = until;
 	}
 
+	/** 영구 정지된 회원인지 */
+	public boolean isBanned() {
+		return this.status == MemberStatus.BANNED;
+	}
+
+	/** 탈퇴한 회원인지 */
+	public boolean isWithdrawn() {
+		return this.status == MemberStatus.WITHDRAWN;
+	}
+
 	/** 참가 제한 중인지. 종료 시각이 되면 풀린다 */
 	public boolean isRestrictedAt(LocalDateTime now) {
 		return this.restrictedUntil != null && this.restrictedUntil.isAfter(now);
