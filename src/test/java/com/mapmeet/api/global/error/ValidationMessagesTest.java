@@ -9,6 +9,7 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,14 @@ class ValidationMessagesTest {
 		}
 
 		assertThat(messages(new Request(null))).containsExactly("필수 입력값입니다.");
+	}
+
+	@Test
+	void 길이를_넘으면_몇_자까지인지_알린다() {
+		record Request(@Size(max = 50) String realName) {
+		}
+
+		assertThat(messages(new Request("가".repeat(51)))).containsExactly("50자까지 입력해 주세요.");
 	}
 
 	private static List<String> messages(Object request) {
