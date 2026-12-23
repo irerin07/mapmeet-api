@@ -32,9 +32,11 @@ public class PlaceQueryRepository {
 				where MBRContains(ST_GeomFromText(:area, 4326), p.location)
 				  and p.active
 				  and %s
+				order by ST_Distance_Sphere(p.location, ST_GeomFromText(:center, 4326)), p.id
 				""".formatted(nameContainsAll(words.size())), Place.class);
 
 		query.setParameter("area", area.toPolygonWkt());
+		query.setParameter("center", area.toCenterWkt());
 		for (int i = 0; i < words.size(); i++) {
 			query.setParameter("word" + i, "%" + escapeLike(words.get(i)) + "%");
 		}

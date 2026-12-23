@@ -23,6 +23,11 @@ public record MapArea(double swLat, double swLng, double neLat, double neLng) {
 				this.neLat, this.neLng, this.swLat, this.neLng, this.swLat, this.swLng);
 	}
 
+	/** 영역 한가운데 점의 WKT (SRID 4326, 위도·경도 순서) */
+	public String toCenterWkt() {
+		return "POINT(%s %s)".formatted((this.swLat + this.neLat) / 2, (this.swLng + this.neLng) / 2);
+	}
+
 	private static BigDecimal span(double from, double to) {
 		return BigDecimal.valueOf(to).subtract(BigDecimal.valueOf(from));
 	}

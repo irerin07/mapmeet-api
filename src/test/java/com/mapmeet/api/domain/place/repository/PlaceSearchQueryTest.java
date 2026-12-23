@@ -75,6 +75,15 @@ class PlaceSearchQueryTest extends RepositoryTestSupport {
 		assertThat(search("카페")).containsExactly("남은 카페");
 	}
 
+	@Test
+	void 지도_중심에서_가까운_순으로_준다() {
+		fixtures.place("먼 카페", 37.5790, 126.9890);
+		fixtures.place("가까운 카페", 37.5651, 126.9751);
+		fixtures.place("중간 카페", 37.5700, 126.9800);
+
+		assertThat(search("카페")).containsExactly("가까운 카페", "중간 카페", "먼 카페");
+	}
+
 	private List<String> search(String keyword) {
 		return this.placeQueryRepository.search(CITY_HALL, new PlaceKeyword(keyword), 1, 20)
 			.items()
