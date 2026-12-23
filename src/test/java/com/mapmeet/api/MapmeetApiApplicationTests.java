@@ -37,14 +37,14 @@ class MapmeetApiApplicationTests extends IntegrationTestSupport {
 	}
 
 	@Test
-	void flyway가_트리거와_프로시저를_모두_만든다() {
-		Integer triggers = jdbcTemplate.queryForObject(
-				"SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema = DATABASE()", Integer.class);
-		Integer procedures = jdbcTemplate.queryForObject(
-				"SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema = DATABASE() AND routine_type = 'PROCEDURE'",
-				Integer.class);
-		assertThat(triggers).isEqualTo(1);
-		assertThat(procedures).isEqualTo(2);
+	void flyway가_필요한_트리거와_프로시저를_모두_만든다() {
+		List<String> triggers = jdbcTemplate.queryForList(
+				"SELECT trigger_name FROM information_schema.triggers WHERE trigger_schema = DATABASE()", String.class);
+		List<String> procedures = jdbcTemplate.queryForList(
+				"SELECT routine_name FROM information_schema.routines WHERE routine_schema = DATABASE() AND routine_type = 'PROCEDURE'",
+				String.class);
+		assertThat(triggers).contains("trg_participation_reapply");
+		assertThat(procedures).contains("withdraw_member", "purge_withdrawn_member");
 	}
 
 	@Test
