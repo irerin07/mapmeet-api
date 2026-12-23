@@ -1,6 +1,6 @@
-package com.mapmeet.api.domain.meeting.api;
+package com.mapmeet.api.domain.place.api;
 
-import com.mapmeet.api.domain.meeting.domain.MapArea;
+import com.mapmeet.api.domain.place.domain.MapArea;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -21,7 +21,8 @@ public record MapAreaRequest(
 
 	static final String LONGITUDE_MESSAGE = "경도는 -180부터 180까지 입력해 주세요.";
 
-	MapArea toMapArea() {
+	/** 모임 지도 컨트롤러도 같은 영역 입력을 받아서 public으로 둔다 */
+	public MapArea toMapArea() {
 		return new MapArea(this.swLat, this.swLng, this.neLat, this.neLng);
 	}
 

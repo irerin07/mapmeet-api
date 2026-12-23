@@ -4,11 +4,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-import com.mapmeet.api.domain.meeting.domain.MapArea;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.PlaceMeetingRow;
 import com.mapmeet.api.domain.meeting.domain.PlacePinRow;
 import com.mapmeet.api.domain.meeting.domain.RegionPinRow;
+import com.mapmeet.api.domain.place.domain.MapArea;
 import com.mapmeet.api.global.paging.PagedResult;
 import com.mapmeet.api.global.paging.Paging;
 
@@ -54,7 +54,7 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 
 	/** 지도 핀: 영역 안 장소마다 보이는 모임 수 */
 	default List<PlacePinRow> findPlacePins(MapArea area, LocalDateTime now, boolean applicableOnly) {
-		return findPlacePins(envelope(area), now, applicableOnly);
+		return findPlacePins(area.toPolygonWkt(), now, applicableOnly);
 	}
 
 	/**
@@ -100,12 +100,6 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 			group by d.code
 			""")
 	List<RegionPinRow> findRegionPins(@Param("now") LocalDateTime now, @Param("applicableOnly") boolean applicableOnly);
-
-	/** 영역을 SRID 4326 다각형 WKT로. 4326은 위도·경도 순서다 */
-	private static String envelope(MapArea area) {
-		return "POLYGON((%s %s, %s %s, %s %s, %s %s, %s %s))".formatted(area.swLat(), area.swLng(), area.neLat(),
-				area.swLng(), area.neLat(), area.neLng(), area.swLat(), area.neLng(), area.swLat(), area.swLng());
-	}
 
 	/** 핀을 눌렀을 때 그 장소의 보이는 모임. 집합 시각 순, count 없이 다음 페이지 여부만 안다 */
 	default PagedResult<PlaceMeetingRow> findPlaceMeetings(long placeId, LocalDateTime now, boolean applicableOnly,

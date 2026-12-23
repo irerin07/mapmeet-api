@@ -1,4 +1,4 @@
-package com.mapmeet.api.domain.meeting.domain;
+package com.mapmeet.api.domain.place.domain;
 
 import java.math.BigDecimal;
 
@@ -15,6 +15,12 @@ public record MapArea(double swLat, double swLng, double neLat, double neLng) {
 	public boolean fitsPlacePins() {
 		return span(this.swLat, this.neLat).compareTo(MAX_PLACE_PIN_SPAN) <= 0
 				&& span(this.swLng, this.neLng).compareTo(MAX_PLACE_PIN_SPAN) <= 0;
+	}
+
+	/** SRID 4326 다각형 WKT. 4326은 위도·경도 순서다 */
+	public String toPolygonWkt() {
+		return "POLYGON((%s %s, %s %s, %s %s, %s %s, %s %s))".formatted(this.swLat, this.swLng, this.neLat, this.swLng,
+				this.neLat, this.neLng, this.swLat, this.neLng, this.swLat, this.swLng);
 	}
 
 	private static BigDecimal span(double from, double to) {

@@ -1,4 +1,4 @@
-package com.mapmeet.api.domain.meeting.domain;
+package com.mapmeet.api.domain.place.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
