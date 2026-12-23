@@ -102,10 +102,6 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 			""")
 	List<RegionPinRow> findRegionPins(@Param("now") LocalDateTime now, @Param("applicableOnly") boolean applicableOnly);
 
-	default List<ProvincePinRow> findProvincePins(LocalDateTime now, boolean applicableOnly) {
-		return findProvincePins();
-	}
-
 	/**
 	 * 넓게 축소한 지도의 시도 묶음: 시도마다 보이는 모임 수와 고정된 대표 위치. 시군구 표를 거쳐 이어서, 시군구 묶음에서 빠지는 장소(코드가 없거나
 	 * 폐지된 옛 코드)는 여기서도 빠지고 두 묶음의 합계가 같다
@@ -117,9 +113,11 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 			join place p on p.id = m.place_id
 			join district d on d.code = p.district_code
 			join province v on v.code = left(d.code, 2)
+			where """ + VISIBLE_MEETING + """
 			group by v.code
 			""")
-	List<ProvincePinRow> findProvincePins();
+	List<ProvincePinRow> findProvincePins(@Param("now") LocalDateTime now,
+			@Param("applicableOnly") boolean applicableOnly);
 
 	/** 핀을 눌렀을 때 그 장소의 보이는 모임. 집합 시각 순, count 없이 다음 페이지 여부만 안다 */
 	default PagedResult<PlaceMeetingRow> findPlaceMeetings(long placeId, LocalDateTime now, boolean applicableOnly,

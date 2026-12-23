@@ -3,6 +3,7 @@ package com.mapmeet.api.domain.meeting.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.ProvincePinRow;
 import com.mapmeet.api.domain.place.domain.Place;
 import com.mapmeet.api.support.RepositoryTestSupport;
@@ -40,6 +41,20 @@ class ProvinceMeetingQueryTest extends RepositoryTestSupport {
 					ProvincePinRow::getLatitude, ProvincePinRow::getLongitude, ProvincePinRow::getMeetingCount)
 			.containsExactlyInAnyOrder(tuple("11", "서울특별시", "서울", latitude("11"), longitude("11"), 3L),
 					tuple("51", "강원특별자치도", "강원", latitude("51"), longitude("51"), 1L));
+	}
+
+	@Test
+	void 신청_가능만이면_정원이_찬_모임은_세지_않는다() {
+		Place place = fixtures.place(37.5665, 126.9780, JUNG_GU);
+		Meeting full = fixtures.meeting(fixtures.member(), (m) -> m.place(place));
+		fixtures.meeting(fixtures.member(), (m) -> m.place(place));
+		em.createNativeQuery("update meeting set status = 'FULL' where id = :id")
+			.setParameter("id", full.getId())
+			.executeUpdate();
+
+		assertThat(this.meetingRepository.findProvincePins(clock.now(), true))
+			.extracting(ProvincePinRow::getMeetingCount)
+			.containsExactly(1L);
 	}
 
 	private Double latitude(String provinceCode) {
