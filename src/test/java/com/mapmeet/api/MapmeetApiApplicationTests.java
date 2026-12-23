@@ -9,6 +9,7 @@ import com.mapmeet.api.domain.category.domain.Category;
 import com.mapmeet.api.domain.category.repository.CategoryQueryRepository;
 import com.mapmeet.api.global.security.JwtTokenProvider;
 import com.mapmeet.api.support.IntegrationTestSupport;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,16 +28,21 @@ class MapmeetApiApplicationTests extends IntegrationTestSupport {
 	JwtTokenProvider jwtTokenProvider;
 
 	@Test
-	void flyway가_검증된_스키마를_모두_만든다() {
-		Integer tables = jdbcTemplate.queryForObject(
-				"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'",
-				Integer.class);
+	void flyway가_필요한_표를_모두_만든다() {
+		List<String> tables = jdbcTemplate.queryForList(
+				"SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()", String.class);
+		assertThat(tables).contains("cancel_request", "cancel_vote", "category", "chat_message", "district", "meeting",
+				"member", "member_agreement", "participation", "penalty_event", "place", "refresh_token",
+				"rejoin_restriction", "report", "sanction", "withdrawn_member_archive");
+	}
+
+	@Test
+	void flyway가_트리거와_프로시저를_모두_만든다() {
 		Integer triggers = jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema = DATABASE()", Integer.class);
 		Integer procedures = jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema = DATABASE() AND routine_type = 'PROCEDURE'",
 				Integer.class);
-		assertThat(tables).isEqualTo(16);
 		assertThat(triggers).isEqualTo(1);
 		assertThat(procedures).isEqualTo(2);
 	}
