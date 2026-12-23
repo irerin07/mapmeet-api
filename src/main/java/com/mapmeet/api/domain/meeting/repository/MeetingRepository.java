@@ -7,6 +7,7 @@ import java.util.Optional;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.PlaceMeetingRow;
 import com.mapmeet.api.domain.meeting.domain.PlacePinRow;
+import com.mapmeet.api.domain.meeting.domain.ProvincePinRow;
 import com.mapmeet.api.domain.meeting.domain.RegionPinRow;
 import com.mapmeet.api.domain.place.domain.MapArea;
 import com.mapmeet.api.global.paging.PagedResult;
@@ -100,6 +101,25 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 			group by d.code
 			""")
 	List<RegionPinRow> findRegionPins(@Param("now") LocalDateTime now, @Param("applicableOnly") boolean applicableOnly);
+
+	default List<ProvincePinRow> findProvincePins(LocalDateTime now, boolean applicableOnly) {
+		return findProvincePins();
+	}
+
+	/**
+	 * 넓게 축소한 지도의 시도 묶음: 시도마다 보이는 모임 수와 고정된 대표 위치. 시군구 표를 거쳐 이어서, 시군구 묶음에서 빠지는 장소(코드가 없거나
+	 * 폐지된 옛 코드)는 여기서도 빠지고 두 묶음의 합계가 같다
+	 */
+	@Query(nativeQuery = true, value = """
+			select v.code as provinceCode, v.name as name, v.short_name as shortName,
+			       v.latitude as latitude, v.longitude as longitude, count(*) as meetingCount
+			from meeting m
+			join place p on p.id = m.place_id
+			join district d on d.code = p.district_code
+			join province v on v.code = left(d.code, 2)
+			group by v.code
+			""")
+	List<ProvincePinRow> findProvincePins();
 
 	/** 핀을 눌렀을 때 그 장소의 보이는 모임. 집합 시각 순, count 없이 다음 페이지 여부만 안다 */
 	default PagedResult<PlaceMeetingRow> findPlaceMeetings(long placeId, LocalDateTime now, boolean applicableOnly,

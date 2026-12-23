@@ -1,0 +1,59 @@
+package com.mapmeet.api.domain.meeting.repository;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+import com.mapmeet.api.domain.meeting.domain.ProvincePinRow;
+import com.mapmeet.api.domain.place.domain.Place;
+import com.mapmeet.api.support.RepositoryTestSupport;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+
+/**
+ * 넓게 축소한 지도의 시도 묶음: 시도마다 이름, 보이는 모임 수, 고정된 대표 위치. 보이는 모임의 조건(경계값)은 지도 핀과 같은 SQL 조건이라
+ * MeetingMapQueryTest에서 검사하고, 여기서는 묶음이 그 조건을 따르는지 본다.
+ */
+class ProvinceMeetingQueryTest extends RepositoryTestSupport {
+
+	private static final String JUNG_GU = "11140";
+
+	private static final String JONGNO_GU = "11110";
+
+	private static final String CHUNCHEON = "51110";
+
+	@Autowired
+	MeetingRepository meetingRepository;
+
+	@Test
+	void 시도마다_이름과_모임_수와_고정된_대표_위치를_준다() {
+		Place cityHall = fixtures.place(37.5665, 126.9780, JUNG_GU);
+		Place gwanghwamun = fixtures.place(37.5760, 126.9769, JONGNO_GU);
+		Place chuncheon = fixtures.place(37.8813, 127.7300, CHUNCHEON);
+		fixtures.meeting(fixtures.member(), (m) -> m.place(cityHall));
+		fixtures.meeting(fixtures.member(), (m) -> m.place(cityHall));
+		fixtures.meeting(fixtures.member(), (m) -> m.place(gwanghwamun));
+		fixtures.meeting(fixtures.member(), (m) -> m.place(chuncheon));
+
+		assertThat(this.meetingRepository.findProvincePins(clock.now(), false))
+			.extracting(ProvincePinRow::getProvinceCode, ProvincePinRow::getName, ProvincePinRow::getShortName,
+					ProvincePinRow::getLatitude, ProvincePinRow::getLongitude, ProvincePinRow::getMeetingCount)
+			.containsExactlyInAnyOrder(tuple("11", "서울특별시", "서울", latitude("11"), longitude("11"), 3L),
+					tuple("51", "강원특별자치도", "강원", latitude("51"), longitude("51"), 1L));
+	}
+
+	private Double latitude(String provinceCode) {
+		return position("latitude", provinceCode);
+	}
+
+	private Double longitude(String provinceCode) {
+		return position("longitude", provinceCode);
+	}
+
+	private Double position(String column, String provinceCode) {
+		return (Double) em.createNativeQuery("select " + column + " from province where code = :code")
+			.setParameter("code", provinceCode)
+			.getSingleResult();
+	}
+
+}
