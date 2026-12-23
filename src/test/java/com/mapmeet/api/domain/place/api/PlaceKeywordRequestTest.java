@@ -38,7 +38,7 @@ class PlaceKeywordRequestTest {
 
 	@ParameterizedTest
 	@NullSource
-	@ValueSource(strings = { "", "   ", "역", " 역 " })
+	@ValueSource(strings = { "", "   ", "역", " 역 ", "\u00a0\u00a0", "\u00a0역" })
 	void 앞뒤_공백을_빼고_두_글자가_안_되면_거부한다(String keyword) {
 		assertThat(isValid(keyword)).isFalse();
 	}

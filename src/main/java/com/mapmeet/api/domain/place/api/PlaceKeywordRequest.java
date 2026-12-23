@@ -11,7 +11,8 @@ public record PlaceKeywordRequest(
 	static final String KEYWORD_MESSAGE = "검색어는 2~50자로 입력해 주세요.";
 
 	public PlaceKeywordRequest {
-		keyword = (keyword != null) ? keyword.strip() : null;
+		// strip()은 줄바꿈 없는 공백(U+00A0)을 남긴다. PlaceKeyword가 단어를 나누는 공백과 기준을 맞춘다
+		keyword = (keyword != null) ? keyword.replaceAll("(?U)^\\s+|\\s+$", "") : null;
 	}
 
 	PlaceKeyword toPlaceKeyword() {
