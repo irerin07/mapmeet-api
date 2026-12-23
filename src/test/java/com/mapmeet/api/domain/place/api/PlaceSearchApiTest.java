@@ -50,6 +50,19 @@ class PlaceSearchApiTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.error.fieldErrors[0].field").value("keyword"));
 	}
 
+	@Test
+	void 영역_폭이_0_3도를_넘으면_400_MAP_AREA_TOO_LARGE() throws Exception {
+		this.mockMvc
+			.perform(get("/api/places").param("keyword", "카페")
+				.param("swLat", "37.4")
+				.param("swLng", "126.8")
+				.param("neLat", "37.8")
+				.param("neLng", "127.0")
+				.with(auth.as(fixtures.member())))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("MAP_AREA_TOO_LARGE"));
+	}
+
 	private static MockHttpServletRequestBuilder cityHall(String keyword) {
 		return get("/api/places").param("keyword", keyword)
 			.param("swLat", "37.55")
