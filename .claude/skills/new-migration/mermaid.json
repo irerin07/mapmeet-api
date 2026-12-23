@@ -1,0 +1,8 @@
+{
+  "theme": "default",
+  "handDrawnSeed": 1,
+  "htmlLabels": false,
+  "fontFamily": "Malgun Gothic,Noto Sans KR,sans-serif",
+  "themeVariables": { "fontFamily": "Malgun Gothic,Noto Sans KR,sans-serif" },
+  "er": { "useMaxWidth": false }
+}

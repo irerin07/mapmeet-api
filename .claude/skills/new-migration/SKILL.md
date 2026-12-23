@@ -19,5 +19,14 @@ description: mapmeet-api의 DB 스키마를 바꿀 때(테이블·컬럼·인덱
 4. **테스트 추가**: 새 제약·트리거마다 허용되는 경우와 막히는 경우를 `RepositoryTestSupport` 테스트로 검증한다.
 5. **문서 갱신**: `docs/erd/ERD.md`의 다이어그램과 "기획 규칙이 스키마에 들어간 곳" 표, `docs/erd/erd.mmd`를 같이 고친다.
    다이어그램 라벨에는 따옴표를 쓰지 않는다 (Mermaid 11에서 문법 오류가 난다).
-6. **검증**: `/verify` 스킬로 빌드 전체를 돌린다. `MapmeetApiApplicationTests`의 테이블·트리거·프로시저 개수 검사도 바뀐 값으로 고친다.
+   `erd.mmd`가 바뀌었으면 `docs/erd/erd.svg`도 다시 만든다 (그림에 없는 칸·인덱스·트리거만 바뀌어 `erd.mmd`가 그대로면 건너뛴다). 저장소 루트에서 Bash로 실행한다:
+   ```bash
+   npm install --prefix build/mermaid --ignore-scripts --no-fund --no-audit @mermaid-js/mermaid-cli@12.2.0 puppeteer@25
+   build/mermaid/node_modules/.bin/mmdc -i docs/erd/erd.mmd -o docs/erd/erd.svg -I erdsvg --no-font-embed \
+     -c .claude/skills/new-migration/mermaid.json -p .claude/skills/new-migration/puppeteer.json
+   ```
+   - 도구는 git이 무시하는 `build/`에만 받는다. `--ignore-scripts`로 Chromium은 받지 않고 설치된 Chrome을 쓴다 (경로는 `puppeteer.json`)
+   - 같은 명령에서 `-o`만 `build/mermaid/erd.png`로 바꿔 PNG를 만들고, 열어서 바뀐 표와 한글이 제대로 보이는지 눈으로 확인한다
+   - `ERD.md`의 "erd.svg는 V{n}까지 반영한 그림입니다" 줄의 버전과 날짜를 고친다
+6. **검증**: `/verify` 스킬로 빌드 전체를 돌린다. 테이블·트리거·프로시저를 추가하거나 이름을 바꾸거나 지웠으면 `MapmeetApiApplicationTests`의 이름 목록도 맞춘다 (새 이름은 목록에 넣지 않아도 테스트가 통과하니 빠뜨리지 않는다).
 7. 사용자에게 바뀐 규칙, 기존 데이터에 미치는 영향, 운영 DB 적용 시 주의점(잠금, 소요 시간)을 보고한다.
