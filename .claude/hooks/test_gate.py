@@ -24,6 +24,8 @@ import shutil
 import subprocess
 import sys
 
+from work_root import work_root
+
 sys.stdin.reconfigure(encoding="utf-8")
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -31,7 +33,7 @@ MAX_ATTEMPTS = int(os.environ.get("MAPMEET_TEST_GATE_MAX", "3"))  # 실패 후 C
 WATCHED = ["src", "build.gradle", "settings.gradle", "gradle"]
 
 data = json.load(sys.stdin)
-root = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
+root = work_root(data)
 session = data.get("session_id") or "unknown"
 state_path = os.path.join(root, ".claude", "state", "test-gate.json")
 

@@ -14,6 +14,8 @@ import re
 import subprocess
 import sys
 
+from work_root import locate_file
+
 sys.stdin.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 
@@ -21,14 +23,10 @@ GUARDED_DIR = "src/"
 CHECKED = re.compile(r"^\s*[-*]\s+\[[xX]\]\s+(.+?)\s*$")
 
 data = json.load(sys.stdin)
-path = (data.get("tool_input") or {}).get("file_path") or ""
-root = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
-if not path:
+located = locate_file(data)
+if not located:
     sys.exit(0)
-try:
-    rel = os.path.relpath(os.path.abspath(os.path.join(root, path)), root).replace("\\", "/")
-except ValueError:  # 다른 드라이브
-    sys.exit(0)
+root, rel = located
 if not rel.startswith(GUARDED_DIR):
     sys.exit(0)
 
