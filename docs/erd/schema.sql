@@ -78,6 +78,7 @@ CREATE TABLE refresh_token (
     UNIQUE KEY uk_refresh_token_hash (token_hash),
     KEY idx_refresh_member (member_id),
     KEY idx_refresh_token_family_id (family_id),
+    KEY idx_refresh_token_expires_at (expires_at),
     CONSTRAINT fk_refresh_member FOREIGN KEY (member_id) REFERENCES member (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
