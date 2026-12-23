@@ -90,9 +90,3 @@
 ### 기존 테스트를 새 테스트 단계에 맞추기
 - 지금: `SignupValidationApiTest`(25개)는 입력 검사 경계값을 전부 API 통합 테스트로 검사한다. `testing.md`의 단계 원칙으로는 `Validator` 단위 테스트로 옮기고, API에는 400 오류 형식 사례 1~2개만 남길 대상이다
 - 할 일: 테스트를 옮길 때는 검사하는 경우가 줄지 않았는지 옮기기 전후 목록을 비교한다
-
-## 문서
-
-### erd.svg 다시 만들기
-- `docs/erd/erd.svg`가 `member_agreement` 추가 전 그림이다. V8(정원 SMALLINT·제한 없음), V9(`create_request_key`), V10~V13(`district`)도 빠져 있다. `erd.mmd`에서 다시 생성한다
-- 이 PC에는 Mermaid CLI(`mmdc`)가 없다. 만들려면 `@mermaid-js/mermaid-cli`(Chromium 포함) 설치가 필요하다 (2026-12-21 지도 기능에서 보류)
