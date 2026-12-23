@@ -19,7 +19,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * 회원가입 입력 규칙. 비밀번호 8~64자(영문+숫자 필수, 공백·한글 불가), 닉네임 2~12자(한글·영문·숫자).
+ * 회원가입 입력 규칙. 비밀번호 10~64자(영문+숫자 필수, 공백·한글 불가), 닉네임 2~12자(한글·영문·숫자).
  */
 class SignupValidationApiTest extends IntegrationTestSupport {
 
@@ -31,7 +31,7 @@ class SignupValidationApiTest extends IntegrationTestSupport {
 	MockIdentityVerificationClient identityVerifications;
 
 	@ParameterizedTest
-	@ValueSource(strings = { "pass123", "abcdefgh", "12345678", "password 123", "비밀번호abc123" })
+	@ValueSource(strings = { "password1", "abcdefghij", "1234567890", "password 123", "비밀번호abc123" })
 	void 비밀번호_규칙에_맞지_않으면_가입할_수_없다(String password) throws Exception {
 		signup("andy@test.dev", password, "앤디").andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
@@ -45,8 +45,8 @@ class SignupValidationApiTest extends IntegrationTestSupport {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "pass1234", LONGEST_PASSWORD, "p@ss!word#1" })
-	void 비밀번호는_8자부터_64자까지_특수문자를_섞어_쓸_수_있다(String password) throws Exception {
+	@ValueSource(strings = { "password12", LONGEST_PASSWORD, "p@ss!word#1" })
+	void 비밀번호는_10자부터_64자까지_특수문자를_섞어_쓸_수_있다(String password) throws Exception {
 		signup("andy@test.dev", password, "앤디").andExpect(status().isCreated());
 	}
 
