@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.tomcat.util.http.InvalidParameterException;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -89,6 +90,12 @@ public class GlobalExceptionHandler {
 	/** 쿼리 파라미터를 원하는 타입으로 바꿀 수 없는 요청 (예: page=abc) */
 	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
 	ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+		return respond(ErrorResponse.of(ErrorCode.INVALID_REQUEST), ErrorCode.INVALID_REQUEST);
+	}
+
+	/** 톰캣이 읽을 수 없는 파라미터 (예: UTF-8이 아닌 방식으로 인코딩한 글자) */
+	@ExceptionHandler(InvalidParameterException.class)
+	ResponseEntity<ErrorResponse> handleInvalidParameter(InvalidParameterException ex) {
 		return respond(ErrorResponse.of(ErrorCode.INVALID_REQUEST), ErrorCode.INVALID_REQUEST);
 	}
 
