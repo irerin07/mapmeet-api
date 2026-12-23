@@ -3,6 +3,7 @@ paths:
   - "src/main/java/com/mapmeet/api/domain/*/domain/**"
   - "src/main/java/com/mapmeet/api/domain/*/repository/**"
   - "src/main/java/com/mapmeet/api/domain/*/application/**"
+  - "src/main/java/com/mapmeet/api/domain/*/scheduler/**"
 ---
 
 # 엔티티·서비스·리포지토리 규칙
@@ -27,6 +28,11 @@ paths:
 - 유니크 중복은 미리 조회하지 말고 제약 위반을 잡아 `ErrorCode`로 바꾼다 (동시에 들어오면 조회는 둘 다 통과한다)
 - 외부 연동은 `application`에 인터페이스를 두고 `infra`가 구현한다 (예: `IdentityVerificationClient`)
 - CI 원문은 저장하지 않는다. `CiHasher`(HMAC-SHA256) 결과만 저장·비교한다
+
+## 주기 작업
+- `domain/<도메인>/scheduler`의 `@Component`에 `@Scheduled(zone = "Asia/Seoul")`와 `@SchedulerLock(name, lockAtMostFor, lockAtLeastFor)`을 함께 붙인다. 서버가 여러 대일 수 있다. 스케줄러는 언제 도는지만 알고, 할 일은 서비스에 둔다
+- 잠금은 `lockAtMostFor`가 지나면 풀리므로, 서비스는 두 번 돌아도 결과가 같게 만든다
+- 테스트에서는 꺼져 있다(`mapmeet.scheduling.enabled=false`). 스케줄러 메서드를 직접 불러 검사한다. 예시: `ExpiredRefreshTokenCleanupScheduler`
 
 ## 페이징 쿼리
 - Spring Data의 `Pageable`·`PageRequest`·`Page`·`Slice`를 쓰지 않는다. page·size를 int 그대로 받는다 (`PagingRuleTest`가 막는다)

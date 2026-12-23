@@ -173,7 +173,7 @@ git config core.hooksPath .githooks
 ```
 com.mapmeet.api
 ├── global
-│   ├── config      Querydsl, Security, Clock 설정
+│   ├── config      Querydsl, Security, Clock, 주기 작업(스케줄·잠금) 설정
 │   ├── security    JWT 발급·검증, 인증 필터, 401·403 응답 연결
 │   ├── error       공통 오류 응답 (ErrorCode, ApiException, GlobalExceptionHandler)
 │   ├── response    공통 성공 응답 (ApiResponse)
@@ -200,6 +200,7 @@ com.mapmeet.api
 | 하위 패키지 | 담는 것 |
 |---|---|
 | `api` | 컨트롤러, 요청·응답 record |
+| `scheduler` | 주기 작업(`@Scheduled`). 컨트롤러처럼 서비스만 부른다 |
 | `application` | 서비스(유스케이스), 커맨드, 외부 연동 인터페이스 |
 | `domain` | 엔티티, enum, 값 객체, 컨버터 |
 | `repository` | Spring Data·Querydsl 리포지토리 |
