@@ -49,6 +49,23 @@ class RefreshTokenRepositoryTest extends RepositoryTestSupport {
 			.containsExactly(othersToken.getId());
 	}
 
+	@Test
+	void 만료_시각이_됐거나_지난_토큰만_지우고_쓴_토큰이라도_만료_전이면_남긴다() {
+		Member member = member("expired", "3");
+		em.merge(new RefreshToken(member, "1".repeat(64), "a".repeat(36), NOW.minusSeconds(1)));
+		em.merge(new RefreshToken(member, "2".repeat(64), "a".repeat(36), NOW));
+		RefreshToken unused = em.merge(new RefreshToken(member, "3".repeat(64), "a".repeat(36), NOW.plusSeconds(1)));
+		RefreshToken used = em.merge(new RefreshToken(member, "4".repeat(64), "a".repeat(36), NOW.plusSeconds(1)));
+		em.flush();
+		this.refreshTokenRepository.markUsedIfUnused(used.getId(), NOW.minusDays(1));
+
+		int deleted = this.refreshTokenRepository.deleteExpired(NOW);
+
+		assertThat(deleted).isEqualTo(2);
+		assertThat(this.refreshTokenRepository.findAll()).extracting(RefreshToken::getId)
+			.containsExactlyInAnyOrder(unused.getId(), used.getId());
+	}
+
 	private Member member(String name, String ciDigit) {
 		return em.merge(Member.builder()
 			.email(name + "@test.dev")
