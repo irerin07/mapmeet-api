@@ -113,7 +113,8 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 			join place p on p.id = m.place_id
 			join district d on d.code = p.district_code
 			join province v on v.code = left(d.code, 2)
-			where """ + VISIBLE_MEETING + """
+			where p.active
+			  and """ + VISIBLE_MEETING + """
 			group by v.code
 			""")
 	List<ProvincePinRow> findProvincePins(@Param("now") LocalDateTime now,

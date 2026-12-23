@@ -57,6 +57,17 @@ class ProvinceMeetingQueryTest extends RepositoryTestSupport {
 			.containsExactly(1L);
 	}
 
+	@Test
+	void 숨긴_장소는_빠진다() {
+		Place hidden = fixtures.place(37.5665, 126.9780, JUNG_GU);
+		fixtures.meeting(fixtures.member(), (m) -> m.place(hidden));
+		em.createNativeQuery("update place set active = false where id = :id")
+			.setParameter("id", hidden.getId())
+			.executeUpdate();
+
+		assertThat(this.meetingRepository.findProvincePins(clock.now(), false)).isEmpty();
+	}
+
 	private Double latitude(String provinceCode) {
 		return position("latitude", provinceCode);
 	}
