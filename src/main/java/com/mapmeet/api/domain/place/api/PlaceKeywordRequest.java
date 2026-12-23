@@ -1,5 +1,6 @@
 package com.mapmeet.api.domain.place.api;
 
+import com.mapmeet.api.domain.place.domain.PlaceKeyword;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -11,6 +12,10 @@ public record PlaceKeywordRequest(
 
 	public PlaceKeywordRequest {
 		keyword = (keyword != null) ? keyword.strip() : null;
+	}
+
+	PlaceKeyword toPlaceKeyword() {
+		return new PlaceKeyword(this.keyword);
 	}
 
 }
