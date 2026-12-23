@@ -8,6 +8,7 @@ import com.mapmeet.api.domain.place.domain.MapArea;
 import com.mapmeet.api.domain.place.domain.Place;
 import com.mapmeet.api.domain.place.domain.PlaceKeyword;
 import com.mapmeet.api.global.paging.PagedResult;
+import com.mapmeet.api.global.paging.Paging;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.Session;
@@ -33,10 +34,13 @@ public class PlaceQueryRepository {
 				  and p.active
 				  and %s
 				order by ST_Distance_Sphere(p.location, ST_GeomFromText(:center, 4326)), p.id
+				limit :limit offset :offset
 				""".formatted(nameContainsAll(words.size())), Place.class);
 
 		query.setParameter("area", area.toPolygonWkt());
 		query.setParameter("center", area.toCenterWkt());
+		query.setParameter("limit", Paging.fetchSize(size));
+		query.setParameter("offset", Paging.offset(page, size));
 		for (int i = 0; i < words.size(); i++) {
 			query.setParameter("word" + i, "%" + escapeLike(words.get(i)) + "%");
 		}

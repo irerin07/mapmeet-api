@@ -7,6 +7,7 @@ import java.util.List;
 import com.mapmeet.api.domain.place.domain.MapArea;
 import com.mapmeet.api.domain.place.domain.Place;
 import com.mapmeet.api.domain.place.domain.PlaceKeyword;
+import com.mapmeet.api.global.paging.PagedResult;
 import com.mapmeet.api.support.RepositoryTestSupport;
 import org.junit.jupiter.api.Test;
 
@@ -82,6 +83,21 @@ class PlaceSearchQueryTest extends RepositoryTestSupport {
 		fixtures.place("중간 카페", 37.5700, 126.9800);
 
 		assertThat(search("카페")).containsExactly("가까운 카페", "중간 카페", "먼 카페");
+	}
+
+	@Test
+	void size개씩_나누고_다음_페이지가_있는지_알린다() {
+		fixtures.place("첫째 카페", 37.5651, 126.9751);
+		fixtures.place("둘째 카페", 37.5700, 126.9800);
+		fixtures.place("셋째 카페", 37.5790, 126.9890);
+
+		PagedResult<Place> first = this.placeQueryRepository.search(CITY_HALL, new PlaceKeyword("카페"), 1, 2);
+		PagedResult<Place> second = this.placeQueryRepository.search(CITY_HALL, new PlaceKeyword("카페"), 2, 2);
+
+		assertThat(first.items()).extracting(Place::getName).containsExactly("첫째 카페", "둘째 카페");
+		assertThat(first.page().hasNext()).isTrue();
+		assertThat(second.items()).extracting(Place::getName).containsExactly("셋째 카페");
+		assertThat(second.page().hasNext()).isFalse();
 	}
 
 	private List<String> search(String keyword) {
