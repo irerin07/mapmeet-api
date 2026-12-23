@@ -51,16 +51,18 @@ class PlaceSearchApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 영역_폭이_0_3도를_넘으면_400_MAP_AREA_TOO_LARGE() throws Exception {
+	void 지도_핀보다_넓은_영역에서도_찾는다() throws Exception {
+		fixtures.place("행복한카페", 37.5665, 126.9780);
+
 		this.mockMvc
 			.perform(get("/api/places").param("keyword", "카페")
 				.param("swLat", "37.4")
 				.param("swLng", "126.8")
 				.param("neLat", "37.8")
-				.param("neLng", "127.0")
+				.param("neLng", "127.2")
 				.with(auth.as(fixtures.member())))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.error.code").value("MAP_AREA_TOO_LARGE"));
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data", hasSize(1)));
 	}
 
 	@Test

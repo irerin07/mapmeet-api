@@ -440,7 +440,7 @@ GET /api/map/places?swLat=37.55&swLng=126.96&neLat=37.58&neLng=126.99
 |---|---|---|
 | `keyword` | string | 필수. 앞뒤 공백을 빼고 2~50자. 띄어 쓴 단어가 순서와 상관없이 모두 이름에 들어간 장소만 찾는다. 영어 대소문자는 가리지 않는다. 주소로는 찾지 않는다 |
 | `swLat`, `swLng` | number | 필수. 화면 남서쪽 꼭짓점의 위도(-90~90)·경도(-180~180) |
-| `neLat`, `neLng` | number | 필수. 화면 북동쪽 꼭짓점의 위도·경도. 남서쪽보다 커야 한다. 위도·경도 폭은 각각 0.3도까지 |
+| `neLat`, `neLng` | number | 필수. 화면 북동쪽 꼭짓점의 위도·경도. 남서쪽보다 커야 한다. 지도 핀과 달리 폭 제한은 없다 |
 | `page`, `size` | number | 선택. 공통 페이징 규칙 (1부터, 기본 20, 최대 100) |
 
 ```
@@ -472,7 +472,6 @@ GET /api/places?keyword=카페&swLat=37.55&swLng=126.96&neLat=37.58&neLng=126.99
 | 상태 | code | 언제 | 화면에서 할 일 |
 |---|---|---|---|
 | 400 | `VALIDATION_FAILED` | 검색어가 2~50자가 아님, 꼭짓점이 빠졌거나 범위 밖, 남서쪽이 북동쪽보다 크거나 같음 | `fieldErrors`의 `keyword` 문장을 검색창 옆에 보여 준다. 좌표 오류는 화면 버그 |
-| 400 | `MAP_AREA_TOO_LARGE` | 영역의 위도 폭이나 경도 폭이 0.3도(서울시 크기 정도)를 넘음 | `message`를 보여 주고 지도를 확대하게 한다 |
 | 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
 
 ### `GET /api/places/{placeId}/meetings`
