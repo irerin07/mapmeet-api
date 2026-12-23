@@ -8,7 +8,7 @@
 
 ![ERD](erd.svg)
 
-> erd.svg는 V15까지 반영한 그림입니다 (2026-12-23, [erd.mmd](erd.mmd)에서 생성).
+> erd.svg는 V16까지 반영한 그림입니다 (2026-12-23, [erd.mmd](erd.mmd)에서 생성).
 
 이미지가 보이지 않으면 아래 Mermaid 원본([erd.mmd](erd.mmd))을 쓰세요. 따옴표 없이 작성해 어느 Mermaid 뷰어에서도 그대로 그려집니다. 컬럼 설명은 [schema.sql](schema.sql)의 COMMENT에 있습니다.
 
@@ -28,6 +28,7 @@ erDiagram
     category ||--o{ meeting : 분류
     place ||--o{ meeting : 같은_장소_한_핀
     district ||--o{ place : 시군구_묶음_FK_없음
+    province ||--o{ district : 코드_앞_2자리_FK_없음
     meeting ||--o{ participation : 참가자
     meeting ||--o{ chat_message : 채팅방
     meeting ||--o{ cancel_request : 방장_취소
@@ -115,6 +116,14 @@ erDiagram
         CHAR code PK
         VARCHAR province_name
         VARCHAR name
+        DOUBLE latitude
+        DOUBLE longitude
+    }
+
+    province {
+        CHAR code PK
+        VARCHAR name
+        VARCHAR short_name
         DOUBLE latitude
         DOUBLE longitude
     }
@@ -233,6 +242,7 @@ erDiagram
 | 지도 영역 조회 | `place.location` SPATIAL | `MBRContains(영역, location)`과 보이는 `meeting`을 조인(`MeetingRepository.findPlacePins`). 장소 핀은 위도·경도 폭이 각각 0.3도까지인 영역만(`MapArea.fitsPlacePins`, 넘으면 400 `MAP_AREA_TOO_LARGE`). 좌표는 소수 7자리로 반올림 |
 | 지도에 보이는 모임 | `meeting(status, checkin_end_at, cancel_deadline_at)` | 항상 숨김: 취소·종료, `checkin_end_at <= 지금`, 숨긴 장소(`place.active = FALSE`). '신청 가능만'(기본)이면 RECRUITING이면서 `cancel_deadline_at > 지금`만. 핀·장소 목록·시군구 묶음이 같은 SQL 조각(`MeetingRepository.VISIBLE_MEETING`)을 쓴다 (2026-12-21 지도에서 모임 찾기) |
 | 지도 축소 시 시군구 묶음 | `district` (Flyway V10, V11에서 `sigungu`→`district`로 이름 변경), `place.district_code` | 시군구마다 이름·보이는 모임 수·고정 대표 위치(`district.latitude/longitude`, V13: 국토지리정보원 국가기본도 시군구구역경계 2026-07에서 계산한 경계 안의 점, CC BY). 대표 위치가 없는 새 구 6개(서해구·검단구·화성시 4개 구)는 보이는 모임이 있는 장소들의 평균 위치. 시군구 표는 법정동코드 전체자료(code.go.kr, 2026-11-25)의 현존 시군구 269행에서 구가 있는 시 13개를 뺀 256행(V12). 묶음은 가장 작은 시군구 단위다. `place.district_code`에 FK를 걸지 않아, 코드가 없거나 폐지된 옛 코드인 장소는 묶음에서만 빠진다 |
+| 지도를 넓게 축소할 때 시도 묶음 | `province` (V16), `district.code` 앞 2자리 | 시도마다 이름·짧은 이름·보이는 모임 수·고정 대표 위치. 대표 위치는 시도 안 시군구 하나의 대표 위치(V13)를 그대로 쓴다. 지도 폭 1.5도부터 쓰는 것은 화면이 정하고 서버는 폭을 검사하지 않는다 (2026-12-23 사용자 결정). 시군구 묶음에서 빠지는 장소는 여기서도 빠진다 |
 | 장소 검색 | `place.location` SPATIAL, `place.name` | 지도 영역 안에서 이름에 검색어의 단어가 모두 들어간 장소를 지도 중심에서 가까운 순으로(`PlaceQueryRepository.search`). 숨긴 장소(`active = FALSE`) 제외. 장소 핀과 달리 영역 폭 제한이 없다. SPATIAL 인덱스는 후보를 줄이는 데만 쓰고(폭 10도까지, `MapArea.fitsPolygon`) 영역 안인지는 위도·경도로 정한다: 4326 다각형의 변은 곡면을 따라 휘어 넓은 영역에서는 네모와 달라진다. 이름은 `LIKE`로 비교한다. FULLTEXT(ngram) 인덱스 `ftx_place_name`은 'TAXI'(불용어), 'KT&G'(기호) 같은 이름을 찾지 못해 쓰지 않는다 (2026-12-23 MySQL 8.4에서 확인) |
 | 상가정보 분기 재적재 | `place(source, source_id)` UNIQUE, `active` | upsert. 원본에서 사라진 장소는 삭제하지 않고 `active = FALSE` |
 | 비회원 지역별 모임 수 | `place.district_code`, `district` | 시군구 단위 집계 (회원용 시군구 묶음 쿼리를 다시 쓸 수 있다) |

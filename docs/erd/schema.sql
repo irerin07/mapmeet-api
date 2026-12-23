@@ -456,3 +456,13 @@ CREATE TABLE district (
     longitude  DOUBLE       NULL     COMMENT '대표 위치 경도 (V13)',
     PRIMARY KEY (code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 시도 표 (Flyway V16). 데이터는 V16__province.sql의 16행. district와는 코드 앞 2자리로 잇는다
+CREATE TABLE province (
+    code       CHAR(2)     NOT NULL COMMENT '시군구 코드 앞 2자리',
+    name       VARCHAR(20) NOT NULL COMMENT '시도 이름 (예: 서울특별시). district.province_name과 같다',
+    short_name VARCHAR(10) NOT NULL COMMENT '지도 이름표에 쓰는 짧은 이름 (예: 서울)',
+    latitude   DOUBLE      NOT NULL COMMENT '대표 위치 위도',
+    longitude  DOUBLE      NOT NULL COMMENT '대표 위치 경도',
+    PRIMARY KEY (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
