@@ -6,36 +6,22 @@ Auto-fix(앱이 CI 실패·충돌·리뷰 댓글로 세션을 깨우는 기능)�
 main·develop으로의 push는 guard_gitflow.py가 먼저 막는다.
 """
 import json
-import os
 import re
 import subprocess
 import sys
+
+from work_root import git_commands
 
 sys.stdin.reconfigure(encoding="utf-8")
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 
-# git push, git -C <dir> push 등. 명령을 && ; || | 줄바꿈 기준으로 나눠 검사한다
-GIT_PUSH = re.compile(r"^\s*git(\s+-C\s+\S+|\s+-c\s+\S+)*\s+push(\s|$)")
 MAX_COMMITS = 10
 MAX_FILES = 15
 
 
 # push와 한 명령에 묶이면 승인 창이 실행 전 상태를 보여 주게 되는 기록 변경 명령
-HISTORY_CHANGE = re.compile(
-    r"^\s*git(\s+-C\s+\S+|\s+-c\s+\S+)*\s+(commit|merge|pull|cherry-pick|revert|reset|rebase|am|switch|checkout)(\s|$)")
-
-
-def parts(command):
-    return re.split(r"&&|\|\||;|\||\n", command)
-
-
-def is_push(command):
-    return any(GIT_PUSH.match(part) for part in parts(command))
-
-
-def changes_history(command):
-    return any(HISTORY_CHANGE.match(part) for part in parts(command))
+HISTORY_CHANGE = ("commit", "merge", "pull", "cherry-pick", "revert", "reset", "rebase", "am", "switch", "checkout")
 
 
 def git(root, *args):
@@ -81,25 +67,18 @@ def summary(root):
             f"바뀐 파일 {len(files)}개 (+{added} −{deleted}): {file_list}")
 
 
-def push_targets(command):
-    """push 명령마다 (원격 이름, 지울 ref 목록, 올릴 refspec이 있는지)를 돌려준다.
+def push_target(args):
+    """push 인자에서 (원격 이름, 지울 ref 목록, 올릴 refspec이 있는지)를 돌려준다.
 
     지우는 경우: `--delete`/`-d` 뒤의 ref 전부, 또는 `:ref` 형태의 refspec
     """
-    targets = []
-    for part in parts(command):
-        match = GIT_PUSH.match(part)
-        if not match:
-            continue
-        words = [w.strip("'\"") for w in part[match.end():].split()]
-        words = [w for w in words if not re.match(r"^\d?>", w)]  # 2>&1, >/dev/null 같은 리다이렉션
-        delete_all = any(w in ("--delete", "-d") for w in words)
-        positional = [w for w in words if not w.startswith("-")]
-        remote, refspecs = (positional[0], positional[1:]) if positional else ("origin", [])
-        deletions = [r.lstrip(":") for r in refspecs if delete_all or r.startswith(":")]
-        uploads = not delete_all and (not refspecs or any(not r.startswith(":") for r in refspecs))
-        targets.append((remote, deletions, uploads))
-    return targets
+    words = [w for w in args if not re.match(r"^\d?>", w)]  # 2>&1, >/dev/null 같은 리다이렉션
+    delete_all = any(w in ("--delete", "-d") for w in words)
+    positional = [w for w in words if not w.startswith("-")]
+    remote, refspecs = (positional[0], positional[1:]) if positional else ("origin", [])
+    deletions = [r.lstrip(":") for r in refspecs if delete_all or r.startswith(":")]
+    uploads = not delete_all and (not refspecs or any(not r.startswith(":") for r in refspecs))
+    return remote, deletions, uploads
 
 
 def describe_deletion(root, remote, ref):
@@ -118,19 +97,20 @@ def describe_deletion(root, remote, ref):
 
 def main():
     data = json.load(sys.stdin)
-    command = (data.get("tool_input") or {}).get("command") or ""
-    if not is_push(command):
+    commands = git_commands(data)
+    pushes = [(root, args) for root, sub, args in commands if sub == "push"]
+    if not pushes:
         return
 
-    if changes_history(command):
+    if any(sub in HISTORY_CHANGE for _, sub, _ in commands):
         print("차단: git push를 commit·merge·reset 같은 명령과 한 번에 실행하지 마세요. 승인 창은 명령 실행 전에 "
               "만들어져서, 묶으면 실제로 올라갈 커밋을 보여 주지 못합니다. 앞 명령을 먼저 실행하고 git push만 따로 실행하세요.",
               file=sys.stderr)
         sys.exit(2)
 
-    root = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
     details = []
-    for remote, deletions, uploads in push_targets(command):
+    for root, args in pushes:
+        remote, deletions, uploads = push_target(args)
         if deletions:
             names = ", ".join(describe_deletion(root, remote, ref) for ref in deletions)
             kind = "태그" if all(r.startswith("refs/tags/") for r in deletions) else "브랜치"
@@ -138,7 +118,7 @@ def main():
         if uploads:
             details.append(summary(root))
     if not details:
-        details.append(summary(root))
+        details.append(summary(pushes[0][0]))
 
     print(json.dumps({
         "hookSpecificOutput": {

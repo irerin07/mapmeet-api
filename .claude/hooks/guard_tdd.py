@@ -4,9 +4,10 @@ TDD에서는 실패하는 테스트가 먼저다. 작업 트리(스테이징 포
 src/main/java 파일을 바꾸려 하면 "ask"로 사용자에게 묻는다. 순수 리팩터링이면 사용자가 승인하면 된다.
 """
 import json
-import os
 import subprocess
 import sys
+
+from work_root import locate_file
 
 sys.stdin.reconfigure(encoding="utf-8")
 sys.stdout.reconfigure(encoding="utf-8")
@@ -15,14 +16,10 @@ MAIN_DIR = "src/main/java/"
 TEST_DIR = "src/test/"
 
 data = json.load(sys.stdin)
-path = (data.get("tool_input") or {}).get("file_path") or ""
-root = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
-if not path:
+located = locate_file(data)
+if not located:
     sys.exit(0)
-try:
-    rel = os.path.relpath(os.path.abspath(os.path.join(root, path)), root).replace("\\", "/")
-except ValueError:
-    sys.exit(0)
+root, rel = located
 if not rel.lower().startswith(MAIN_DIR) or rel.endswith("package-info.java"):
     sys.exit(0)
 

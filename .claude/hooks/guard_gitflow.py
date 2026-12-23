@@ -6,10 +6,11 @@
 git 훅(.githooks/)도 같은 규칙을 검사하지만, 여기서 먼저 막아 Claude에게 바로 고칠 방법을 알려 준다.
 """
 import json
-import os
 import re
 import subprocess
 import sys
+
+from work_root import git_commands
 
 sys.stdin.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
@@ -21,8 +22,6 @@ BRANCH_PATTERN = re.compile(
 PROTECTED_REF = re.compile(r"(?<![\w/.-])(?:refs/heads/)?(main|develop)(?![\w/.-])")
 
 data = json.load(sys.stdin)
-command = (data.get("tool_input") or {}).get("command") or ""
-root = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
 
 
 def block(message):
@@ -30,21 +29,16 @@ def block(message):
     sys.exit(2)
 
 
-def current_branch():
+def current_branch(root):
     result = subprocess.run(["git", "symbolic-ref", "--quiet", "--short", "HEAD"],
                             cwd=root, capture_output=True, text=True)
     return result.stdout.strip()
 
 
-# 명령을 && ; || | 기준으로 나눠 git 명령마다 검사한다
-for part in re.split(r"&&|\|\||;|\|", command):
-    words = part.strip().split()
-    if len(words) < 2 or words[0] != "git":
-        continue
-    sub, args = words[1], words[2:]
-
+# git 명령마다 그 명령이 실행되는 작업 트리(worktree)의 브랜치로 검사한다
+for root, sub, args in git_commands(data):
     if sub in ("commit", "merge") and "--abort" not in args:
-        branch = current_branch()
+        branch = current_branch(root)
         if branch in PROTECTED:
             block(f"'{branch}'에서 git {sub}을(를) 할 수 없습니다. "
                   "작업은 feature/release/hotfix 브랜치에서 하고, 합치기는 GitHub PR(병합 커밋)로 하세요.")
@@ -54,11 +48,11 @@ for part in re.split(r"&&|\|\||;|\|", command):
         tags_only = "--tags" in args or (refspecs and all(r.startswith("v") or "refs/tags/" in r for r in refspecs))
         if tags_only:
             continue
-        targets = refspecs or [current_branch()]
+        targets = refspecs or [current_branch(root)]
         for refspec in targets:
             destination = refspec.split(":")[-1]
             if destination == "HEAD":
-                destination = current_branch()
+                destination = current_branch(root)
             if PROTECTED_REF.fullmatch(destination or ""):
                 block(f"{destination}에는 직접 push할 수 없습니다. 작업 브랜치를 push하고 "
                       "gh pr create로 PR을 만드세요.")

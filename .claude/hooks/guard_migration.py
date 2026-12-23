@@ -4,9 +4,10 @@
 새 파일(HEAD에 없는 V 파일)은 허용한다.
 """
 import json
-import os
 import subprocess
 import sys
+
+from work_root import locate_file
 
 sys.stdin.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
@@ -14,14 +15,10 @@ sys.stderr.reconfigure(encoding="utf-8")
 MIGRATION_DIR = "src/main/resources/db/migration/"
 
 data = json.load(sys.stdin)
-path = (data.get("tool_input") or {}).get("file_path") or ""
-root = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
-if not path:
+located = locate_file(data)
+if not located:
     sys.exit(0)
-try:
-    rel = os.path.relpath(os.path.abspath(os.path.join(root, path)), root).replace("\\", "/")
-except ValueError:  # 다른 드라이브
-    sys.exit(0)
+root, rel = located
 if not rel.lower().startswith(MIGRATION_DIR):
     sys.exit(0)
 
