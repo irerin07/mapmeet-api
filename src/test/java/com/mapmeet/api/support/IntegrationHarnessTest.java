@@ -13,8 +13,10 @@ import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.member.domain.MemberRole;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
 
 /** 통합 테스트 하네스(픽스처, 인증, 시계, DB 정리)가 의도대로 동작하는지 확인한다 */
 class IntegrationHarnessTest extends IntegrationTestSupport {
@@ -24,6 +26,9 @@ class IntegrationHarnessTest extends IntegrationTestSupport {
 
 	@Autowired
 	DatabaseCleaner databaseCleaner;
+
+	@Autowired
+	ObjectProvider<ScheduledTaskHolder> scheduledTaskHolders;
 
 	@Test
 	void 픽스처_모임은_방장_행을_만들고_승인하면_정원이_찬다() {
@@ -37,6 +42,11 @@ class IntegrationHarnessTest extends IntegrationTestSupport {
 		Meeting reloaded = this.fixtures.find(Meeting.class, meeting.getId());
 		assertThat(reloaded.getApprovedCount()).isEqualTo(2);
 		assertThat(reloaded.getStatus()).isEqualTo(MeetingStatus.FULL);
+	}
+
+	@Test
+	void 테스트_중에는_주기_작업이_저절로_돌지_않는다() {
+		assertThat(this.scheduledTaskHolders.stream()).flatExtracting(ScheduledTaskHolder::getScheduledTasks).isEmpty();
 	}
 
 	@Test

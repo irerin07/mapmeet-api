@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.stereotype.Service;
 
 /**
- * 레이어를 건너뛰지 않는다: Controller(api) → Service(application) → Repository. 기본 패키지가
- * com.mapmeet.api라서 "..api.."로 쓰면 모든 클래스가 걸리므로 도메인 아래 계층을 정확히 지정한다.
+ * 레이어를 건너뛰지 않는다: Controller(api)·Scheduler(scheduler) → Service(application) →
+ * Repository. 기본 패키지가 com.mapmeet.api라서 "..api.."로 쓰면 모든 클래스가 걸리므로 도메인 아래 계층을 정확히 지정한다.
  */
 class LayerDependencyTest {
 
@@ -30,6 +30,8 @@ class LayerDependencyTest {
 	private static final String REPOSITORY = "com.mapmeet.api.domain.*.repository..";
 
 	private static final String INFRA = "com.mapmeet.api.domain.*.infra..";
+
+	private static final String SCHEDULER = "com.mapmeet.api.domain.*.scheduler..";
 
 	private static final Pattern DOMAIN_PACKAGE = Pattern.compile("com\\.mapmeet\\.api\\.domain\\.(\\w+)(\\..*)?");
 
@@ -117,6 +119,26 @@ class LayerDependencyTest {
 			.should()
 			.dependOnClassesThat()
 			.resideInAPackage(API)
+			.check(ProductionClasses.ALL);
+	}
+
+	@Test
+	void 스케줄러는_컨트롤러처럼_서비스만_부른다() {
+		noClasses().that()
+			.resideInAPackage(SCHEDULER)
+			.should()
+			.dependOnClassesThat()
+			.resideInAnyPackage(API, REPOSITORY, INFRA)
+			.check(ProductionClasses.ALL);
+	}
+
+	@Test
+	void 다른_계층은_스케줄러를_모른다() {
+		noClasses().that()
+			.resideInAnyPackage(API, APPLICATION, DOMAIN, REPOSITORY, INFRA)
+			.should()
+			.dependOnClassesThat()
+			.resideInAPackage(SCHEDULER)
 			.check(ProductionClasses.ALL);
 	}
 

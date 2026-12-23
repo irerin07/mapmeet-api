@@ -172,6 +172,13 @@ erDiagram
         DATETIME revoked_at
     }
 
+    shedlock {
+        VARCHAR name PK
+        DATETIME lock_until
+        DATETIME locked_at
+        VARCHAR locked_by
+    }
+
     sanction {
         BIGINT id PK
         BIGINT member_id FK

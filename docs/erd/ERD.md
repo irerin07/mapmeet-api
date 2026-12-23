@@ -2,13 +2,13 @@
 
 기준: 「지도 기반 모임 앱 1차 기획」 v1.9 · 2026-12-17 · DDL은 [schema.sql](schema.sql) (MySQL 8.0.16+)
 
-테이블은 16개입니다. 프로토타입에서 제외한 기능 중 차단, 알림, 긍정 평가, 보증금은 테이블을 만들지 않았습니다. 대신 나중에 붙일 자리를 남겨 두었습니다(맨 아래 '확장').
+테이블은 17개입니다. 프로토타입에서 제외한 기능 중 차단, 알림, 긍정 평가, 보증금은 테이블을 만들지 않았습니다. 대신 나중에 붙일 자리를 남겨 두었습니다(맨 아래 '확장').
 
 ## 다이어그램
 
 ![ERD](erd.svg)
 
-> erd.svg는 V13까지 반영한 그림입니다 (2026-12-23, [erd.mmd](erd.mmd)에서 생성).
+> erd.svg는 V15까지 반영한 그림입니다 (2026-12-23, [erd.mmd](erd.mmd)에서 생성).
 
 이미지가 보이지 않으면 아래 Mermaid 원본([erd.mmd](erd.mmd))을 쓰세요. 따옴표 없이 작성해 어느 Mermaid 뷰어에서도 그대로 그려집니다. 컬럼 설명은 [schema.sql](schema.sql)의 COMMENT에 있습니다.
 
@@ -187,6 +187,13 @@ erDiagram
         DATETIME revoked_at
     }
 
+    shedlock {
+        VARCHAR name PK
+        DATETIME lock_until
+        DATETIME locked_at
+        VARCHAR locked_by
+    }
+
     sanction {
         BIGINT id PK
         BIGINT member_id FK
@@ -259,6 +266,8 @@ erDiagram
 | 이의 종류별 대상 | `ck_report_type_target` | 출석 이의는 참가 행, 취소 이의는 모임이 대상 |
 | 이의 1회 | `uk_report_attendance_appeal`, `uk_report_cancel_appeal` | 참가 1건당 출석 이의 1번, 참가자 1명당 모임 취소 이의 1번 |
 | 리프레시 토큰 회전 | `refresh_token.family_id`, `used_at`, `uk_refresh_token_hash` (Flyway V3) | 재발급할 때마다 같은 묶음에 새 토큰(만료는 그때부터 14일, 연장형)을 만들고 옛 토큰은 `used_at`을 남김. 이미 쓴 토큰이 다시 오면 탈취로 보고 묶음 전체 삭제. 로그아웃도 묶음 단위라 다른 기기 로그인은 유지. 사용된 토큰도 만료 전까지는 재사용 감지에 필요해서 지우지 않음. 사용 표시는 `used_at IS NULL` 조건부 UPDATE라, 같은 토큰으로 동시에 재발급하면 늦은 요청이 재사용으로 처리되어 먼저 받은 새 토큰까지 묶음 전체가 무효가 됨(앱은 재발급을 한 번에 하나씩 보내야 함) |
+| 만료 토큰 정리 | `refresh_token.expires_at`, `idx_refresh_token_expires_at` (Flyway V14) | 매일 04:00(Asia/Seoul)에 만료 시각이 됐거나 지난 행을 지움. 쓴 토큰도 만료 전이면 남김. 인덱스가 없으면 지우는 동안 모든 행이 잠겨 로그인·재발급이 기다림 |
+| 주기 작업 중복 실행 방지 | `shedlock` (Flyway V15) | 서버가 여러 대여도 한 작업은 한 서버에서만 돎(ShedLock). 이 표의 시각만 UTC. 잠금은 최대 시간이 지나면 풀리므로 작업은 두 번 돌아도 결과가 같게 만듦. 행을 직접 지우면 앱을 다시 띄울 때까지 그 작업이 돌지 않음 |
 | 로그인 | `member.email`(ci 콜레이션), `member.status`, `password_hash` | 이메일은 앞뒤 공백을 지우고 소문자로 비교. 틀린 비밀번호와 없는 이메일은 같은 401(없는 이메일도 bcrypt 비교를 해서 응답 시간 차이를 없앰). 비밀번호가 맞을 때만 영구 정지(`BANNED`)를 403으로 알림. 7일·30일 기간 제한 회원은 로그인 가능. 탈퇴 회원은 이메일이 비워져 로그인 불가. 가입하면 바로 로그인된 상태(토큰 발급) |
 | 비밀번호 재설정 | `member.ci_hash` UNIQUE, `refresh_token.member_id` | 이메일은 받지 않고 본인인증(10분 안) 결과의 CI 해시로 회원을 찾음. 없으면(미가입·탈퇴) 404. 영구 정지 회원은 본인이 확인됐으므로 403으로 알리고 바꾸지 않음. 새 비밀번호는 가입과 같은 형식이고, 이메일·지금 비밀번호와 같으면 400. 바꾸면 그 회원의 리프레시 토큰을 모두 지움(모든 기기 로그아웃, 액세스 토큰은 만료까지 유효) |
 | 제재 기간 | `ck_sanction_period` | 7일·30일 제한은 종료 시각 필수, 경고·영구 정지는 종료 시각 없음 |

@@ -13,11 +13,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 /**
  * 통합 테스트가 커밋한 데이터를 매 테스트 뒤 비운다. Flyway 이력과 시드 데이터(category, district)는 남긴다. TRUNCATE(표
  * 14개에 약 0.58초)가 아니라 DELETE를 쓴다. 그래서 AUTO_INCREMENT는 1부터 다시 시작하지 않으니, 테스트는 ID 값에 기대지 않는다.
- * 시간은 대부분 DB와 주고받는 횟수에서 나오므로, 데이터가 있는 표를 쿼리 하나로 찾아 그 표만 지운다.
+ * 시간은 대부분 DB와 주고받는 횟수에서 나오므로, 데이터가 있는 표를 쿼리 하나로 찾아 그 표만 지운다. 잠금 표(shedlock)는 행을 지우지 않고
+ * 잠금만 푼다. ShedLock이 만든 행을 기억해 두어, 지우면 다음 테스트에서 작업이 돌지 않는다.
  */
 public class DatabaseCleaner {
 
 	private static final Set<String> KEEP = Set.of("flyway_schema_history", "category", "district");
+
+	private static final String LOCK_TABLE = "shedlock";
 
 	private final JdbcTemplate jdbcTemplate;
 
@@ -38,7 +41,7 @@ public class DatabaseCleaner {
 				statement.execute("SET FOREIGN_KEY_CHECKS = 0");
 				try {
 					for (String table : filled) {
-						statement.execute("DELETE FROM `" + table + "`");
+						statement.execute(cleanSql(table));
 					}
 				}
 				finally {
@@ -47,6 +50,11 @@ public class DatabaseCleaner {
 			}
 			return null;
 		});
+	}
+
+	private static String cleanSql(String table) {
+		return table.equals(LOCK_TABLE) ? "UPDATE `" + table + "` SET lock_until = '2000-01-01'"
+				: "DELETE FROM `" + table + "`";
 	}
 
 	/** 행이 하나라도 있는 표만 고른다 */
