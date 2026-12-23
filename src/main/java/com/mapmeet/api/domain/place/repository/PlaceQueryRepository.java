@@ -24,20 +24,36 @@ public class PlaceQueryRepository {
 
 	/**
 	 * 지도 영역 안에서 이름에 검색어가 들어간 장소. SPATIAL 인덱스로 영역을 좁힌 뒤 이름을 LIKE로 비교한다. FULLTEXT(ngram)는
-	 * 'KT&amp;G'처럼 기호가 든 이름과 'TAXI'처럼 불용어로만 쪼개지는 이름을 찾지 못해 쓰지 않는다
+	 * 'KT&amp;G'처럼 기호가 든 이름과 'TAXI'처럼 불용어로만 쪼개지는 이름을 찾지 못해 쓰지 않는다.
+	 *
+	 * <p>
+	 * 다각형의 위아래 변은 지구 곡면을 따라 휘어서 영역이 넓으면 경계 밖 장소도 걸린다. 그래서 다각형은 인덱스로 후보를 줄이는 데만 쓰고, 영역
+	 * 안인지는 위도·경도로 정한다
 	 */
 	public PagedResult<Place> search(MapArea area, PlaceKeyword keyword, int page, int size) {
 		List<String> words = keyword.words();
-		NativeQuery<Place> query = this.em.unwrap(Session.class).createNativeQuery("""
-				select p.* from place p
-				where MBRContains(ST_GeomFromText(:area, 4326), p.location)
-				  and p.active
-				  and %s
-				order by ST_Distance_Sphere(p.location, ST_GeomFromText(:center, 4326)), p.id
-				limit :limit offset :offset
-				""".formatted(nameContainsAll(words.size())), Place.class);
+		boolean usePolygon = area.fitsPolygon();
+		NativeQuery<Place> query = this.em.unwrap(Session.class)
+			.createNativeQuery("""
+					select p.* from place p
+					where %s
+					  and ST_Latitude(p.location) between :swLat and :neLat
+					  and ST_Longitude(p.location) between :swLng and :neLng
+					  and p.active
+					  and %s
+					order by ST_Distance_Sphere(p.location, ST_GeomFromText(:center, 4326)), p.id
+					limit :limit offset :offset
+					""".formatted(usePolygon ? "MBRContains(ST_GeomFromText(:area, 4326), p.location)" : "true",
+					nameContainsAll(words.size())), Place.class);
 
-		query.setParameter("area", area.toPolygonWkt());
+		if (usePolygon) {
+			query.setParameter("area", area.toPolygonWkt());
+		}
+
+		query.setParameter("swLat", area.swLat());
+		query.setParameter("swLng", area.swLng());
+		query.setParameter("neLat", area.neLat());
+		query.setParameter("neLng", area.neLng());
 		query.setParameter("center", area.toCenterWkt());
 		query.setParameter("limit", Paging.fetchSize(size));
 		query.setParameter("offset", Paging.offset(page, size));

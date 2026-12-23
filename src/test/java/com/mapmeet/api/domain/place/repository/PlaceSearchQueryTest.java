@@ -100,6 +100,29 @@ class PlaceSearchQueryTest extends RepositoryTestSupport {
 		assertThat(second.page().hasNext()).isFalse();
 	}
 
+	@Test
+	void 세계가_다_보이는_영역에서도_찾는다() {
+		fixtures.place("서울 카페", 37.5665, 126.9780);
+
+		assertThat(search(new MapArea(-90, -180, 90, 180), "카페")).containsExactly("서울 카페");
+	}
+
+	@Test
+	void 전국이_보이는_영역에서도_북쪽_경계_밖_장소는_빠진다() {
+		fixtures.place("경계 안 카페", 37.4900, 128.0000);
+		fixtures.place("경계 밖 카페", 37.5200, 128.0000);
+
+		assertThat(search(new MapArea(33.0, 124.0, 37.5, 132.0), "카페")).containsExactly("경계 안 카페");
+	}
+
+	private List<String> search(MapArea area, String keyword) {
+		return this.placeQueryRepository.search(area, new PlaceKeyword(keyword), 1, 20)
+			.items()
+			.stream()
+			.map(Place::getName)
+			.toList();
+	}
+
 	private List<String> search(String keyword) {
 		return this.placeQueryRepository.search(CITY_HALL, new PlaceKeyword(keyword), 1, 20)
 			.items()
