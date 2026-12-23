@@ -42,6 +42,16 @@ public class MeetingMapController {
 			.of(this.meetingMapService.findRegionPins(applicableOnly).stream().map(RegionPinResponse::from).toList());
 	}
 
+	/** 넓게 축소한 지도의 시도 묶음. 전국을 한 번에 준다. 언제 시도 묶음으로 바꿀지(폭 1.5도부터)는 화면이 정한다 */
+	@GetMapping("/api/map/provinces")
+	public ApiResponse<List<ProvincePinResponse>> provincePins(
+			@RequestParam(defaultValue = "true") boolean applicableOnly) {
+		return ApiResponse.of(this.meetingMapService.findProvincePins(applicableOnly)
+			.stream()
+			.map(ProvincePinResponse::from)
+			.toList());
+	}
+
 	/** 핀을 눌렀을 때 그 장소의 모임 목록. 집합 시각 순 */
 	@GetMapping("/api/places/{placeId}/meetings")
 	public ApiResponse<List<PlaceMeetingResponse>> placeMeetings(@PathVariable long placeId,
