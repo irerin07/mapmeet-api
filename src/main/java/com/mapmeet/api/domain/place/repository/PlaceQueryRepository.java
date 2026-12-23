@@ -1,6 +1,8 @@
 package com.mapmeet.api.domain.place.repository;
 
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import com.mapmeet.api.domain.place.domain.MapArea;
 import com.mapmeet.api.domain.place.domain.Place;
@@ -8,6 +10,8 @@ import com.mapmeet.api.domain.place.domain.PlaceKeyword;
 import com.mapmeet.api.global.paging.PagedResult;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.Session;
+import org.hibernate.query.NativeQuery;
 
 import org.springframework.stereotype.Repository;
 
@@ -22,16 +26,26 @@ public class PlaceQueryRepository {
 	 * 'KT&amp;G'처럼 기호가 든 이름과 'TAXI'처럼 불용어로만 쪼개지는 이름을 찾지 못해 쓰지 않는다
 	 */
 	public PagedResult<Place> search(MapArea area, PlaceKeyword keyword, int page, int size) {
-		List<Place> places = this.em.createNativeQuery("""
+		List<String> words = keyword.words();
+		NativeQuery<Place> query = this.em.unwrap(Session.class).createNativeQuery("""
 				select p.* from place p
 				where MBRContains(ST_GeomFromText(:area, 4326), p.location)
-				  and p.name like concat('%', :keyword, '%')
-				""", Place.class)
-			.setParameter("area", area.toPolygonWkt())
-			.setParameter("keyword", keyword.value())
-			.getResultList();
+				  and %s
+				""".formatted(nameContainsAll(words.size())), Place.class);
 
-		return PagedResult.fromFetched(places, page, size);
+		query.setParameter("area", area.toPolygonWkt());
+		for (int i = 0; i < words.size(); i++) {
+			query.setParameter("word" + i, "%" + words.get(i) + "%");
+		}
+
+		return PagedResult.fromFetched(query.getResultList(), page, size);
+	}
+
+	/** 단어 수만큼 조건을 만든다. 단어는 SQL에 붙이지 않고 파라미터(:word0, :word1 ...)로 넘긴다 */
+	private static String nameContainsAll(int wordCount) {
+		return IntStream.range(0, wordCount)
+			.mapToObj((i) -> "p.name like :word" + i)
+			.collect(Collectors.joining(" and "));
 	}
 
 }

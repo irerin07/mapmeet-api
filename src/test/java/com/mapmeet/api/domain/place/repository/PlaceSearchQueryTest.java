@@ -42,6 +42,15 @@ class PlaceSearchQueryTest extends RepositoryTestSupport {
 		assertThat(search("KT&G")).containsExactly("KT&G 상상마당");
 	}
 
+	@Test
+	void 여러_단어면_순서와_상관없이_모두_들어간_이름만_찾는다() {
+		fixtures.place("스타벅스 강남점", 37.5665, 126.9780);
+		fixtures.place("스타벅스 시청점", 37.5665, 126.9780);
+		fixtures.place("강남 김밥", 37.5665, 126.9780);
+
+		assertThat(search("강남 스타벅스")).containsExactly("스타벅스 강남점");
+	}
+
 	private List<String> search(String keyword) {
 		return this.placeQueryRepository.search(CITY_HALL, new PlaceKeyword(keyword), 1, 20)
 			.items()
