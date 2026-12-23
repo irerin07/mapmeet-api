@@ -35,7 +35,7 @@ public class PlaceQueryRepository {
 
 		query.setParameter("area", area.toPolygonWkt());
 		for (int i = 0; i < words.size(); i++) {
-			query.setParameter("word" + i, "%" + words.get(i) + "%");
+			query.setParameter("word" + i, "%" + escapeLike(words.get(i)) + "%");
 		}
 
 		return PagedResult.fromFetched(query.getResultList(), page, size);
@@ -46,6 +46,11 @@ public class PlaceQueryRepository {
 		return IntStream.range(0, wordCount)
 			.mapToObj((i) -> "p.name like :word" + i)
 			.collect(Collectors.joining(" and "));
+	}
+
+	/** LIKE에서 특별한 뜻이 있는 글자(\, %, _)를 글자 그대로 비교하게 한다. MySQL LIKE의 기본 이스케이프 문자는 역슬래시다 */
+	private static String escapeLike(String word) {
+		return word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
 	}
 
 }

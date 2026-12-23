@@ -51,6 +51,19 @@ class PlaceSearchQueryTest extends RepositoryTestSupport {
 		assertThat(search("강남 스타벅스")).containsExactly("스타벅스 강남점");
 	}
 
+	@Test
+	void 검색어의_퍼센트와_밑줄과_역슬래시는_글자_그대로_찾는다() {
+		fixtures.place("100% 식당", 37.5665, 126.9780);
+		fixtures.place("1000 식당", 37.5665, 126.9780);
+		fixtures.place("a_b 상점", 37.5665, 126.9780);
+		fixtures.place("acb 상점", 37.5665, 126.9780);
+		fixtures.place("c\\d 상점", 37.5665, 126.9780);
+
+		assertThat(search("00%")).containsExactly("100% 식당");
+		assertThat(search("a_b")).containsExactly("a_b 상점");
+		assertThat(search("c\\d")).containsExactly("c\\d 상점");
+	}
+
 	private List<String> search(String keyword) {
 		return this.placeQueryRepository.search(CITY_HALL, new PlaceKeyword(keyword), 1, 20)
 			.items()
