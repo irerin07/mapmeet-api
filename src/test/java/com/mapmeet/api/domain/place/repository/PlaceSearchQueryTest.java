@@ -64,6 +64,17 @@ class PlaceSearchQueryTest extends RepositoryTestSupport {
 		assertThat(search("c\\d")).containsExactly("c\\d 상점");
 	}
 
+	@Test
+	void 숨긴_장소는_찾지_않는다() {
+		Place hidden = fixtures.place("사라진 카페", 37.5665, 126.9780);
+		fixtures.place("남은 카페", 37.5665, 126.9780);
+		em.createNativeQuery("update place set active = false where id = :id")
+			.setParameter("id", hidden.getId())
+			.executeUpdate();
+
+		assertThat(search("카페")).containsExactly("남은 카페");
+	}
+
 	private List<String> search(String keyword) {
 		return this.placeQueryRepository.search(CITY_HALL, new PlaceKeyword(keyword), 1, 20)
 			.items()

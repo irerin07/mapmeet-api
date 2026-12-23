@@ -30,6 +30,7 @@ public class PlaceQueryRepository {
 		NativeQuery<Place> query = this.em.unwrap(Session.class).createNativeQuery("""
 				select p.* from place p
 				where MBRContains(ST_GeomFromText(:area, 4326), p.location)
+				  and p.active
 				  and %s
 				""".formatted(nameContainsAll(words.size())), Place.class);
 
