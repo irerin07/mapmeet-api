@@ -23,6 +23,9 @@ class ProvinceMeetingQueryTest extends RepositoryTestSupport {
 
 	private static final String CHUNCHEON = "51110";
 
+	/** 구가 있는 시의 시 코드. 앞 2자리(경기)는 시도 표에 있지만 시군구 표에는 없다 */
+	private static final String SUWON_CITY = "41110";
+
 	@Autowired
 	MeetingRepository meetingRepository;
 
@@ -65,6 +68,17 @@ class ProvinceMeetingQueryTest extends RepositoryTestSupport {
 			.setParameter("id", hidden.getId())
 			.executeUpdate();
 
+		assertThat(this.meetingRepository.findProvincePins(clock.now(), false)).isEmpty();
+	}
+
+	@Test
+	void 시군구_표에_없는_코드의_장소는_시군구_묶음처럼_시도에서도_빠진다() {
+		Place suwonCity = fixtures.place(37.2636, 127.0286, SUWON_CITY);
+		Place unknown = fixtures.place(37.5665, 126.9780, null);
+		fixtures.meeting(fixtures.member(), (m) -> m.place(suwonCity));
+		fixtures.meeting(fixtures.member(), (m) -> m.place(unknown));
+
+		assertThat(this.meetingRepository.findRegionPins(clock.now(), false)).isEmpty();
 		assertThat(this.meetingRepository.findProvincePins(clock.now(), false)).isEmpty();
 	}
 
