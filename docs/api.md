@@ -19,6 +19,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `GET /api/meetings/{meetingId}` | 모임 상세 | 필요 |
 | `GET /api/map/places` | 지도 핀 (확대한 지도의 장소별 모임 수) | 필요 |
 | `GET /api/map/regions` | 시군구 묶음 (축소한 지도의 시군구별 모임 수) | 필요 |
+| `GET /api/places` | 장소 검색 (지도 영역 안에서 이름으로) | 필요 |
 | `GET /api/places/{placeId}/meetings` | 핀을 눌렀을 때 그 장소의 모임 목록 | 필요 |
 
 ## 공통
@@ -427,6 +428,50 @@ GET /api/map/places?swLat=37.55&swLng=126.96&neLat=37.58&neLng=126.99
 
 | 상태 | code | 언제 | 화면에서 할 일 |
 |---|---|---|---|
+| 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
+
+### `GET /api/places`
+
+모임을 열 장소를 찾는다. 지금 지도에 보이는 영역 안에서 이름에 검색어가 들어간 장소를 지도 중심에서 가까운 순으로 준다. 다른 지역의 장소를 찾으려면 지도를 그 지역으로 옮기고 다시 검색한다. 고른 장소의 `placeId`를 모임 개설(`POST /api/meetings`)에 보낸다.
+
+쿼리 파라미터:
+
+| 이름 | 타입 | 규칙 |
+|---|---|---|
+| `keyword` | string | 필수. 앞뒤 공백을 빼고 2~50자. 띄어 쓴 단어가 순서와 상관없이 모두 이름에 들어간 장소만 찾는다. 영어 대소문자는 가리지 않는다. 주소로는 찾지 않는다 |
+| `swLat`, `swLng` | number | 필수. 화면 남서쪽 꼭짓점의 위도(-90~90)·경도(-180~180) |
+| `neLat`, `neLng` | number | 필수. 화면 북동쪽 꼭짓점의 위도·경도. 남서쪽보다 커야 한다. 지도 핀과 달리 폭 제한은 없다 |
+| `page`, `size` | number | 선택. 공통 페이징 규칙 (1부터, 기본 20, 최대 100) |
+
+```
+GET /api/places?keyword=카페&swLat=37.55&swLng=126.96&neLat=37.58&neLng=126.99
+```
+
+`keyword`는 URL 인코딩해서 보낸다 (`&`, `%` 같은 기호가 들어갈 수 있다).
+
+응답 200 (찾은 장소가 없으면 `data`가 빈 배열):
+
+```json
+{
+  "data": [
+    {
+      "placeId": 12,
+      "name": "행복한카페",
+      "roadAddress": "서울특별시 중구 세종대로 110",
+      "jibunAddress": null,
+      "latitude": 37.5665,
+      "longitude": 126.978
+    }
+  ],
+  "page": {"number": 1, "size": 20, "hasNext": false}
+}
+```
+
+- `roadAddress`, `jibunAddress`: 도로명주소와 지번주소. 원본 데이터에 없으면 `null`
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 400 | `VALIDATION_FAILED` | 검색어가 2~50자가 아님, 꼭짓점이 빠졌거나 범위 밖, 남서쪽이 북동쪽보다 크거나 같음 | `fieldErrors`의 `keyword` 문장을 검색창 옆에 보여 준다. 좌표 오류는 화면 버그 |
 | 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
 
 ### `GET /api/places/{placeId}/meetings`

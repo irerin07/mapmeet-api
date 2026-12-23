@@ -1,6 +1,7 @@
 package com.mapmeet.api.global.error;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -9,6 +10,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.validation.method.ParameterErrors;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -50,19 +53,31 @@ public class GlobalExceptionHandler {
 	}
 
 	/**
-	 * 쿼리 파라미터 같은 메서드 인자 검사 실패 (예: page·size의 @Min·@Max). 필드 이름은 파라미터 이름으로 알린다
+	 * 쿼리 파라미터 같은 메서드 인자 검사 실패 (예: page·size의 @Min·@Max). 이런 인자가 있는 메서드는 함께 받는 @Valid 요청
+	 * 객체의 검사 실패도 여기로 온다
 	 */
 	@ExceptionHandler(HandlerMethodValidationException.class)
 	ResponseEntity<ErrorResponse> handleMethodValidation(HandlerMethodValidationException ex) {
 		List<FieldErrorResponse> fieldErrors = ex.getParameterValidationResults()
 			.stream()
-			.flatMap((result) -> result.getResolvableErrors()
-				.stream()
-				.map((error) -> new FieldErrorResponse(result.getMethodParameter().getParameterName(),
-						error.getDefaultMessage())))
+			.flatMap(GlobalExceptionHandler::fieldErrorsOf)
 			.toList();
 
 		return respond(ErrorResponse.of(ErrorCode.VALIDATION_FAILED, fieldErrors), ErrorCode.VALIDATION_FAILED);
+	}
+
+	/** 요청 객체면 그 안의 필드 이름으로, 파라미터 하나면 파라미터 이름으로 알린다 */
+	private static Stream<FieldErrorResponse> fieldErrorsOf(ParameterValidationResult result) {
+		if (result instanceof ParameterErrors errors) {
+			return errors.getFieldErrors()
+				.stream()
+				.map((error) -> new FieldErrorResponse(error.getField(), error.getDefaultMessage()));
+		}
+
+		return result.getResolvableErrors()
+			.stream()
+			.map((error) -> new FieldErrorResponse(result.getMethodParameter().getParameterName(),
+					error.getDefaultMessage()));
 	}
 
 	/** JSON 문법 오류, 타입이 맞지 않는 값 등 본문을 읽을 수 없는 요청 */

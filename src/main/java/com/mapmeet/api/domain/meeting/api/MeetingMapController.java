@@ -3,6 +3,7 @@ package com.mapmeet.api.domain.meeting.api;
 import java.util.List;
 
 import com.mapmeet.api.domain.meeting.application.MeetingMapService;
+import com.mapmeet.api.domain.place.api.MapAreaRequest;
 import com.mapmeet.api.global.paging.Paging;
 import com.mapmeet.api.global.response.ApiResponse;
 import jakarta.validation.Valid;

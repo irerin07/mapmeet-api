@@ -98,17 +98,27 @@ public class TestFixtures {
 
 	/** districtCode가 null이면 시군구를 모르는 장소 */
 	public Place place(double latitude, double longitude, String districtCode) {
+		return place(latitude, longitude, (builder) -> builder.districtCode(districtCode));
+	}
+
+	/** 이름을 정한 장소 (검색용) */
+	public Place place(String name, double latitude, double longitude) {
+		return place(latitude, longitude, (builder) -> builder.name(name));
+	}
+
+	private Place place(double latitude, double longitude, Consumer<Place.PlaceBuilder> custom) {
 		long n = SEQ.incrementAndGet();
-		return persist(Place.builder()
+		Place.PlaceBuilder builder = Place.builder()
 			.source(PlaceSource.SANGGA)
 			.sourceId("TEST-" + n)
 			.name("테스트 장소 " + n)
 			.roadAddress("서울특별시 중구 세종대로 110")
-			.districtCode(districtCode)
+			.districtCode("11140")
 			.location(WGS84.createPoint(new Coordinate(longitude, latitude))) // JTS는 (경도,
 																				// 위도)
-			.dataVersion("TEST")
-			.build());
+			.dataVersion("TEST");
+		custom.accept(builder);
+		return persist(builder.build());
 	}
 
 	/** V1 시드 카테고리: FOOD, SPORTS, TALK, ETC */
