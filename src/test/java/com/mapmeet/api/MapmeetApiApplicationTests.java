@@ -33,7 +33,7 @@ class MapmeetApiApplicationTests extends IntegrationTestSupport {
 				"SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()", String.class);
 		assertThat(tables).contains("cancel_request", "cancel_vote", "category", "chat_message", "district", "meeting",
 				"member", "member_agreement", "participation", "penalty_event", "place", "refresh_token",
-				"rejoin_restriction", "report", "sanction", "withdrawn_member_archive");
+				"rejoin_restriction", "report", "sanction", "shedlock", "withdrawn_member_archive");
 	}
 
 	@Test

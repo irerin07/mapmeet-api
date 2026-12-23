@@ -438,6 +438,15 @@ INSERT INTO category (code, name, sort_order) VALUES
     ('TALK',   '대화', 3),
     ('ETC',    '기타', 4);
 
+-- 주기 작업 잠금 (Flyway V15, ShedLock). 시각은 다른 표와 달리 UTC다. 행을 직접 지우지 않는다
+CREATE TABLE shedlock (
+    name       VARCHAR(64)  NOT NULL COMMENT '작업 이름',
+    lock_until DATETIME(3)  NOT NULL COMMENT '이 시각(UTC)까지 다른 서버가 실행하지 못한다',
+    locked_at  DATETIME(3)  NOT NULL COMMENT '잠금을 얻은 시각(UTC)',
+    locked_by  VARCHAR(255) NOT NULL COMMENT '잠금을 얻은 서버 이름',
+    PRIMARY KEY (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 -- 시군구 표 (Flyway V10에서 sigungu로 만들고 V11에서 district로 이름 변경). 데이터는 V10__sigungu.sql(269행)에서 V12가 구가 있는 시 13행을 뺀 256행 (법정동코드 전체자료의 현존 시군구)
 CREATE TABLE district (
     code       CHAR(5)      NOT NULL COMMENT '법정동코드 앞 5자리',

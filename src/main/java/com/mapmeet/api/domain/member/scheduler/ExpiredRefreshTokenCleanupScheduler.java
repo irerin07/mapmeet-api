@@ -3,6 +3,7 @@ package com.mapmeet.api.domain.member.scheduler;
 import com.mapmeet.api.domain.member.application.ExpiredRefreshTokenCleanupService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
 import org.springframework.stereotype.Component;
 
@@ -14,6 +15,8 @@ public class ExpiredRefreshTokenCleanupScheduler {
 
 	private final ExpiredRefreshTokenCleanupService expiredRefreshTokenCleanupService;
 
+	/** 금방 끝나는 작업이라, 시계가 조금 늦은 서버가 이어서 또 돌지 않도록 잠금을 1분은 쥔다 */
+	@SchedulerLock(name = "deleteExpiredRefreshTokens", lockAtMostFor = "10m", lockAtLeastFor = "1m")
 	public void deleteExpiredRefreshTokens() {
 		int deleted = this.expiredRefreshTokenCleanupService.deleteExpired();
 
