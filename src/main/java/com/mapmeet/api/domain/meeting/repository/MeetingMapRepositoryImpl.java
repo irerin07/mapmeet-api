@@ -132,7 +132,7 @@ class MeetingMapRepositoryImpl implements MeetingMapRepository {
 	@Override
 	public PagedResult<PlaceMeetingRow> findPlaceMeetings(long placeId, LocalDateTime now, MeetingFilter filter,
 			int page, int size) {
-		List<PlaceMeetingRow> rows = this.queryFactory.select(placeMeetingRow())
+		List<PlaceMeetingRow> rows = this.queryFactory.select(MeetingProjections.placeMeetingRow(MEETING, CATEGORY))
 			.from(MEETING)
 			.join(MEETING.category, CATEGORY)
 			.where(MEETING.place.id.eq(placeId), MeetingConditions.visible(MEETING, now, filter))
@@ -147,8 +147,7 @@ class MeetingMapRepositoryImpl implements MeetingMapRepository {
 	@Override
 	public PagedResult<MeetingListRow> findMeetings(LocalDateTime now, MeetingFilter filter, int page, int size) {
 		List<MeetingListRow> rows = this.queryFactory
-			.select(Projections.constructor(MeetingListRow.class, placeMeetingRow(), PLACE.id, PLACE.name,
-					DISTRICT.provinceName, DISTRICT.name))
+			.select(MeetingProjections.meetingListRow(MEETING, CATEGORY, PLACE, DISTRICT))
 			.from(MEETING)
 			.join(MEETING.place, PLACE)
 			.join(MEETING.category, CATEGORY)
@@ -161,11 +160,6 @@ class MeetingMapRepositoryImpl implements MeetingMapRepository {
 			.fetch();
 
 		return PagedResult.fromFetched(rows, page, size);
-	}
-
-	private static Expression<PlaceMeetingRow> placeMeetingRow() {
-		return Projections.constructor(PlaceMeetingRow.class, MEETING.id, MEETING.title, CATEGORY.code, CATEGORY.name,
-				MEETING.meetAt, MEETING.capacity, MEETING.approvedCount, MEETING.status, MEETING.cancelDeadlineAt);
 	}
 
 }

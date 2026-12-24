@@ -1,0 +1,102 @@
+package com.mapmeet.api.domain.meeting.repository;
+
+import java.time.LocalDateTime;
+
+import com.mapmeet.api.domain.meeting.domain.Attendance;
+import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.MyMeetingFilter;
+import com.mapmeet.api.domain.meeting.domain.MyMeetingRow;
+import com.mapmeet.api.domain.meeting.domain.Participation;
+import com.mapmeet.api.domain.meeting.domain.ParticipationRole;
+import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
+import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.domain.place.domain.Place;
+import com.mapmeet.api.support.RepositoryTestSupport;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+/** 내 모임·지난 모임 목록. 진행중·모집중·완료·취소 구분은 쿼리에만 있어 경계값도 여기서 본다 */
+class MyMeetingQueryTest extends RepositoryTestSupport {
+
+	private static final MyMeetingFilter ALL = MyMeetingFilter.builder().build();
+
+	@Autowired
+	ParticipationRepository participationRepository;
+
+	@Test
+	void 개설한_모임과_승인되거나_승인_대기_중인_모임을_내_역할과_출석_결과를_붙여_준다() {
+		Member me = fixtures.member();
+		Meeting hosted = meetingAt(me, clock.now().plusDays(1));
+		Meeting approved = meetingAt(fixtures.member(), clock.now().plusDays(2));
+		Meeting requested = meetingAt(fixtures.member(), clock.now().plusDays(3));
+		Participation participation = fixtures.approved(approved, me);
+		fixtures.requested(requested, me);
+		setParticipation(participation, "attendance = 'ATTENDED'");
+
+		assertThat(this.participationRepository.findMyMeetings(me.getId(), clock.now(), ALL, 1, 20).items())
+			.extracting(MyMeetingQueryTest::id, MyMeetingRow::role, MyMeetingRow::participationStatus,
+					MyMeetingRow::attendance)
+			.containsExactlyInAnyOrder(
+					tuple(hosted.getId(), ParticipationRole.HOST, ParticipationStatus.APPROVED, null),
+					tuple(approved.getId(), ParticipationRole.PARTICIPANT, ParticipationStatus.APPROVED,
+							Attendance.ATTENDED),
+					tuple(requested.getId(), ParticipationRole.PARTICIPANT, ParticipationStatus.REQUESTED, null));
+	}
+
+	@Test
+	void 거절되거나_내가_취소한_신청과_남의_모임은_빠지고_취소_뒤_다시_신청한_모임은_한_번만_나온다() {
+		Member me = fixtures.member();
+		meetingAt(fixtures.member(), clock.now().plusDays(1));
+		setParticipation(fixtures.requested(meetingAt(fixtures.member(), clock.now().plusDays(1)), me),
+				"status = 'REJECTED'");
+		setParticipation(fixtures.requested(meetingAt(fixtures.member(), clock.now().plusDays(1)), me),
+				"status = 'CANCELED'");
+		Meeting reapplied = meetingAt(fixtures.member(), clock.now().plusDays(1));
+		setParticipation(fixtures.requested(reapplied, me), "status = 'CANCELED'");
+		fixtures.requested(reapplied, me);
+
+		assertThat(this.participationRepository.findMyMeetings(me.getId(), clock.now(), ALL, 1, 20).items())
+			.extracting(MyMeetingQueryTest::id)
+			.containsExactly(reapplied.getId());
+	}
+
+	/** 지도에서는 숨기지만, 이미 만든 모임은 장소가 숨겨져도 내 기록에서 사라지지 않는다 */
+	@Test
+	void 장소가_숨겨진_모임도_나온다() {
+		Member me = fixtures.member();
+		Meeting meeting = meetingAt(me, clock.now().plusDays(1));
+		Place place = meeting.getPlace();
+		em.createNativeQuery("update place set active = false where id = :id")
+			.setParameter("id", place.getId())
+			.executeUpdate();
+
+		assertThat(this.participationRepository.findMyMeetings(me.getId(), clock.now(), ALL, 1, 20).items())
+			.extracting(MyMeetingQueryTest::id, (row) -> row.meeting().getPlaceName())
+			.containsExactly(tuple(meeting.getId(), place.getName()));
+	}
+
+	private static Long id(MyMeetingRow row) {
+		return row.meeting().getMeeting().getId();
+	}
+
+	private Meeting meetingAt(Member host, LocalDateTime meetAt) {
+		return fixtures.meeting(host,
+				(m) -> m.meetAt(meetAt)
+					.cancelDeadlineAt(meetAt.minusHours(2))
+					.checkinStartAt(meetAt.minusMinutes(20))
+					.checkinEndAt(meetAt.plusMinutes(40)));
+	}
+
+	/** 참가 취소·거절·출석 판정 기능이 아직 없어 SQL로 바꾼다 */
+	private void setParticipation(Participation participation, String assignment) {
+		em.flush();
+		em.createNativeQuery("update participation set " + assignment + " where id = :id")
+			.setParameter("id", participation.getId())
+			.executeUpdate();
+	}
+
+}
