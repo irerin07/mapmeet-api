@@ -1,5 +1,6 @@
 package com.mapmeet.api.domain.meeting.domain;
 
+import java.time.LocalDate;
 import java.util.Set;
 
 import lombok.Builder;
@@ -9,9 +10,11 @@ import lombok.Builder;
  *
  * @param applicableOnly 신청할 수 있는 모임만 (모집중이면서 신청 마감 전)
  * @param categoryIds 이 카테고리들의 모임만. 비어 있으면 전체
+ * @param from 집합 날짜가 이날이거나 뒤인 모임만. null이면 제한 없음
+ * @param to 집합 날짜가 이날이거나 앞인 모임만. null이면 제한 없음
  */
 @Builder
-public record MeetingFilter(boolean applicableOnly, Set<Long> categoryIds) {
+public record MeetingFilter(boolean applicableOnly, Set<Long> categoryIds, LocalDate from, LocalDate to) {
 
 	public MeetingFilter {
 		categoryIds = (categoryIds != null) ? Set.copyOf(categoryIds) : Set.of();

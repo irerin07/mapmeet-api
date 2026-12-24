@@ -1,5 +1,7 @@
 package com.mapmeet.api.domain.meeting.repository;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Set;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
@@ -42,6 +44,50 @@ class MeetingFilterQueryTest extends RepositoryTestSupport {
 		assertThat(this.meetingRepository.findPlacePins(CITY_HALL, clock.now(), MeetingFilter.builder().build()))
 			.extracting(PlacePinRow::getMeetingCount)
 			.containsExactly(3L);
+	}
+
+	@Test
+	void 시작일_0시부터_종료일_끝까지_모이는_모임만_센다() {
+		meetingAt(LocalDateTime.of(2027, 1, 7, 23, 50));
+		Place firstDay = meetingAt(LocalDateTime.of(2027, 1, 8, 0, 0));
+		Place lastDay = meetingAt(LocalDateTime.of(2027, 1, 10, 23, 50));
+		meetingAt(LocalDateTime.of(2027, 1, 11, 0, 0));
+		MeetingFilter filter = MeetingFilter.builder()
+			.from(LocalDate.of(2027, 1, 8))
+			.to(LocalDate.of(2027, 1, 10))
+			.build();
+
+		assertThat(this.meetingRepository.findPlacePins(CITY_HALL, clock.now(), filter))
+			.extracting(PlacePinRow::getPlaceId)
+			.containsExactlyInAnyOrder(firstDay.getId(), lastDay.getId());
+	}
+
+	@Test
+	void 시작일과_종료일은_한쪽만_정할_수_있다() {
+		Place before = meetingAt(LocalDateTime.of(2027, 1, 7, 19, 0));
+		Place after = meetingAt(LocalDateTime.of(2027, 1, 9, 19, 0));
+		MeetingFilter fromOnly = MeetingFilter.builder().from(LocalDate.of(2027, 1, 8)).build();
+		MeetingFilter toOnly = MeetingFilter.builder().to(LocalDate.of(2027, 1, 8)).build();
+
+		assertThat(this.meetingRepository.findPlacePins(CITY_HALL, clock.now(), fromOnly))
+			.extracting(PlacePinRow::getPlaceId)
+			.containsExactly(after.getId());
+		assertThat(this.meetingRepository.findPlacePins(CITY_HALL, clock.now(), toOnly))
+			.extracting(PlacePinRow::getPlaceId)
+			.containsExactly(before.getId());
+	}
+
+	/** 새 장소에서 meetAt에 모이는 모임을 만들고 그 장소를 돌려준다. 신청 마감·체크인 시각도 집합 시각에 맞춘다 */
+	private Place meetingAt(LocalDateTime meetAt) {
+		Place place = fixtures.place();
+		fixtures.meeting(fixtures.member(),
+				(m) -> m.place(place)
+					.meetAt(meetAt)
+					.cancelDeadlineAt(meetAt.minusHours(2))
+					.checkinStartAt(meetAt.minusMinutes(20))
+					.checkinEndAt(meetAt.plusMinutes(40)));
+
+		return place;
 	}
 
 	private Meeting meeting(Place place, String categoryCode) {

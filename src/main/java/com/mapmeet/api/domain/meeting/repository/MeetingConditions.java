@@ -1,5 +1,6 @@
 package com.mapmeet.api.domain.meeting.repository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Set;
 
@@ -16,7 +17,18 @@ final class MeetingConditions {
 
 	/** 지도·목록에 보이는 모임 중 필터에 맞는 모임 */
 	static BooleanExpression visible(QMeeting meeting, LocalDateTime now, MeetingFilter filter) {
-		return visible(meeting, now, filter.applicableOnly()).and(inCategories(meeting, filter.categoryIds()));
+		return visible(meeting, now, filter.applicableOnly()).and(inCategories(meeting, filter.categoryIds()))
+			.and(meetsFrom(meeting, filter.from()))
+			.and(meetsUntil(meeting, filter.to()));
+	}
+
+	private static BooleanExpression meetsFrom(QMeeting meeting, LocalDate from) {
+		return (from != null) ? meeting.meetAt.goe(from.atStartOfDay()) : null;
+	}
+
+	/** 종료일도 포함하므로 다음 날 0시 전까지 */
+	private static BooleanExpression meetsUntil(QMeeting meeting, LocalDate to) {
+		return (to != null) ? meeting.meetAt.lt(to.plusDays(1).atStartOfDay()) : null;
 	}
 
 	/** 고른 카테고리가 없으면 null (Querydsl은 null 조건을 뺀다) */
