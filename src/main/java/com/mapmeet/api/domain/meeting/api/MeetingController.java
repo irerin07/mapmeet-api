@@ -1,5 +1,6 @@
 package com.mapmeet.api.domain.meeting.api;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -7,17 +8,22 @@ import com.mapmeet.api.domain.meeting.application.MeetingCreateService;
 import com.mapmeet.api.domain.meeting.application.MeetingQueryService;
 import com.mapmeet.api.global.error.ApiException;
 import com.mapmeet.api.global.error.ErrorCode;
+import com.mapmeet.api.global.paging.Paging;
 import com.mapmeet.api.global.response.ApiResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -44,6 +50,17 @@ public class MeetingController {
 		long meetingId = this.meetingCreateService.create(request.toCommand(memberId, createRequestKey));
 
 		return ApiResponse.of(new MeetingCreateResponse(meetingId));
+	}
+
+	/** 지도 대신 보는 전체 모임 목록. 지도와 같은 보기·필터를 받고, 전국을 집합 시각이 가까운 순으로 준다 */
+	@GetMapping("/api/meetings")
+	public ApiResponse<List<MeetingListResponse>> list(@Valid @ModelAttribute MeetingFilterRequest filter,
+			@RequestParam(defaultValue = Paging.DEFAULT_PAGE) @Min(value = Paging.FIRST_PAGE,
+					message = Paging.PAGE_MESSAGE) int page,
+			@RequestParam(defaultValue = Paging.DEFAULT_SIZE) @Min(value = 1, message = Paging.SIZE_MESSAGE) @Max(
+					value = Paging.MAX_SIZE, message = Paging.SIZE_MESSAGE) int size) {
+		return ApiResponse
+			.paged(this.meetingQueryService.findMeetings(filter.toFilter(), page, size).map(MeetingListResponse::from));
 	}
 
 	/** 모임 상세. 취소·종료된 모임도 볼 수 있다 */
