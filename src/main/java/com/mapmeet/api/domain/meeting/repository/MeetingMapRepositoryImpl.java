@@ -57,22 +57,21 @@ class MeetingMapRepositoryImpl implements MeetingMapRepository {
 	}
 
 	@Override
-	public List<RegionPinRow> findRegionPins(LocalDateTime now, boolean applicableOnly) {
+	public List<RegionPinRow> findRegionPins(LocalDateTime now, MeetingFilter filter) {
 		QPlace averaged = new QPlace("averagedPlace");
 
 		return this.queryFactory
 			.select(Projections.constructor(RegionPinRow.class, DISTRICT.code, DISTRICT.provinceName, DISTRICT.name,
 					positionOr(DISTRICT.latitude,
-							averageOfPlaces(averaged, PlaceExpressions.averageLatitude(averaged), now, applicableOnly)),
+							averageOfPlaces(averaged, PlaceExpressions.averageLatitude(averaged), now, filter)),
 					positionOr(DISTRICT.longitude,
-							averageOfPlaces(averaged, PlaceExpressions.averageLongitude(averaged), now,
-									applicableOnly)),
+							averageOfPlaces(averaged, PlaceExpressions.averageLongitude(averaged), now, filter)),
 					MEETING.count()))
 			.from(MEETING)
 			.join(MEETING.place, PLACE)
 			.join(DISTRICT)
 			.on(DISTRICT.code.eq(PLACE.districtCode))
-			.where(PlaceExpressions.active(PLACE), MeetingConditions.visible(MEETING, now, applicableOnly))
+			.where(PlaceExpressions.active(PLACE), MeetingConditions.visible(MEETING, now, filter))
 			.groupBy(DISTRICT.code)
 			.fetch();
 	}
@@ -83,7 +82,7 @@ class MeetingMapRepositoryImpl implements MeetingMapRepository {
 
 	/** 바깥 쿼리의 시군구에서 보이는 모임이 있는 장소들의 평균. 모임이 여럿인 장소도 한 번만 넣는다 */
 	private static Expression<Double> averageOfPlaces(QPlace place, NumberExpression<Double> average, LocalDateTime now,
-			boolean applicableOnly) {
+			MeetingFilter filter) {
 		QMeeting meeting = new QMeeting("averagedMeeting");
 
 		return JPAExpressions.select(average)
@@ -91,12 +90,12 @@ class MeetingMapRepositoryImpl implements MeetingMapRepository {
 			.where(place.districtCode.eq(DISTRICT.code), PlaceExpressions.active(place),
 					JPAExpressions.selectOne()
 						.from(meeting)
-						.where(meeting.place.eq(place), MeetingConditions.visible(meeting, now, applicableOnly))
+						.where(meeting.place.eq(place), MeetingConditions.visible(meeting, now, filter))
 						.exists());
 	}
 
 	@Override
-	public List<ProvincePinRow> findProvincePins(LocalDateTime now, boolean applicableOnly) {
+	public List<ProvincePinRow> findProvincePins(LocalDateTime now, MeetingFilter filter) {
 		return this.queryFactory
 			.select(Projections.constructor(ProvincePinRow.class, PROVINCE.code, PROVINCE.name, PROVINCE.shortName,
 					PROVINCE.latitude, PROVINCE.longitude, MEETING.count()))
@@ -106,13 +105,15 @@ class MeetingMapRepositoryImpl implements MeetingMapRepository {
 			.on(DISTRICT.code.eq(PLACE.districtCode))
 			.join(PROVINCE)
 			.on(PROVINCE.code.eq(DISTRICT.code.substring(0, 2)))
-			.where(PlaceExpressions.active(PLACE), MeetingConditions.visible(MEETING, now, applicableOnly))
+			.where(PlaceExpressions.active(PLACE), MeetingConditions.visible(MEETING, now, filter))
 			.groupBy(PROVINCE.code)
 			.fetch();
 	}
 
 	@Override
 	public List<DistrictCategoryCountRow> countByDistrictAndCategory(LocalDateTime now, boolean applicableOnly) {
+		MeetingFilter filter = MeetingFilter.viewing(applicableOnly);
+
 		return List.copyOf(this.queryFactory
 			.select(Projections.constructor(DistrictCategoryCount.class, DISTRICT.code, DISTRICT.provinceName,
 					DISTRICT.name, CATEGORY.code, CATEGORY.name, MEETING.count()))
@@ -121,14 +122,14 @@ class MeetingMapRepositoryImpl implements MeetingMapRepository {
 			.join(DISTRICT)
 			.on(DISTRICT.code.eq(PLACE.districtCode))
 			.join(MEETING.category, CATEGORY)
-			.where(PlaceExpressions.active(PLACE), MeetingConditions.visible(MEETING, now, applicableOnly))
+			.where(PlaceExpressions.active(PLACE), MeetingConditions.visible(MEETING, now, filter))
 			.groupBy(DISTRICT.code, CATEGORY.id)
 			.orderBy(DISTRICT.code.asc(), CATEGORY.sortOrder.asc(), CATEGORY.id.asc())
 			.fetch());
 	}
 
 	@Override
-	public PagedResult<PlaceMeetingRow> findPlaceMeetings(long placeId, LocalDateTime now, boolean applicableOnly,
+	public PagedResult<PlaceMeetingRow> findPlaceMeetings(long placeId, LocalDateTime now, MeetingFilter filter,
 			int page, int size) {
 		List<PlaceMeetingRow> rows = this.queryFactory
 			.select(Projections.constructor(PlaceMeetingRow.class, MEETING.id, MEETING.title, CATEGORY.code,
@@ -136,7 +137,7 @@ class MeetingMapRepositoryImpl implements MeetingMapRepository {
 					MEETING.cancelDeadlineAt))
 			.from(MEETING)
 			.join(MEETING.category, CATEGORY)
-			.where(MEETING.place.id.eq(placeId), MeetingConditions.visible(MEETING, now, applicableOnly))
+			.where(MEETING.place.id.eq(placeId), MeetingConditions.visible(MEETING, now, filter))
 			.orderBy(MEETING.meetAt.asc(), MEETING.id.asc())
 			.offset(Paging.offset(page, size))
 			.limit(Paging.fetchSize(size))

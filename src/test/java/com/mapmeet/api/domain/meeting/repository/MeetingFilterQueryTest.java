@@ -6,7 +6,10 @@ import java.util.Set;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MeetingFilter;
+import com.mapmeet.api.domain.meeting.domain.PlaceMeetingRow;
 import com.mapmeet.api.domain.meeting.domain.PlacePinRow;
+import com.mapmeet.api.domain.meeting.domain.ProvincePinRow;
+import com.mapmeet.api.domain.meeting.domain.RegionPinRow;
 import com.mapmeet.api.domain.place.domain.MapArea;
 import com.mapmeet.api.domain.place.domain.Place;
 import com.mapmeet.api.support.RepositoryTestSupport;
@@ -15,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * 카테고리·날짜 필터. 모든 지도·목록 쿼리가 같은 조건(MeetingConditions)을 쓰므로 경계값은 지도 핀으로 검사하고, 나머지는 그 조건을
@@ -24,6 +28,9 @@ class MeetingFilterQueryTest extends RepositoryTestSupport {
 
 	/** 서울시청 주변 */
 	private static final MapArea CITY_HALL = new MapArea(37.55, 126.96, 37.58, 126.99);
+
+	/** 2026년 개편으로 새로 생겨 대표 위치가 없는 구. 장소들의 평균 위치를 쓴다 */
+	private static final String SEOHAE_GU = "28275";
 
 	@Autowired
 	MeetingRepository meetingRepository;
@@ -75,6 +82,44 @@ class MeetingFilterQueryTest extends RepositoryTestSupport {
 		assertThat(this.meetingRepository.findPlacePins(CITY_HALL, clock.now(), toOnly))
 			.extracting(PlacePinRow::getPlaceId)
 			.containsExactly(before.getId());
+	}
+
+	@Test
+	void 장소의_모임_목록도_필터를_따른다() {
+		Place place = fixtures.place();
+		Meeting food = meeting(place, "FOOD");
+		meeting(place, "TALK");
+
+		assertThat(this.meetingRepository.findPlaceMeetings(place.getId(), clock.now(), only("FOOD"), 1, 20).items())
+			.extracting(PlaceMeetingRow::getId)
+			.containsExactly(food.getId());
+	}
+
+	@Test
+	void 시군구_묶음도_필터를_따르고_평균_위치에도_걸러진_장소를_넣지_않는다() {
+		Place matched = fixtures.place(37.5500, 126.6700, SEOHAE_GU);
+		Place filteredOut = fixtures.place(37.6000, 126.7000, SEOHAE_GU);
+		meeting(matched, "FOOD");
+		meeting(filteredOut, "TALK");
+
+		assertThat(this.meetingRepository.findRegionPins(clock.now(), only("FOOD")))
+			.extracting(RegionPinRow::getLatitude, RegionPinRow::getLongitude, RegionPinRow::getMeetingCount)
+			.containsExactly(tuple(37.55, 126.67, 1L));
+	}
+
+	@Test
+	void 시도_묶음도_필터를_따른다() {
+		Place place = fixtures.place();
+		meeting(place, "FOOD");
+		meeting(place, "TALK");
+
+		assertThat(this.meetingRepository.findProvincePins(clock.now(), only("FOOD")))
+			.extracting(ProvincePinRow::getMeetingCount)
+			.containsExactly(1L);
+	}
+
+	private MeetingFilter only(String categoryCode) {
+		return MeetingFilter.builder().categoryIds(Set.of(categoryId(categoryCode))).build();
 	}
 
 	/** 새 장소에서 meetAt에 모이는 모임을 만들고 그 장소를 돌려준다. 신청 마감·체크인 시각도 집합 시각에 맞춘다 */

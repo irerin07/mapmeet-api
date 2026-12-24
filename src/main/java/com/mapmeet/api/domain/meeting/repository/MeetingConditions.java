@@ -9,17 +9,29 @@ import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
 import com.mapmeet.api.domain.meeting.domain.QMeeting;
 import com.querydsl.core.types.dsl.BooleanExpression;
 
-/** 지도·목록 쿼리가 함께 쓰는 조건 */
+/** 지도·목록 쿼리가 함께 쓰는 조건. null을 돌려주는 조건은 거르지 않는다는 뜻이다 (Querydsl이 뺀다) */
 final class MeetingConditions {
 
 	private MeetingConditions() {
 	}
 
-	/** 지도·목록에 보이는 모임 중 필터에 맞는 모임 */
+	/** 지도·목록에 보이는 모임 중 필터에 맞는 모임. 취소·종료된 모임과 체크인 마감 시각이 된 모임은 필터와 상관없이 항상 숨긴다 */
 	static BooleanExpression visible(QMeeting meeting, LocalDateTime now, MeetingFilter filter) {
-		return visible(meeting, now, filter.applicableOnly()).and(inCategories(meeting, filter.categoryIds()))
+		return meeting.status.in(MeetingStatus.RECRUITING, MeetingStatus.FULL)
+			.and(meeting.checkinEndAt.gt(now))
+			.and(filter.applicableOnly() ? applicable(meeting, now) : null)
+			.and(inCategories(meeting, filter.categoryIds()))
 			.and(meetsFrom(meeting, filter.from()))
 			.and(meetsUntil(meeting, filter.to()));
+	}
+
+	/** 신청할 수 있는 모임: 모집중이면서 신청 마감 전 */
+	private static BooleanExpression applicable(QMeeting meeting, LocalDateTime now) {
+		return meeting.status.eq(MeetingStatus.RECRUITING).and(meeting.cancelDeadlineAt.gt(now));
+	}
+
+	private static BooleanExpression inCategories(QMeeting meeting, Set<Long> categoryIds) {
+		return categoryIds.isEmpty() ? null : meeting.category.id.in(categoryIds);
 	}
 
 	private static BooleanExpression meetsFrom(QMeeting meeting, LocalDate from) {
@@ -29,25 +41,6 @@ final class MeetingConditions {
 	/** 종료일도 포함하므로 다음 날 0시 전까지 */
 	private static BooleanExpression meetsUntil(QMeeting meeting, LocalDate to) {
 		return (to != null) ? meeting.meetAt.lt(to.plusDays(1).atStartOfDay()) : null;
-	}
-
-	/** 고른 카테고리가 없으면 null (Querydsl은 null 조건을 뺀다) */
-	private static BooleanExpression inCategories(QMeeting meeting, Set<Long> categoryIds) {
-		return categoryIds.isEmpty() ? null : meeting.category.id.in(categoryIds);
-	}
-
-	/**
-	 * 지도·장소 목록에 보이는 모임. 취소·종료된 모임과 체크인 마감 시각이 된 모임은 항상 숨긴다. 신청 가능만 보기면 모집중이면서 신청 마감 전인
-	 * 모임만 남긴다
-	 */
-	static BooleanExpression visible(QMeeting meeting, LocalDateTime now, boolean applicableOnly) {
-		BooleanExpression shown = meeting.status.in(MeetingStatus.RECRUITING, MeetingStatus.FULL)
-			.and(meeting.checkinEndAt.gt(now));
-		if (!applicableOnly) {
-			return shown;
-		}
-
-		return shown.and(meeting.status.eq(MeetingStatus.RECRUITING)).and(meeting.cancelDeadlineAt.gt(now));
 	}
 
 }

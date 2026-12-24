@@ -21,7 +21,8 @@ public final class PlaceExpressions {
 
 	/**
 	 * 영역 안의 장소. SPATIAL 인덱스를 타려면 함수에 {@code as Boolean}이 있어야 한다. 빼고 {@code isTrue()}로
-	 * 비교하면 Hibernate가 {@code MBRContains(...) = 1}로 내보내 인덱스를 타지 못한다 (PlacePinIndexTest)
+	 * 비교하면 Hibernate가 {@code MBRContains(...) = 1}로 내보내 인덱스를 타지 못한다
+	 * (PlaceWithinIndexTest)
 	 */
 	public static BooleanExpression within(QPlace place, MapArea area) {
 		return Expressions.booleanTemplate(
