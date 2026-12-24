@@ -1,11 +1,17 @@
 package com.mapmeet.api.domain.meeting.repository;
 
 import java.time.LocalDateTime;
+import java.util.Set;
 
 import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
+import com.mapmeet.api.domain.meeting.domain.MyMeetingFilter;
 import com.mapmeet.api.domain.meeting.domain.MyMeetingPhase;
+import com.mapmeet.api.domain.meeting.domain.ParticipationRole;
 import com.mapmeet.api.domain.meeting.domain.QMeeting;
+import com.mapmeet.api.domain.meeting.domain.QParticipation;
 import com.querydsl.core.types.OrderSpecifier;
+import com.querydsl.core.types.dsl.BooleanExpression;
+import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.core.types.dsl.DateTimeExpression;
 import com.querydsl.core.types.dsl.NumberExpression;
@@ -30,7 +36,25 @@ final class MyMeetingConditions {
 			.otherwise(MyMeetingPhase.UPCOMING.ordinal());
 	}
 
-	/** 단계 순. 진행중·모집중은 집합 시각이 가까운 순, 완료·취소는 최근 순, 집합 시각이 같으면 먼저 만든 순 */
+	/** 필터에 맞는 모임. 카테고리·날짜는 지도·전체 목록과 같은 조건을 쓴다 */
+	static BooleanExpression matches(QParticipation participation, QMeeting meeting, LocalDateTime now,
+			MyMeetingFilter filter) {
+		return Expressions.allOf(inPhases(meeting, now, filter.phases()), hasRole(participation, filter.role()),
+				MeetingConditions.inCategories(meeting, filter.categoryIds()),
+				MeetingConditions.meetsFrom(meeting, filter.from()),
+				MeetingConditions.meetsUntil(meeting, filter.to()));
+	}
+
+	private static BooleanExpression inPhases(QMeeting meeting, LocalDateTime now, Set<MyMeetingPhase> phases) {
+		return phases.isEmpty() ? null
+				: phaseOrder(meeting, now).in(phases.stream().map(MyMeetingPhase::ordinal).toList());
+	}
+
+	private static BooleanExpression hasRole(QParticipation participation, ParticipationRole role) {
+		return (role != null) ? participation.role.eq(role) : null;
+	}
+
+	/** 단계 순.진행중·모집중은 집합 시각이 가까운 순, 완료·취소는 최근 순, 집합 시각이 같으면 먼저 만든 순 */
 	static OrderSpecifier<?>[] phaseThenDate(QMeeting meeting, LocalDateTime now) {
 		NumberExpression<Integer> phaseOrder = phaseOrder(meeting, now);
 		// 완료·취소는 모두 같은 값을 주어, 다음 기준인 최근 순으로 정렬되게 한다

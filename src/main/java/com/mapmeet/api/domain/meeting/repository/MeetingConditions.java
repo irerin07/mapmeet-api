@@ -30,16 +30,16 @@ final class MeetingConditions {
 		return meeting.status.eq(MeetingStatus.RECRUITING).and(meeting.cancelDeadlineAt.gt(now));
 	}
 
-	private static BooleanExpression inCategories(QMeeting meeting, Set<Long> categoryIds) {
+	static BooleanExpression inCategories(QMeeting meeting, Set<Long> categoryIds) {
 		return categoryIds.isEmpty() ? null : meeting.category.id.in(categoryIds);
 	}
 
-	private static BooleanExpression meetsFrom(QMeeting meeting, LocalDate from) {
+	static BooleanExpression meetsFrom(QMeeting meeting, LocalDate from) {
 		return (from != null) ? meeting.meetAt.goe(from.atStartOfDay()) : null;
 	}
 
 	/** 종료일도 포함하므로 다음 날 0시 전까지 */
-	private static BooleanExpression meetsUntil(QMeeting meeting, LocalDate to) {
+	static BooleanExpression meetsUntil(QMeeting meeting, LocalDate to) {
 		return (to != null) ? meeting.meetAt.lt(to.plusDays(1).atStartOfDay()) : null;
 	}
 

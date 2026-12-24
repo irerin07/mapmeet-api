@@ -49,7 +49,8 @@ class MyMeetingRepositoryImpl implements MyMeetingRepository {
 			.leftJoin(DISTRICT)
 			.on(DISTRICT.code.eq(PLACE.districtCode))
 			.where(PARTICIPATION.member.id.eq(memberId),
-					hostedOr(PARTICIPATION.status.in(ParticipationStatus.APPROVED, ParticipationStatus.REQUESTED)))
+					hostedOr(PARTICIPATION.status.in(ParticipationStatus.APPROVED, ParticipationStatus.REQUESTED)),
+					MyMeetingConditions.matches(PARTICIPATION, MEETING, now, filter))
 			.orderBy(MyMeetingConditions.phaseThenDate(MEETING, now))
 			.offset(Paging.offset(page, size))
 			.limit(Paging.fetchSize(size))

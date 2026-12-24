@@ -1,6 +1,8 @@
 package com.mapmeet.api.domain.meeting.repository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Set;
 
 import com.mapmeet.api.domain.meeting.domain.Attendance;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
@@ -155,6 +157,60 @@ class MyMeetingQueryTest extends RepositoryTestSupport {
 		assertThat(page1.page().hasNext()).isTrue();
 		assertThat(page2.items()).extracting(MyMeetingQueryTest::id).containsExactly(second.getId());
 		assertThat(page2.page().hasNext()).isFalse();
+	}
+
+	@Test
+	void 고른_단계의_모임만_준다() {
+		Member me = fixtures.member();
+		Meeting ongoing = meetingAt(me, clock.now().minusHours(1));
+		meetingAt(me, clock.now().plusDays(1));
+		meetingAt(me, clock.now().minusDays(3));
+		Meeting canceled = meetingAt(me, clock.now().plusDays(2));
+		cancel(canceled);
+		MyMeetingFilter filter = MyMeetingFilter.builder()
+			.phases(Set.of(MyMeetingPhase.ONGOING, MyMeetingPhase.CANCELED))
+			.build();
+
+		assertThat(this.participationRepository.findMyMeetings(me.getId(), clock.now(), filter, 1, 20).items())
+			.extracting(MyMeetingQueryTest::id)
+			.containsExactly(ongoing.getId(), canceled.getId());
+	}
+
+	@Test
+	void 방장인_모임이나_참가한_모임만_고를_수_있다() {
+		Member me = fixtures.member();
+		Meeting hosted = meetingAt(me, clock.now().plusDays(1));
+		Meeting joined = meetingAt(fixtures.member(), clock.now().plusDays(1));
+		fixtures.approved(joined, me);
+		MyMeetingFilter host = MyMeetingFilter.builder().role(ParticipationRole.HOST).build();
+		MyMeetingFilter participant = MyMeetingFilter.builder().role(ParticipationRole.PARTICIPANT).build();
+
+		assertThat(this.participationRepository.findMyMeetings(me.getId(), clock.now(), host, 1, 20).items())
+			.extracting(MyMeetingQueryTest::id)
+			.containsExactly(hosted.getId());
+		assertThat(this.participationRepository.findMyMeetings(me.getId(), clock.now(), participant, 1, 20).items())
+			.extracting(MyMeetingQueryTest::id)
+			.containsExactly(joined.getId());
+	}
+
+	/** 날짜 경계는 전체 모임 목록과 같은 조건이라 MeetingFilterQueryTest가 맡는다 */
+	@Test
+	void 고른_카테고리와_기간의_모임만_준다() {
+		Member me = fixtures.member();
+		Meeting food = meetingAt(me, clock.now().plusDays(2));
+		meetingAt(me, clock.now().plusDays(1));
+		meetingAt(me, clock.now().plusDays(3));
+		fixtures.meeting(me, (m) -> m.category(fixtures.category("TALK")));
+		LocalDate day = food.getMeetAt().toLocalDate();
+		MyMeetingFilter filter = MyMeetingFilter.builder()
+			.categoryIds(Set.of(food.getCategory().getId()))
+			.from(day)
+			.to(day)
+			.build();
+
+		assertThat(this.participationRepository.findMyMeetings(me.getId(), clock.now(), filter, 1, 20).items())
+			.extracting(MyMeetingQueryTest::id)
+			.containsExactly(food.getId());
 	}
 
 	private static Long id(MyMeetingRow row) {
