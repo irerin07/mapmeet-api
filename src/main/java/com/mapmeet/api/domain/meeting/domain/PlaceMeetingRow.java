@@ -2,26 +2,42 @@ package com.mapmeet.api.domain.meeting.domain;
 
 import java.time.LocalDateTime;
 
+import lombok.Getter;
+
 /** 장소의 모임 목록 한 줄 (조회 결과 모양) */
-public interface PlaceMeetingRow {
+@Getter
+public class PlaceMeetingRow {
 
-	Long getId();
+	private final Long id;
 
-	String getTitle();
+	private final String title;
 
-	String getCategoryCode();
+	private final String categoryCode;
 
-	String getCategoryName();
+	private final String categoryName;
 
-	LocalDateTime getMeetAt();
+	private final LocalDateTime meetAt;
 
 	/** null이면 정원 제한 없음 */
-	Integer getCapacity();
+	private final Integer capacity;
 
-	Integer getApprovedCount();
+	private final Integer approvedCount;
 
-	String getStatus();
+	private final String status;
 
-	LocalDateTime getCancelDeadlineAt();
+	private final LocalDateTime cancelDeadlineAt;
+
+	public PlaceMeetingRow(Long id, String title, String categoryCode, String categoryName, LocalDateTime meetAt,
+			Integer capacity, Integer approvedCount, MeetingStatus status, LocalDateTime cancelDeadlineAt) {
+		this.id = id;
+		this.title = title;
+		this.categoryCode = categoryCode;
+		this.categoryName = categoryName;
+		this.meetAt = meetAt;
+		this.capacity = capacity;
+		this.approvedCount = approvedCount;
+		this.status = status.name();
+		this.cancelDeadlineAt = cancelDeadlineAt;
+	}
 
 }

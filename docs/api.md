@@ -17,6 +17,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `GET /api/categories` | 카테고리 목록 | 불필요 |
 | `GET /api/meeting-counts` | 시군구·카테고리별 모임 수 (비회원용) | 불필요 |
 | `POST /api/meetings` | 모임 개설 | 필요 |
+| `GET /api/meetings` | 전체 모임 목록 (지도 대신 보는 목록) | 필요 |
 | `GET /api/meetings/{meetingId}` | 모임 상세 | 필요 |
 | `GET /api/map/places` | 지도 핀 (확대한 지도의 장소별 모임 수) | 필요 |
 | `GET /api/map/regions` | 시군구 묶음 (축소한 지도의 시군구별 모임 수) | 필요 |
@@ -323,6 +324,52 @@ API별 오류는 아래 각 절에 있다.
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원의 앞선 개설 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 **같은 `Idempotency-Key`로** 다시 보낸다. 앞 요청이 성공했으면 그 모임을 받는다 |
 | 400 | `INVALID_IDEMPOTENCY_KEY` | `Idempotency-Key` 헤더가 없거나 UUID 형식이 아님 | 화면 버그. 개설 화면을 열 때 UUID를 만들어 붙인다 |
 
+### `GET /api/meetings`
+
+지도 대신 목록 화면에서 보는 전체 모임을 준다. 지도 영역과 상관없이 전국의 모임이 나오고, 집합 시각이 가까운 순서다. 보이는 모임의 기준과 필터는 지도와 같다.
+
+쿼리 파라미터:
+
+| 이름 | 타입 | 규칙 |
+|---|---|---|
+| `applicableOnly` | boolean | 선택, 기본 `true`. 아래 '지도'의 '보기 파라미터' 참고 |
+| `categoryId`, `from`, `to` | number(반복), date, date | 선택. 아래 '지도'의 '필터 파라미터' 참고. 지도와 목록을 오갈 때 고른 필터를 그대로 보낸다 |
+| `page`, `size` | number | 선택. 공통 페이징 규칙 (1부터, 기본 20, 최대 100) |
+
+```
+GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
+```
+
+응답 200 (맞는 모임이 없으면 `data`가 빈 배열):
+
+```json
+{
+  "data": [
+    {
+      "meetingId": 31,
+      "title": "저녁 모임",
+      "category": {"code": "FOOD", "name": "맛집"},
+      "place": {"placeId": 12, "name": "을지로 골뱅이", "provinceName": "서울특별시", "districtName": "중구"},
+      "meetAt": "2027-01-10T19:00:00",
+      "capacity": 4,
+      "approvedCount": 2,
+      "status": "RECRUITING",
+      "applicationClosed": false
+    }
+  ],
+  "page": {"number": 1, "size": 20, "hasNext": false}
+}
+```
+
+- `place.provinceName`, `place.districtName`: 시도와 시군구 이름. 시군구 정보가 없는 장소면 둘 다 `null`이니 장소 이름만 보여 준다. 이런 모임은 시군구·시도 묶음의 수에는 없지만 목록에는 나온다
+- 세종은 `districtName`도 `세종특별자치시`라 시도 이름과 같다. 두 이름이 같으면 한 번만 보여 준다
+- 나머지 필드는 `GET /api/places/{placeId}/meetings`와 같다
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 400 | `VALIDATION_FAILED` | 종료일이 시작일보다 빠르거나 날짜가 범위 밖 (`fieldErrors`의 `period`) | `message`를 날짜 선택 옆에 보여 준다 |
+| 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
+
 ### `GET /api/meetings/{meetingId}`
 
 모임 상세를 준다. 취소·종료된 모임도 볼 수 있다 (참가했던 모임을 다시 열 때).
@@ -398,6 +445,13 @@ API별 오류는 아래 각 절에 있다.
 - `true`: 모집중이면서 신청 마감 전인 모임만 센다
 - `false`: 정원이 찬 모임과 신청 마감이 지난 모임도 센다. 화면은 이런 모임에 '마감'을 표시한다
 
+필터 파라미터 `categoryId`, `from`, `to` (모두 선택. 보내지 않은 조건은 거르지 않는다):
+
+- `categoryId`: 카테고리 번호(`GET /api/categories`의 `id`). 여러 개를 고르면 `categoryId=1&categoryId=2`처럼 반복해서 보내고, 그중 하나에 드는 모임이 나온다. `categoryId[]=1`처럼 이름에 대괄호를 붙이면 400 `INVALID_REQUEST`다
+- `from`, `to`: 집합 날짜의 시작일과 종료일(`2027-01-08` 형식). 종료일에 모이는 모임도 들어간다. 하루만 보려면 둘을 같은 날로 보내고, 한쪽만 보내도 된다. 2000년부터 2099년까지 받는다
+
+지도 핀, 장소의 모임 목록, 시군구·시도 묶음, 전체 모임 목록(`GET /api/meetings`)이 같은 파라미터를 받는다. 지도를 확대·축소하거나 핀을 눌러도 숫자가 맞도록 같은 값을 보낸다. 필터를 바꾸면 묶음도 다시 받는다.
+
 ### `GET /api/map/places`
 
 확대한 지도에서 보이는 영역 안의 핀을 준다. 영역은 위도·경도 폭이 각각 0.3도까지 받는다. 핀 하나는 장소 하나이고, 그 장소에서 보이는 모임 수가 붙는다. 같은 장소의 모임은 핀 하나로 묶인다.
@@ -409,6 +463,7 @@ API별 오류는 아래 각 절에 있다.
 | `swLat`, `swLng` | number | 필수. 화면 남서쪽 꼭짓점의 위도(-90~90)·경도(-180~180) |
 | `neLat`, `neLng` | number | 필수. 화면 북동쪽 꼭짓점의 위도·경도. 남서쪽보다 커야 한다 |
 | `applicableOnly` | boolean | 선택, 기본 `true`. 위 '보기 파라미터' 참고 |
+| `categoryId`, `from`, `to` | number(반복), date, date | 선택. 위 '필터 파라미터' 참고 |
 
 ```
 GET /api/map/places?swLat=37.55&swLng=126.96&neLat=37.58&neLng=126.99
@@ -422,13 +477,14 @@ GET /api/map/places?swLat=37.55&swLng=126.96&neLat=37.58&neLng=126.99
 
 | 상태 | code | 언제 | 화면에서 할 일 |
 |---|---|---|---|
+| 400 | `VALIDATION_FAILED` | 종료일이 시작일보다 빠르거나 날짜가 범위 밖 (`fieldErrors`의 `period`) | `message`를 날짜 선택 옆에 보여 준다 |
 | 400 | `VALIDATION_FAILED` | 꼭짓점이 빠졌거나 범위 밖, 남서쪽이 북동쪽보다 크거나 같음 | 화면 버그. 지도에서 받은 영역을 그대로 보낸다 |
 | 400 | `MAP_AREA_TOO_LARGE` | 영역의 위도 폭이나 경도 폭이 0.3도(서울시 크기 정도)를 넘음 | 이 축척부터는 시군구 묶음(`GET /api/map/regions`)으로 바꿔 그린다 |
 | 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
 
 ### `GET /api/map/regions`
 
-축소한 지도에서 쓰는 시군구 묶음을 준다. 시군구마다 이름, 보이는 모임 수, 묶음을 그릴 위치가 붙는다. 위치는 시군구마다 정해진 대표 위치라 모임이 바뀌어도 움직이지 않는다. 전국 시군구(256개)를 한 번에 주므로 영역을 보내지 않는다. 지도를 움직일 때마다 다시 부를 필요 없이, 축소 화면에 들어갈 때 한 번 받으면 된다.
+축소한 지도에서 쓰는 시군구 묶음을 준다. 시군구마다 이름, 보이는 모임 수, 묶음을 그릴 위치가 붙는다. 위치는 시군구마다 정해진 대표 위치라 모임이 바뀌어도 움직이지 않는다. 전국 시군구(256개)를 한 번에 주므로 영역을 보내지 않는다. 지도를 움직일 때마다 다시 부를 필요 없이, 축소 화면에 들어갈 때와 필터를 바꿀 때 받으면 된다.
 
 장소 핀(`GET /api/map/places`)이 `MAP_AREA_TOO_LARGE`를 돌려주는 축척(위도나 경도 폭 0.3도 초과)부터 이 묶음으로 바꿔 그리고, 폭 1.5도부터는 시도 묶음(`GET /api/map/provinces`)으로 바꾼다. 묶음을 누르면 그 위치로 확대해 장소 핀을 받는다.
 
@@ -437,6 +493,7 @@ GET /api/map/places?swLat=37.55&swLng=126.96&neLat=37.58&neLng=126.99
 | 이름 | 타입 | 규칙 |
 |---|---|---|
 | `applicableOnly` | boolean | 선택, 기본 `true`. 위 '보기 파라미터' 참고 |
+| `categoryId`, `from`, `to` | number(반복), date, date | 선택. 위 '필터 파라미터' 참고 |
 
 응답 200 (순서 없음, 모임이 있는 시군구만):
 
@@ -452,11 +509,12 @@ GET /api/map/places?swLat=37.55&swLng=126.96&neLat=37.58&neLng=126.99
 
 | 상태 | code | 언제 | 화면에서 할 일 |
 |---|---|---|---|
+| 400 | `VALIDATION_FAILED` | 종료일이 시작일보다 빠르거나 날짜가 범위 밖 (`fieldErrors`의 `period`) | `message`를 날짜 선택 옆에 보여 준다 |
 | 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
 
 ### `GET /api/map/provinces`
 
-넓게 축소한 지도에서 쓰는 시도 묶음을 준다. 시도마다 이름, 보이는 모임 수, 묶음을 그릴 고정된 위치가 붙는다. 전국 시도(16개)를 한 번에 주므로 영역을 보내지 않는다. `GET /api/map/regions`처럼 이 축척에 들어갈 때 한 번 받으면 된다.
+넓게 축소한 지도에서 쓰는 시도 묶음을 준다. 시도마다 이름, 보이는 모임 수, 묶음을 그릴 고정된 위치가 붙는다. 전국 시도(16개)를 한 번에 주므로 영역을 보내지 않는다. `GET /api/map/regions`처럼 이 축척에 들어갈 때와 필터를 바꿀 때 받으면 된다.
 
 지도 폭에 따라 화면이 부를 API를 고른다. 폭은 위도 폭과 경도 폭 중 큰 값이다.
 
@@ -473,6 +531,7 @@ GET /api/map/places?swLat=37.55&swLng=126.96&neLat=37.58&neLng=126.99
 | 이름 | 타입 | 규칙 |
 |---|---|---|
 | `applicableOnly` | boolean | 선택, 기본 `true`. 위 '보기 파라미터' 참고 |
+| `categoryId`, `from`, `to` | number(반복), date, date | 선택. 위 '필터 파라미터' 참고 |
 
 응답 200 (순서 없음, 모임이 있는 시도만):
 
@@ -487,6 +546,7 @@ GET /api/map/places?swLat=37.55&swLng=126.96&neLat=37.58&neLng=126.99
 
 | 상태 | code | 언제 | 화면에서 할 일 |
 |---|---|---|---|
+| 400 | `VALIDATION_FAILED` | 종료일이 시작일보다 빠르거나 날짜가 범위 밖 (`fieldErrors`의 `period`) | `message`를 날짜 선택 옆에 보여 준다 |
 | 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
 
 ### `GET /api/places`
@@ -542,6 +602,7 @@ GET /api/places?keyword=카페&swLat=37.55&swLng=126.96&neLat=37.58&neLng=126.99
 | 이름 | 타입 | 규칙 |
 |---|---|---|
 | `applicableOnly` | boolean | 선택, 기본 `true`. 위 '보기 파라미터' 참고. 핀을 받을 때와 같은 값을 보낸다 |
+| `categoryId`, `from`, `to` | number(반복), date, date | 선택. 위 '필터 파라미터' 참고. 핀을 받을 때와 같은 값을 보낸다 |
 | `page`, `size` | number | 선택. 공통 페이징 규칙 (1부터, 기본 20, 최대 100) |
 
 응답 200:
@@ -571,5 +632,6 @@ GET /api/places?keyword=카페&swLat=37.55&swLng=126.96&neLat=37.58&neLng=126.99
 
 | 상태 | code | 언제 | 화면에서 할 일 |
 |---|---|---|---|
+| 400 | `VALIDATION_FAILED` | 종료일이 시작일보다 빠르거나 날짜가 범위 밖 (`fieldErrors`의 `period`) | `message`를 날짜 선택 옆에 보여 준다 |
 | 404 | `PLACE_NOT_FOUND` | 없는 장소이거나, 원본 데이터에서 사라져 숨긴 장소 | 핀 목록을 다시 불러온다 |
 | 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |

@@ -4,9 +4,11 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.MeetingFilter;
 import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
 import com.mapmeet.api.global.error.ApiException;
 import com.mapmeet.api.global.error.ErrorCode;
+import com.mapmeet.api.global.paging.PagedResult;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Service;
@@ -28,6 +30,14 @@ public class MeetingQueryService {
 			.orElseThrow(() -> new ApiException(ErrorCode.MEETING_NOT_FOUND));
 
 		return new MeetingDetail(meeting, meeting.isApplicationClosed(LocalDateTime.now(this.clock)));
+	}
+
+	/** 지도 대신 보는 전체 모임 목록. 전국의 보이는 모임을 집합 시각이 가까운 순으로 */
+	@Transactional(readOnly = true)
+	public PagedResult<MeetingListItem> findMeetings(MeetingFilter filter, int page, int size) {
+		LocalDateTime now = LocalDateTime.now(this.clock);
+
+		return this.meetingRepository.findMeetings(now, filter, page, size).map((row) -> MeetingListItem.of(row, now));
 	}
 
 }

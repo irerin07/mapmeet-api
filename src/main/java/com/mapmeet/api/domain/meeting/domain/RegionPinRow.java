@@ -1,18 +1,23 @@
 package com.mapmeet.api.domain.meeting.domain;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
 /** 축소한 지도의 시군구 묶음 하나 (조회 결과 모양) */
-public interface RegionPinRow {
+@Getter
+@RequiredArgsConstructor
+public class RegionPinRow {
 
-	String getDistrictCode();
+	private final String districtCode;
 
-	String getProvinceName();
+	private final String provinceName;
 
-	String getName();
+	private final String name;
 
-	Double getLatitude();
+	private final Double latitude;
 
-	Double getLongitude();
+	private final Double longitude;
 
-	Long getMeetingCount();
+	private final Long meetingCount;
 
 }
