@@ -35,4 +35,16 @@ public class MyMeetingController {
 			.map(MyMeetingResponse::from));
 	}
 
+	/** 지난 모임. 완료·취소된 모임을 최근 순으로 */
+	@GetMapping("/api/me/meetings/past")
+	public ApiResponse<List<MyMeetingResponse>> pastMeetings(@AuthenticationPrincipal Long memberId,
+			@Valid @ModelAttribute MyMeetingFilterRequest filter,
+			@RequestParam(defaultValue = Paging.DEFAULT_PAGE) @Min(value = Paging.FIRST_PAGE,
+					message = Paging.PAGE_MESSAGE) int page,
+			@RequestParam(defaultValue = Paging.DEFAULT_SIZE) @Min(value = 1, message = Paging.SIZE_MESSAGE) @Max(
+					value = Paging.MAX_SIZE, message = Paging.SIZE_MESSAGE) int size) {
+		return ApiResponse.paged(this.myMeetingQueryService.findPastMeetings(memberId, filter.toFilter(), page, size)
+			.map(MyMeetingResponse::from));
+	}
+
 }

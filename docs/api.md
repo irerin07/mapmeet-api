@@ -20,6 +20,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `GET /api/meetings` | 전체 모임 목록 (지도 대신 보는 목록) | 필요 |
 | `GET /api/meetings/{meetingId}` | 모임 상세 | 필요 |
 | `GET /api/me/meetings` | 내 모임 (개설하거나 참가한 모든 모임) | 필요 |
+| `GET /api/me/meetings/past` | 지난 모임 (내 모임 중 완료·취소된 모임) | 필요 |
 | `GET /api/map/places` | 지도 핀 (확대한 지도의 장소별 모임 수) | 필요 |
 | `GET /api/map/regions` | 시군구 묶음 (축소한 지도의 시군구별 모임 수) | 필요 |
 | `GET /api/map/provinces` | 시도 묶음 (넓게 축소한 지도의 시도별 모임 수) | 필요 |
@@ -478,6 +479,16 @@ GET /api/me/meetings?phase=ONGOING&phase=UPCOMING&role=PARTICIPANT
 | 400 | `VALIDATION_FAILED` | 종료일이 시작일보다 빠르거나 날짜가 범위 밖 (`fieldErrors`의 `period`) | `message`를 날짜 선택 옆에 보여 준다 |
 | 400 | `INVALID_REQUEST` | `phase`나 `role`에 없는 값 | 보내는 값을 확인한다 |
 | 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
+
+### `GET /api/me/meetings/past`
+
+내가 개설했거나 참가가 승인된 모임 중 완료·취소된 모임을 준다. 완료와 취소를 섞어 집합 시각이 최근인 순서다. 승인받지 못한 채 끝난 신청은 나오지 않는다.
+
+쿼리 파라미터, 응답 형식, 오류는 `GET /api/me/meetings`와 같다. `phase`는 `COMPLETED`나 `CANCELED`만 온다. 필터로 `ONGOING`이나 `UPCOMING`만 고르면 빈 배열이다.
+
+```
+GET /api/me/meetings/past?phase=COMPLETED&from=2026-12-01&to=2026-12-31
+```
 
 ## 비회원 모임 수
 

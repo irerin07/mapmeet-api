@@ -29,4 +29,13 @@ public class MyMeetingQueryService {
 			.map((row) -> MyMeetingItem.of(row, now));
 	}
 
+	/** 지난 모임: 개설했거나 승인된 모임 중 완료·취소된 모임 */
+	@Transactional(readOnly = true)
+	public PagedResult<MyMeetingItem> findPastMeetings(long memberId, MyMeetingFilter filter, int page, int size) {
+		LocalDateTime now = LocalDateTime.now(this.clock);
+
+		return this.participationRepository.findPastMeetings(memberId, now, filter, page, size)
+			.map((row) -> MyMeetingItem.of(row, now));
+	}
+
 }
