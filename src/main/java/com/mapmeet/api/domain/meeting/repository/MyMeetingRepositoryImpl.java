@@ -39,8 +39,9 @@ class MyMeetingRepositoryImpl implements MyMeetingRepository {
 			int size) {
 		List<MyMeetingRow> rows = this.queryFactory
 			.select(Projections.constructor(MyMeetingRow.class,
-					MeetingProjections.meetingListRow(MEETING, CATEGORY, PLACE, DISTRICT), PARTICIPATION.role,
-					PARTICIPATION.status, PARTICIPATION.attendance))
+					MeetingProjections.meetingListRow(MEETING, CATEGORY, PLACE, DISTRICT),
+					MyMeetingConditions.phaseOrder(MEETING, now), PARTICIPATION.role, PARTICIPATION.status,
+					PARTICIPATION.attendance))
 			.from(PARTICIPATION)
 			.join(PARTICIPATION.meeting, MEETING)
 			.join(MEETING.place, PLACE)

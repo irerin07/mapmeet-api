@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import com.mapmeet.api.domain.meeting.domain.Attendance;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MyMeetingFilter;
+import com.mapmeet.api.domain.meeting.domain.MyMeetingPhase;
 import com.mapmeet.api.domain.meeting.domain.MyMeetingRow;
 import com.mapmeet.api.domain.meeting.domain.Participation;
 import com.mapmeet.api.domain.meeting.domain.ParticipationRole;
@@ -79,6 +80,43 @@ class MyMeetingQueryTest extends RepositoryTestSupport {
 			.containsExactly(tuple(meeting.getId(), place.getName()));
 	}
 
+	/** 진행중은 집합 시각부터, 완료는 집합 시각에서 정확히 48시간이 지났을 때부터. 자동 종료 작업이 상태를 바꾸기 전에도 완료로 본다 */
+	@Test
+	void 집합_시각_전은_모집중_집합_시각부터_48시간은_진행중_그_뒤는_완료다() {
+		Member me = fixtures.member();
+		Meeting beforeMeetAt = meetingAt(me, clock.now().plusMinutes(1));
+		Meeting atMeetAt = meetingAt(me, clock.now());
+		Meeting before48Hours = meetingAt(me, clock.now().minusHours(48).plusMinutes(1));
+		Meeting at48Hours = meetingAt(me, clock.now().minusHours(48));
+
+		assertThat(this.participationRepository.findMyMeetings(me.getId(), clock.now(), ALL, 1, 20).items())
+			.extracting(MyMeetingQueryTest::id, MyMeetingRow::phase)
+			.containsExactlyInAnyOrder(tuple(beforeMeetAt.getId(), MyMeetingPhase.UPCOMING),
+					tuple(atMeetAt.getId(), MyMeetingPhase.ONGOING),
+					tuple(before48Hours.getId(), MyMeetingPhase.ONGOING),
+					tuple(at48Hours.getId(), MyMeetingPhase.COMPLETED));
+	}
+
+	@Test
+	void 종료된_모임은_완료_취소된_모임은_취소이고_정원이_찬_모임은_모집중에_남는다() {
+		Member me = fixtures.member();
+		Meeting ended = meetingAt(me, clock.now().minusHours(1));
+		end(ended);
+		Meeting canceledBeforeMeetAt = meetingAt(me, clock.now().plusDays(1));
+		cancel(canceledBeforeMeetAt);
+		Meeting canceledLongAgo = meetingAt(me, clock.now().minusDays(10));
+		cancel(canceledLongAgo);
+		Meeting full = meetingAt(me, clock.now().plusDays(2));
+		setMeeting(full, "status = 'FULL'");
+
+		assertThat(this.participationRepository.findMyMeetings(me.getId(), clock.now(), ALL, 1, 20).items())
+			.extracting(MyMeetingQueryTest::id, MyMeetingRow::phase)
+			.containsExactlyInAnyOrder(tuple(ended.getId(), MyMeetingPhase.COMPLETED),
+					tuple(canceledBeforeMeetAt.getId(), MyMeetingPhase.CANCELED),
+					tuple(canceledLongAgo.getId(), MyMeetingPhase.CANCELED),
+					tuple(full.getId(), MyMeetingPhase.UPCOMING));
+	}
+
 	private static Long id(MyMeetingRow row) {
 		return row.meeting().getMeeting().getId();
 	}
@@ -96,6 +134,22 @@ class MyMeetingQueryTest extends RepositoryTestSupport {
 		em.flush();
 		em.createNativeQuery("update participation set " + assignment + " where id = :id")
 			.setParameter("id", participation.getId())
+			.executeUpdate();
+	}
+
+	/** 모임 종료·취소 기능이 아직 없어 SQL로 바꾼다 */
+	private void end(Meeting meeting) {
+		setMeeting(meeting, "status = 'ENDED', ended_at = meet_at");
+	}
+
+	private void cancel(Meeting meeting) {
+		setMeeting(meeting, "status = 'CANCELED', canceled_at = created_at, cancel_type = 'AGREED'");
+	}
+
+	private void setMeeting(Meeting meeting, String assignment) {
+		em.flush();
+		em.createNativeQuery("update meeting set " + assignment + " where id = :id")
+			.setParameter("id", meeting.getId())
 			.executeUpdate();
 	}
 
