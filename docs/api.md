@@ -1,6 +1,6 @@
 # API 문서 (프런트엔드용)
 
-기준일: 2026-12-24. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
+기준일: 2026-12-25. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
 
 API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드포인트마다 메서드와 경로를 코드 표기로 쓴 `###` 제목(예: ### `GET /api/categories`)이 있어야 하고, 빠지거나 없는 API가 적혀 있으면 `ApiDocsCoverageTest`가 빌드를 실패시킨다.
 
@@ -19,6 +19,8 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `POST /api/meetings` | 모임 개설 | 필요 |
 | `GET /api/meetings` | 전체 모임 목록 (지도 대신 보는 목록) | 필요 |
 | `GET /api/meetings/{meetingId}` | 모임 상세 | 필요 |
+| `GET /api/me/meetings` | 내 모임 (개설하거나 참가한 모든 모임) | 필요 |
+| `GET /api/me/meetings/past` | 지난 모임 (내 모임 중 완료·취소된 모임) | 필요 |
 | `GET /api/map/places` | 지도 핀 (확대한 지도의 장소별 모임 수) | 필요 |
 | `GET /api/map/regions` | 시군구 묶음 (축소한 지도의 시군구별 모임 수) | 필요 |
 | `GET /api/map/provinces` | 시도 묶음 (넓게 축소한 지도의 시도별 모임 수) | 필요 |
@@ -414,6 +416,80 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아가고 목록을 다시 불러온다 |
 | 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
 
+### `GET /api/me/meetings`
+
+내가 개설하거나 참가한 모임을 준다. 승인된 모임과 승인을 기다리는 모임이 모두 나오고, 내가 취소했거나 거절된 신청은 나오지 않는다. 지도에서 사라진 모임(끝난 모임, 취소된 모임, 숨겨진 장소의 모임)도 나온다.
+
+순서는 `phase`가 진행중 → 모집중 → 완료 → 취소다. 진행중·모집중은 집합 시각이 가까운 순, 완료·취소는 최근 순이다.
+
+| `phase` | 화면 표시 | 기준 |
+|---|---|---|
+| `ONGOING` | 진행중 | 집합 시각이 됐고 아직 완료·취소되지 않음 |
+| `UPCOMING` | 모집중 | 집합 시각 전. 정원이 찼거나(`status`가 `FULL`) 신청이 마감된(`applicationClosed`가 `true`) 모임도 들어가니, 이때는 '마감'을 함께 표시한다 |
+| `COMPLETED` | 완료 | 방장이 종료했거나 집합 시각에서 48시간이 지남. 이때 `status`는 아직 `ENDED`가 아닐 수 있다 |
+| `CANCELED` | 취소 | 취소된 모임 |
+
+진행중·완료 여부는 `status`가 아니라 `phase`로 판단한다.
+
+쿼리 파라미터:
+
+| 이름 | 타입 | 규칙 |
+|---|---|---|
+| `phase` | string(반복) | 선택. 위 표의 값. 여러 개면 그중 하나에 맞는 모임. 없으면 전체 |
+| `role` | string | 선택. `HOST`(내가 방장) 또는 `PARTICIPANT`(참가). 없으면 둘 다 |
+| `categoryId`, `from`, `to` | number(반복), date, date | 선택. 아래 '지도'의 '필터 파라미터' 참고 |
+| `page`, `size` | number | 선택. 공통 페이징 규칙 (1부터, 기본 20, 최대 100) |
+
+```
+GET /api/me/meetings?phase=ONGOING&phase=UPCOMING&role=PARTICIPANT
+```
+
+응답 200 (맞는 모임이 없으면 `data`가 빈 배열):
+
+```json
+{
+  "data": [
+    {
+      "meetingId": 31,
+      "title": "저녁 모임",
+      "category": {"code": "FOOD", "name": "맛집"},
+      "place": {"placeId": 12, "name": "을지로 골뱅이", "provinceName": "서울특별시", "districtName": "중구"},
+      "meetAt": "2027-01-10T19:00:00",
+      "capacity": 4,
+      "approvedCount": 2,
+      "status": "RECRUITING",
+      "applicationClosed": false,
+      "phase": "UPCOMING",
+      "role": "PARTICIPANT",
+      "participationStatus": "REQUESTED",
+      "attendance": null
+    }
+  ],
+  "page": {"number": 1, "size": 20, "hasNext": false}
+}
+```
+
+- `phase`부터가 이 목록에만 있는 필드고, 나머지는 `GET /api/meetings`와 같다
+- `role`: 이 모임에서 내 역할. `HOST`(방장) 또는 `PARTICIPANT`(참가자)
+- `participationStatus`: `REQUESTED`면 '승인 대기'를 표시한다. `APPROVED`면 참가가 확정됐다. `role`이 `HOST`면 보지 않는다
+- `attendance`: 내 출석 결과. `null`(판정 전), `ATTENDED`(출석), `NO_SHOW`(노쇼), `APPEALING`(이의 검토 중), `CORRECTED`(정정 출석), `HOST_ABSENT`(방장 불참). 출석 판정 기능이 나오기 전까지는 항상 `null`이다
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 400 | `VALIDATION_FAILED` | 종료일이 시작일보다 빠르거나 날짜가 범위 밖 (`fieldErrors`의 `period`) | `message`를 날짜 선택 옆에 보여 준다 |
+| 400 | `INVALID_REQUEST` | `phase`나 `role`에 없는 값 | 보내는 값을 확인한다 |
+| 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
+
+### `GET /api/me/meetings/past`
+
+내가 개설했거나 참가가 승인된 모임 중 완료·취소된 모임을 준다. 완료와 취소를 섞어 집합 시각이 최근인 순서다. 승인받지 못한 채 끝난 신청은 나오지 않는다.
+
+쿼리 파라미터, 응답 형식, 오류는 `GET /api/me/meetings`와 같다. `phase`는 `COMPLETED`나 `CANCELED`만 온다. 필터로 `ONGOING`이나 `UPCOMING`만 고르면 빈 배열이다.
+
+```
+GET /api/me/meetings/past?phase=COMPLETED&from=2026-12-01&to=2026-12-31
+```
+
 ## 비회원 모임 수
 
 ### `GET /api/meeting-counts`
@@ -450,7 +526,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 - `categoryId`: 카테고리 번호(`GET /api/categories`의 `id`). 여러 개를 고르면 `categoryId=1&categoryId=2`처럼 반복해서 보내고, 그중 하나에 드는 모임이 나온다. `categoryId[]=1`처럼 이름에 대괄호를 붙이면 400 `INVALID_REQUEST`다
 - `from`, `to`: 집합 날짜의 시작일과 종료일(`2027-01-08` 형식). 종료일에 모이는 모임도 들어간다. 하루만 보려면 둘을 같은 날로 보내고, 한쪽만 보내도 된다. 2000년부터 2099년까지 받는다
 
-지도 핀, 장소의 모임 목록, 시군구·시도 묶음, 전체 모임 목록(`GET /api/meetings`)이 같은 파라미터를 받는다. 지도를 확대·축소하거나 핀을 눌러도 숫자가 맞도록 같은 값을 보낸다. 필터를 바꾸면 묶음도 다시 받는다.
+지도 핀, 장소의 모임 목록, 시군구·시도 묶음, 전체 모임 목록(`GET /api/meetings`)이 같은 파라미터를 받는다. 지도를 확대·축소하거나 핀을 눌러도 숫자가 맞도록 같은 값을 보낸다. 필터를 바꾸면 묶음도 다시 받는다. 내 모임과 지난 모임(`GET /api/me/meetings`, `GET /api/me/meetings/past`)도 같은 필터 파라미터를 받는다.
 
 ### `GET /api/map/places`
 
