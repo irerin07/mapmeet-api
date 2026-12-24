@@ -5,7 +5,9 @@ import java.time.LocalDateTime;
 import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
 import com.mapmeet.api.domain.meeting.domain.MyMeetingPhase;
 import com.mapmeet.api.domain.meeting.domain.QMeeting;
+import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.dsl.CaseBuilder;
+import com.querydsl.core.types.dsl.DateTimeExpression;
 import com.querydsl.core.types.dsl.NumberExpression;
 
 /** 내 모임·지난 모임 쿼리가 함께 쓰는 조건. 단계({@link MyMeetingPhase})를 정하는 규칙은 여기 한 곳에만 있다 */
@@ -26,6 +28,19 @@ final class MyMeetingConditions {
 			.when(meeting.meetAt.loe(now))
 			.then(MyMeetingPhase.ONGOING.ordinal())
 			.otherwise(MyMeetingPhase.UPCOMING.ordinal());
+	}
+
+	/** 단계 순. 진행중·모집중은 집합 시각이 가까운 순, 완료·취소는 최근 순, 집합 시각이 같으면 먼저 만든 순 */
+	static OrderSpecifier<?>[] phaseThenDate(QMeeting meeting, LocalDateTime now) {
+		NumberExpression<Integer> phaseOrder = phaseOrder(meeting, now);
+		// 완료·취소는 모두 같은 값을 주어, 다음 기준인 최근 순으로 정렬되게 한다
+		DateTimeExpression<LocalDateTime> meetAtUnlessOver = new CaseBuilder()
+			.when(phaseOrder.lt(MyMeetingPhase.COMPLETED.ordinal()))
+			.then(meeting.meetAt)
+			.otherwise(now);
+
+		return new OrderSpecifier<?>[] { phaseOrder.asc(), meetAtUnlessOver.asc(), meeting.meetAt.desc(),
+				meeting.id.asc() };
 	}
 
 }

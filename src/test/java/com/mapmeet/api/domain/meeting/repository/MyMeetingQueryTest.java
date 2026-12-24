@@ -12,6 +12,7 @@ import com.mapmeet.api.domain.meeting.domain.ParticipationRole;
 import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.place.domain.Place;
+import com.mapmeet.api.global.paging.PagedResult;
 import com.mapmeet.api.support.RepositoryTestSupport;
 import org.junit.jupiter.api.Test;
 
@@ -115,6 +116,45 @@ class MyMeetingQueryTest extends RepositoryTestSupport {
 					tuple(canceledBeforeMeetAt.getId(), MyMeetingPhase.CANCELED),
 					tuple(canceledLongAgo.getId(), MyMeetingPhase.CANCELED),
 					tuple(full.getId(), MyMeetingPhase.UPCOMING));
+	}
+
+	@Test
+	void 진행중_모집중_완료_취소_순이고_앞의_둘은_가까운_순_뒤의_둘은_최근_순이다() {
+		Member me = fixtures.member();
+		Meeting canceledOld = meetingAt(me, clock.now().minusDays(5));
+		Meeting canceledRecent = meetingAt(me, clock.now().plusDays(5));
+		cancel(canceledOld);
+		cancel(canceledRecent);
+		Meeting completedOld = meetingAt(me, clock.now().minusDays(9));
+		Meeting completedRecent = meetingAt(me, clock.now().minusDays(3));
+		Meeting upcomingFar = meetingAt(me, clock.now().plusDays(4));
+		Meeting upcomingNear = meetingAt(me, clock.now().plusDays(1));
+		Meeting ongoingLater = meetingAt(me, clock.now().minusHours(1));
+		Meeting ongoingEarlier = meetingAt(me, clock.now().minusHours(5));
+
+		assertThat(this.participationRepository.findMyMeetings(me.getId(), clock.now(), ALL, 1, 20).items())
+			.extracting(MyMeetingQueryTest::id)
+			.containsExactly(ongoingEarlier.getId(), ongoingLater.getId(), upcomingNear.getId(), upcomingFar.getId(),
+					completedRecent.getId(), completedOld.getId(), canceledRecent.getId(), canceledOld.getId());
+	}
+
+	@Test
+	void 집합_시각이_같으면_먼저_만든_모임부터_페이지로_나눠_준다() {
+		Member me = fixtures.member();
+		Meeting ongoing = meetingAt(me, clock.now().minusHours(1));
+		Meeting first = meetingAt(me, clock.now().plusDays(1));
+		Meeting second = meetingAt(fixtures.member(), clock.now().plusDays(1));
+		fixtures.approved(second, me);
+
+		PagedResult<MyMeetingRow> page1 = this.participationRepository.findMyMeetings(me.getId(), clock.now(), ALL, 1,
+				2);
+		PagedResult<MyMeetingRow> page2 = this.participationRepository.findMyMeetings(me.getId(), clock.now(), ALL, 2,
+				2);
+
+		assertThat(page1.items()).extracting(MyMeetingQueryTest::id).containsExactly(ongoing.getId(), first.getId());
+		assertThat(page1.page().hasNext()).isTrue();
+		assertThat(page2.items()).extracting(MyMeetingQueryTest::id).containsExactly(second.getId());
+		assertThat(page2.page().hasNext()).isFalse();
 	}
 
 	private static Long id(MyMeetingRow row) {
