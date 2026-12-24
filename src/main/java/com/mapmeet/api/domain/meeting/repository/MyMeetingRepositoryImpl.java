@@ -16,6 +16,7 @@ import com.mapmeet.api.global.paging.PagedResult;
 import com.mapmeet.api.global.paging.Paging;
 import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.BooleanExpression;
+import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
 
@@ -37,7 +38,30 @@ class MyMeetingRepositoryImpl implements MyMeetingRepository {
 	@Override
 	public PagedResult<MyMeetingRow> findMyMeetings(long memberId, LocalDateTime now, MyMeetingFilter filter, int page,
 			int size) {
-		List<MyMeetingRow> rows = this.queryFactory
+		List<MyMeetingRow> rows = meetingsOf(memberId, now, filter, page, size)
+			.where(hostedOr(PARTICIPATION.status.in(ParticipationStatus.APPROVED, ParticipationStatus.REQUESTED)))
+			.orderBy(MyMeetingConditions.phaseThenDate(MEETING, now))
+			.fetch();
+
+		return PagedResult.fromFetched(rows, page, size);
+	}
+
+	@Override
+	public PagedResult<MyMeetingRow> findPastMeetings(long memberId, LocalDateTime now, MyMeetingFilter filter,
+			int page, int size) {
+		List<MyMeetingRow> rows = meetingsOf(memberId, now, filter, page, size)
+			.where(hostedOr(PARTICIPATION.status.eq(ParticipationStatus.APPROVED)),
+					MyMeetingConditions.over(MEETING, now))
+			.orderBy(MEETING.meetAt.desc(), MEETING.id.asc())
+			.fetch();
+
+		return PagedResult.fromFetched(rows, page, size);
+	}
+
+	/** 이 회원의 참가 행과 이어진 모임 중 필터에 맞는 것. 어떤 신청 상태까지 넣을지와 순서는 목록마다 정한다 */
+	private JPAQuery<MyMeetingRow> meetingsOf(long memberId, LocalDateTime now, MyMeetingFilter filter, int page,
+			int size) {
+		return this.queryFactory
 			.select(Projections.constructor(MyMeetingRow.class,
 					MeetingProjections.meetingListRow(MEETING, CATEGORY, PLACE, DISTRICT),
 					MyMeetingConditions.phaseOrder(MEETING, now), PARTICIPATION.role, PARTICIPATION.status,
@@ -49,14 +73,9 @@ class MyMeetingRepositoryImpl implements MyMeetingRepository {
 			.leftJoin(DISTRICT)
 			.on(DISTRICT.code.eq(PLACE.districtCode))
 			.where(PARTICIPATION.member.id.eq(memberId),
-					hostedOr(PARTICIPATION.status.in(ParticipationStatus.APPROVED, ParticipationStatus.REQUESTED)),
 					MyMeetingConditions.matches(PARTICIPATION, MEETING, now, filter))
-			.orderBy(MyMeetingConditions.phaseThenDate(MEETING, now))
 			.offset(Paging.offset(page, size))
-			.limit(Paging.fetchSize(size))
-			.fetch();
-
-		return PagedResult.fromFetched(rows, page, size);
+			.limit(Paging.fetchSize(size));
 	}
 
 	/** 개설한 모임은 방장 참가 행의 상태와 상관없이 넣는다 */

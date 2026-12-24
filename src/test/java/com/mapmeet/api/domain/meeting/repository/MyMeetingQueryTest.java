@@ -213,6 +213,49 @@ class MyMeetingQueryTest extends RepositoryTestSupport {
 			.containsExactly(food.getId());
 	}
 
+	@Test
+	void 지난_모임은_완료와_취소를_섞어_집합_시각이_최근인_순으로_페이지로_나눠_준다() {
+		Member me = fixtures.member();
+		meetingAt(me, clock.now().minusHours(1));
+		meetingAt(me, clock.now().plusDays(1));
+		Meeting completedOld = meetingAt(me, clock.now().minusDays(9));
+		Meeting canceled = meetingAt(me, clock.now().minusDays(5));
+		cancel(canceled);
+		Meeting completedRecent = meetingAt(fixtures.member(), clock.now().minusDays(3));
+		fixtures.approved(completedRecent, me);
+
+		PagedResult<MyMeetingRow> page1 = this.participationRepository.findPastMeetings(me.getId(), clock.now(), ALL, 1,
+				2);
+		PagedResult<MyMeetingRow> page2 = this.participationRepository.findPastMeetings(me.getId(), clock.now(), ALL, 2,
+				2);
+
+		assertThat(page1.items()).extracting(MyMeetingQueryTest::id, MyMeetingRow::phase)
+			.containsExactly(tuple(completedRecent.getId(), MyMeetingPhase.COMPLETED),
+					tuple(canceled.getId(), MyMeetingPhase.CANCELED));
+		assertThat(page1.page().hasNext()).isTrue();
+		assertThat(page2.items()).extracting(MyMeetingQueryTest::id).containsExactly(completedOld.getId());
+		assertThat(page2.page().hasNext()).isFalse();
+	}
+
+	@Test
+	void 지난_모임에는_승인받지_못한_신청과_필터에_맞지_않는_모임이_빠진다() {
+		Member me = fixtures.member();
+		fixtures.requested(meetingAt(fixtures.member(), clock.now().minusDays(3)), me);
+		setParticipation(fixtures.requested(meetingAt(fixtures.member(), clock.now().minusDays(3)), me),
+				"status = 'CANCELED'");
+		meetingAt(me, clock.now().minusDays(4));
+		Meeting canceled = meetingAt(me, clock.now().minusDays(5));
+		cancel(canceled);
+		MyMeetingFilter filter = MyMeetingFilter.builder().phases(Set.of(MyMeetingPhase.CANCELED)).build();
+
+		assertThat(this.participationRepository.findPastMeetings(me.getId(), clock.now(), ALL, 1, 20).items())
+			.hasSize(2)
+			.allMatch((row) -> row.role() == ParticipationRole.HOST);
+		assertThat(this.participationRepository.findPastMeetings(me.getId(), clock.now(), filter, 1, 20).items())
+			.extracting(MyMeetingQueryTest::id)
+			.containsExactly(canceled.getId());
+	}
+
 	private static Long id(MyMeetingRow row) {
 		return row.meeting().getMeeting().getId();
 	}

@@ -36,7 +36,12 @@ final class MyMeetingConditions {
 			.otherwise(MyMeetingPhase.UPCOMING.ordinal());
 	}
 
-	/** 필터에 맞는 모임. 카테고리·날짜는 지도·전체 목록과 같은 조건을 쓴다 */
+	/** 끝난 모임: 완료됐거나 취소됨 */
+	static BooleanExpression over(QMeeting meeting, LocalDateTime now) {
+		return inPhases(meeting, now, Set.of(MyMeetingPhase.COMPLETED, MyMeetingPhase.CANCELED));
+	}
+
+	/** 필터에 맞는 모임.카테고리·날짜는 지도·전체 목록과 같은 조건을 쓴다 */
 	static BooleanExpression matches(QParticipation participation, QMeeting meeting, LocalDateTime now,
 			MyMeetingFilter filter) {
 		return Expressions.allOf(inPhases(meeting, now, filter.phases()), hasRole(participation, filter.role()),
