@@ -4,6 +4,8 @@ import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.place.domain.Place;
 import com.mapmeet.api.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -84,6 +86,15 @@ class MeetingListApiTest extends IntegrationTestSupport {
 		this.mockMvc.perform(get("/api/meetings").param("size", "101").with(auth.as(fixtures.member())))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+	}
+
+	/** 그냥 두면 categoryId[]는 첫 카테고리만 적용된 200이, 나머지는 500이 된다 */
+	@ParameterizedTest
+	@ValueSource(strings = { "categoryId[]", "categoryId[x]", "categoryId[300]", "categoryId[0].a" })
+	void 파라미터_이름에_대괄호가_있으면_400_INVALID_REQUEST(String name) throws Exception {
+		this.mockMvc.perform(get("/api/meetings").param(name, "1", "2").with(auth.as(fixtures.member())))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
 	}
 
 	@Test

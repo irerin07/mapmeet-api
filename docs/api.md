@@ -447,7 +447,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 
 필터 파라미터 `categoryId`, `from`, `to` (모두 선택. 보내지 않은 조건은 거르지 않는다):
 
-- `categoryId`: 카테고리 번호(`GET /api/categories`의 `id`). 여러 개를 고르면 `categoryId=1&categoryId=2`처럼 반복해서 보내고, 그중 하나에 드는 모임이 나온다
+- `categoryId`: 카테고리 번호(`GET /api/categories`의 `id`). 여러 개를 고르면 `categoryId=1&categoryId=2`처럼 반복해서 보내고, 그중 하나에 드는 모임이 나온다. `categoryId[]=1`처럼 이름에 대괄호를 붙이면 400 `INVALID_REQUEST`다
 - `from`, `to`: 집합 날짜의 시작일과 종료일(`2027-01-08` 형식). 종료일에 모이는 모임도 들어간다. 하루만 보려면 둘을 같은 날로 보내고, 한쪽만 보내도 된다. 2000년부터 2099년까지 받는다
 
 지도 핀, 장소의 모임 목록, 시군구·시도 묶음, 전체 모임 목록(`GET /api/meetings`)이 같은 파라미터를 받는다. 지도를 확대·축소하거나 핀을 눌러도 숫자가 맞도록 같은 값을 보낸다. 필터를 바꾸면 묶음도 다시 받는다.
