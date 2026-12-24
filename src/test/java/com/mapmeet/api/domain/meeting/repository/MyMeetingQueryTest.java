@@ -256,6 +256,36 @@ class MyMeetingQueryTest extends RepositoryTestSupport {
 			.containsExactly(canceled.getId());
 	}
 
+	/** 모임을 취소하면서 방장의 참가 행까지 취소로 바꾸더라도 방장의 기록에서 사라지지 않는다 */
+	@Test
+	void 방장_참가_행이_취소되어도_개설한_모임은_두_목록에_나온다() {
+		Member me = fixtures.member();
+		Meeting canceled = meetingAt(me, clock.now().plusDays(1));
+		cancel(canceled);
+		em.createNativeQuery("update participation set status = 'CANCELED' where meeting_id = :id")
+			.setParameter("id", canceled.getId())
+			.executeUpdate();
+
+		assertThat(this.participationRepository.findMyMeetings(me.getId(), clock.now(), ALL, 1, 20).items())
+			.extracting(MyMeetingQueryTest::id)
+			.containsExactly(canceled.getId());
+		assertThat(this.participationRepository.findPastMeetings(me.getId(), clock.now(), ALL, 1, 20).items())
+			.extracting(MyMeetingQueryTest::id)
+			.containsExactly(canceled.getId());
+	}
+
+	@Test
+	void 지난_모임도_집합_시각이_같으면_먼저_만든_모임부터_준다() {
+		Member me = fixtures.member();
+		Meeting first = meetingAt(fixtures.member(), clock.now().minusDays(3));
+		Meeting second = meetingAt(me, clock.now().minusDays(3));
+		fixtures.approved(first, me);
+
+		assertThat(this.participationRepository.findPastMeetings(me.getId(), clock.now(), ALL, 1, 20).items())
+			.extracting(MyMeetingQueryTest::id)
+			.containsExactly(first.getId(), second.getId());
+	}
+
 	private static Long id(MyMeetingRow row) {
 		return row.meeting().getMeeting().getId();
 	}

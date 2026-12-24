@@ -78,6 +78,17 @@ class MyMeetingApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 값_없이_보낸_필터는_고르지_않은_것으로_본다() throws Exception {
+		Member me = fixtures.member();
+		fixtures.meeting(me);
+
+		this.mockMvc.perform(
+				get("/api/me/meetings").param("phase", "").param("role", "").param("categoryId", "").with(auth.as(me)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data", hasSize(1)));
+	}
+
+	@Test
 	void 없는_단계를_보내면_400_INVALID_REQUEST() throws Exception {
 		this.mockMvc.perform(get("/api/me/meetings").param("phase", "DONE").with(auth.as(fixtures.member())))
 			.andExpect(status().isBadRequest())
