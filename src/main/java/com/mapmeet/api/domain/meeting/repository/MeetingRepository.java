@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import com.mapmeet.api.domain.meeting.domain.DistrictCategoryCountRow;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.PlaceMeetingRow;
 import com.mapmeet.api.domain.meeting.domain.PlacePinRow;
@@ -118,6 +119,25 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 			group by v.code
 			""")
 	List<ProvincePinRow> findProvincePins(@Param("now") LocalDateTime now,
+			@Param("applicableOnly") boolean applicableOnly);
+
+	/**
+	 * 비회원에게 보여 줄 시군구·카테고리별 보이는 모임 수. 시군구 코드 순, 그 안에서 카테고리 정렬 순서. 시군구 묶음에서 빠지는 장소(코드가 없거나
+	 * 폐지된 옛 코드)는 여기서도 빠진다. 비회원에게 장소가 드러나지 않게 위치는 읽지 않는다
+	 */
+	@Query(nativeQuery = true, value = """
+			select d.code as districtCode, d.province_name as provinceName, d.name as districtName,
+			       c.code as categoryCode, c.name as categoryName, count(*) as meetingCount
+			from meeting m
+			join place p on p.id = m.place_id
+			join district d on d.code = p.district_code
+			join category c on c.id = m.category_id
+			where p.active
+			  and """ + VISIBLE_MEETING + """
+			group by d.code, c.id
+			order by d.code, c.sort_order, c.id
+			""")
+	List<DistrictCategoryCountRow> countByDistrictAndCategory(@Param("now") LocalDateTime now,
 			@Param("applicableOnly") boolean applicableOnly);
 
 	/** 핀을 눌렀을 때 그 장소의 보이는 모임. 집합 시각 순, count 없이 다음 페이지 여부만 안다 */

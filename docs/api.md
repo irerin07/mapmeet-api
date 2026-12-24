@@ -1,6 +1,6 @@
 # API 문서 (프런트엔드용)
 
-기준일: 2026-12-23. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
+기준일: 2026-12-24. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
 
 API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드포인트마다 메서드와 경로를 코드 표기로 쓴 `###` 제목(예: ### `GET /api/categories`)이 있어야 하고, 빠지거나 없는 API가 적혀 있으면 `ApiDocsCoverageTest`가 빌드를 실패시킨다.
 
@@ -15,6 +15,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `POST /api/auth/logout` | 로그아웃 (이 기기만) | 불필요 (리프레시 토큰 사용) |
 | `POST /api/auth/password-reset` | 비밀번호 재설정 | 불필요 |
 | `GET /api/categories` | 카테고리 목록 | 불필요 |
+| `GET /api/meeting-counts` | 시군구·카테고리별 모임 수 (비회원용) | 불필요 |
 | `POST /api/meetings` | 모임 개설 | 필요 |
 | `GET /api/meetings/{meetingId}` | 모임 상세 | 필요 |
 | `GET /api/map/places` | 지도 핀 (확대한 지도의 장소별 모임 수) | 필요 |
@@ -365,6 +366,28 @@ API별 오류는 아래 각 절에 있다.
 |---|---|---|---|
 | 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아가고 목록을 다시 불러온다 |
 | 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
+
+## 비회원 모임 수
+
+### `GET /api/meeting-counts`
+
+시군구마다 지금 신청할 수 있는 모임 수와 카테고리별 내역을 준다. 로그인 없이 부를 수 있어 서비스 소개 화면에 쓴다. 전국을 한 번에 주므로 화면에 들어갈 때 한 번 받으면 된다. 파라미터는 없다.
+
+모집중이면서 신청 마감 전인 모임만 센다. 로그인한 뒤 지도의 기본 보기('신청 가능만')와 같은 기준이다.
+
+응답 200 (시군구 코드 순, 모임이 있는 시군구만):
+
+```json
+{"data": [{"districtCode": "11140", "provinceName": "서울특별시", "name": "중구", "meetingCount": 3, "categories": [{"code": "FOOD", "name": "맛집", "meetingCount": 2}, {"code": "SPORTS", "name": "운동", "meetingCount": 1}]}]}
+```
+
+- `districtCode`, `provinceName`, `name`: 시군구 묶음(`GET /api/map/regions`)과 같다
+- `meetingCount`: 그 시군구의 모임 수. `categories`의 수를 모두 더한 값과 같다
+- `categories`: 모임이 있는 카테고리만, 카테고리 목록(`GET /api/categories`)과 같은 순서로 온다. 목록에 있는데 여기 없는 카테고리는 0개다
+- 장소, 일시, 위도·경도, 방장 정보는 로그인한 뒤에만 볼 수 있어 여기에는 없다
+- 시군구 정보가 없는 장소의 모임은 빠진다
+
+이 API만의 오류는 없다.
 
 ## 지도
 
