@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.mapmeet.api.domain.meeting.domain.DistrictCategoryCountRow;
 import com.mapmeet.api.domain.meeting.domain.MeetingFilter;
+import com.mapmeet.api.domain.meeting.domain.MeetingListRow;
 import com.mapmeet.api.domain.meeting.domain.PlaceMeetingRow;
 import com.mapmeet.api.domain.meeting.domain.PlacePinRow;
 import com.mapmeet.api.domain.meeting.domain.ProvincePinRow;
@@ -12,7 +13,7 @@ import com.mapmeet.api.domain.meeting.domain.RegionPinRow;
 import com.mapmeet.api.domain.place.domain.MapArea;
 import com.mapmeet.api.global.paging.PagedResult;
 
-/** 지도에서 모임을 찾는 Querydsl 쿼리. 보이는 모임의 조건은 모두 {@link MeetingConditions}를 쓴다 */
+/** 지도와 목록에서 모임을 찾는 Querydsl 쿼리. 보이는 모임의 조건은 모두 {@link MeetingConditions}를 쓴다 */
 public interface MeetingMapRepository {
 
 	/** 지도 핀: 영역 안 장소마다 보이는 모임 수 */
@@ -57,5 +58,11 @@ public interface MeetingMapRepository {
 			int page, int size) {
 		return findPlaceMeetings(placeId, now, MeetingFilter.viewing(applicableOnly), page, size);
 	}
+
+	/**
+	 * 지도 대신 보는 전체 목록: 전국의 보이는 모임을 집합 시각이 가까운 순으로, count 없이 다음 페이지 여부만 안다. 시군구·시도 묶음과 달리
+	 * 시군구를 모르는 장소의 모임도 지역 이름 없이 나온다
+	 */
+	PagedResult<MeetingListRow> findMeetings(LocalDateTime now, MeetingFilter filter, int page, int size);
 
 }

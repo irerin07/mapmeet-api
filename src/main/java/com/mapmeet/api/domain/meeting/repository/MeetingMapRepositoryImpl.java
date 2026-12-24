@@ -7,6 +7,7 @@ import com.mapmeet.api.domain.category.domain.QCategory;
 import com.mapmeet.api.domain.meeting.domain.DistrictCategoryCount;
 import com.mapmeet.api.domain.meeting.domain.DistrictCategoryCountRow;
 import com.mapmeet.api.domain.meeting.domain.MeetingFilter;
+import com.mapmeet.api.domain.meeting.domain.MeetingListRow;
 import com.mapmeet.api.domain.meeting.domain.PlaceMeetingRow;
 import com.mapmeet.api.domain.meeting.domain.PlacePinRow;
 import com.mapmeet.api.domain.meeting.domain.ProvincePinRow;
@@ -131,10 +132,7 @@ class MeetingMapRepositoryImpl implements MeetingMapRepository {
 	@Override
 	public PagedResult<PlaceMeetingRow> findPlaceMeetings(long placeId, LocalDateTime now, MeetingFilter filter,
 			int page, int size) {
-		List<PlaceMeetingRow> rows = this.queryFactory
-			.select(Projections.constructor(PlaceMeetingRow.class, MEETING.id, MEETING.title, CATEGORY.code,
-					CATEGORY.name, MEETING.meetAt, MEETING.capacity, MEETING.approvedCount, MEETING.status,
-					MEETING.cancelDeadlineAt))
+		List<PlaceMeetingRow> rows = this.queryFactory.select(placeMeetingRow())
 			.from(MEETING)
 			.join(MEETING.category, CATEGORY)
 			.where(MEETING.place.id.eq(placeId), MeetingConditions.visible(MEETING, now, filter))
@@ -144,6 +142,30 @@ class MeetingMapRepositoryImpl implements MeetingMapRepository {
 			.fetch();
 
 		return PagedResult.fromFetched(rows, page, size);
+	}
+
+	@Override
+	public PagedResult<MeetingListRow> findMeetings(LocalDateTime now, MeetingFilter filter, int page, int size) {
+		List<MeetingListRow> rows = this.queryFactory
+			.select(Projections.constructor(MeetingListRow.class, placeMeetingRow(), PLACE.id, PLACE.name,
+					DISTRICT.provinceName, DISTRICT.name))
+			.from(MEETING)
+			.join(MEETING.place, PLACE)
+			.join(MEETING.category, CATEGORY)
+			.leftJoin(DISTRICT)
+			.on(DISTRICT.code.eq(PLACE.districtCode))
+			.where(PlaceExpressions.active(PLACE), MeetingConditions.visible(MEETING, now, filter))
+			.orderBy(MEETING.meetAt.asc(), MEETING.id.asc())
+			.offset(Paging.offset(page, size))
+			.limit(Paging.fetchSize(size))
+			.fetch();
+
+		return PagedResult.fromFetched(rows, page, size);
+	}
+
+	private static Expression<PlaceMeetingRow> placeMeetingRow() {
+		return Projections.constructor(PlaceMeetingRow.class, MEETING.id, MEETING.title, CATEGORY.code, CATEGORY.name,
+				MEETING.meetAt, MEETING.capacity, MEETING.approvedCount, MEETING.status, MEETING.cancelDeadlineAt);
 	}
 
 }
