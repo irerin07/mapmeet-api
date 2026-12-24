@@ -46,6 +46,17 @@ class DistrictMeetingCountQueryTest extends RepositoryTestSupport {
 					tuple(JUNG_GU, "서울특별시", "중구", "FOOD", "맛집", 2L), tuple(JUNG_GU, "서울특별시", "중구", "SPORTS", "운동", 1L));
 	}
 
+	@Test
+	void 숨긴_장소의_모임은_세지_않는다() {
+		Place hidden = fixtures.place(37.5665, 126.9780, JUNG_GU);
+		meeting(hidden, "FOOD");
+		em.createNativeQuery("update place set active = false where id = :id")
+			.setParameter("id", hidden.getId())
+			.executeUpdate();
+
+		assertThat(this.meetingRepository.countByDistrictAndCategory(clock.now(), true)).isEmpty();
+	}
+
 	private Meeting meeting(Place place, String categoryCode) {
 		return fixtures.meeting(fixtures.member(), (m) -> m.place(place).category(fixtures.category(categoryCode)));
 	}

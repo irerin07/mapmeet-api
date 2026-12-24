@@ -132,7 +132,8 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 			join place p on p.id = m.place_id
 			join district d on d.code = p.district_code
 			join category c on c.id = m.category_id
-			where """ + VISIBLE_MEETING + """
+			where p.active
+			  and """ + VISIBLE_MEETING + """
 			group by d.code, c.id
 			order by d.code, c.sort_order, c.id
 			""")
