@@ -57,6 +57,26 @@ class DistrictMeetingCountQueryTest extends RepositoryTestSupport {
 		assertThat(this.meetingRepository.countByDistrictAndCategory(clock.now(), true)).isEmpty();
 	}
 
+	@Test
+	void 시군구_코드가_없거나_현존하지_않는_코드인_장소는_빠진다() {
+		meeting(fixtures.place(37.5665, 126.9780, null), "FOOD");
+		meeting(fixtures.place(35.1460, 126.9230, "29110"), "FOOD");
+
+		assertThat(this.meetingRepository.countByDistrictAndCategory(clock.now(), true)).isEmpty();
+	}
+
+	@Test
+	void 카테고리는_정렬_순서대로_준다() {
+		Place place = fixtures.place(37.5665, 126.9780, JUNG_GU);
+		meeting(place, "FOOD");
+		meeting(place, "SPORTS");
+		em.createNativeQuery("update category set sort_order = 100 where code = 'FOOD'").executeUpdate();
+
+		assertThat(this.meetingRepository.countByDistrictAndCategory(clock.now(), true))
+			.extracting(DistrictCategoryCountRow::getCategoryCode)
+			.containsExactly("SPORTS", "FOOD");
+	}
+
 	private Meeting meeting(Place place, String categoryCode) {
 		return fixtures.meeting(fixtures.member(), (m) -> m.place(place).category(fixtures.category(categoryCode)));
 	}
