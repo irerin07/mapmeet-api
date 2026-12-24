@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import com.mapmeet.api.domain.meeting.domain.DistrictCategoryCountRow;
+import com.mapmeet.api.domain.meeting.domain.MeetingFilter;
 import com.mapmeet.api.domain.meeting.domain.PlaceMeetingRow;
 import com.mapmeet.api.domain.meeting.domain.PlacePinRow;
 import com.mapmeet.api.domain.meeting.domain.ProvincePinRow;
@@ -15,7 +16,11 @@ import com.mapmeet.api.global.paging.PagedResult;
 public interface MeetingMapRepository {
 
 	/** 지도 핀: 영역 안 장소마다 보이는 모임 수 */
-	List<PlacePinRow> findPlacePins(MapArea area, LocalDateTime now, boolean applicableOnly);
+	List<PlacePinRow> findPlacePins(MapArea area, LocalDateTime now, MeetingFilter filter);
+
+	default List<PlacePinRow> findPlacePins(MapArea area, LocalDateTime now, boolean applicableOnly) {
+		return findPlacePins(area, now, MeetingFilter.viewing(applicableOnly));
+	}
 
 	/**
 	 * 축소한 지도의 시군구 묶음: 시군구마다 보이는 모임 수와 고정된 대표 위치. 대표 위치가 없는 시군구(경계 자료가 아직 없는 새 구)는 보이는 모임이

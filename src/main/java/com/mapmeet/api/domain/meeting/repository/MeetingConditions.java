@@ -1,7 +1,9 @@
 package com.mapmeet.api.domain.meeting.repository;
 
 import java.time.LocalDateTime;
+import java.util.Set;
 
+import com.mapmeet.api.domain.meeting.domain.MeetingFilter;
 import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
 import com.mapmeet.api.domain.meeting.domain.QMeeting;
 import com.querydsl.core.types.dsl.BooleanExpression;
@@ -10,6 +12,16 @@ import com.querydsl.core.types.dsl.BooleanExpression;
 final class MeetingConditions {
 
 	private MeetingConditions() {
+	}
+
+	/** 지도·목록에 보이는 모임 중 필터에 맞는 모임 */
+	static BooleanExpression visible(QMeeting meeting, LocalDateTime now, MeetingFilter filter) {
+		return visible(meeting, now, filter.applicableOnly()).and(inCategories(meeting, filter.categoryIds()));
+	}
+
+	/** 고른 카테고리가 없으면 null (Querydsl은 null 조건을 뺀다) */
+	private static BooleanExpression inCategories(QMeeting meeting, Set<Long> categoryIds) {
+		return categoryIds.isEmpty() ? null : meeting.category.id.in(categoryIds);
 	}
 
 	/**

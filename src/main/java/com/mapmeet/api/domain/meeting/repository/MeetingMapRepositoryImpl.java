@@ -6,6 +6,7 @@ import java.util.List;
 import com.mapmeet.api.domain.category.domain.QCategory;
 import com.mapmeet.api.domain.meeting.domain.DistrictCategoryCount;
 import com.mapmeet.api.domain.meeting.domain.DistrictCategoryCountRow;
+import com.mapmeet.api.domain.meeting.domain.MeetingFilter;
 import com.mapmeet.api.domain.meeting.domain.PlaceMeetingRow;
 import com.mapmeet.api.domain.meeting.domain.PlacePinRow;
 import com.mapmeet.api.domain.meeting.domain.ProvincePinRow;
@@ -43,14 +44,14 @@ class MeetingMapRepositoryImpl implements MeetingMapRepository {
 	private final JPAQueryFactory queryFactory;
 
 	@Override
-	public List<PlacePinRow> findPlacePins(MapArea area, LocalDateTime now, boolean applicableOnly) {
+	public List<PlacePinRow> findPlacePins(MapArea area, LocalDateTime now, MeetingFilter filter) {
 		return this.queryFactory
 			.select(Projections.constructor(PlacePinRow.class, PLACE.id, PLACE.name, PlaceExpressions.latitude(PLACE),
 					PlaceExpressions.longitude(PLACE), MEETING.count()))
 			.from(MEETING)
 			.join(MEETING.place, PLACE)
 			.where(PlaceExpressions.within(PLACE, area), PlaceExpressions.active(PLACE),
-					MeetingConditions.visible(MEETING, now, applicableOnly))
+					MeetingConditions.visible(MEETING, now, filter))
 			.groupBy(PLACE.id)
 			.fetch();
 	}
