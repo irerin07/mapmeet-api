@@ -52,6 +52,7 @@ public enum ErrorCode {
 	// 참가 신청
 	HOST_CANNOT_APPLY(HttpStatus.CONFLICT, "방장은 이미 참가 중이라 신청할 수 없습니다."),
 	MEETING_NOT_ACTIVE(HttpStatus.CONFLICT, "종료되거나 취소된 모임입니다."),
+	MEETING_PLACE_HIDDEN(HttpStatus.CONFLICT, "모임 장소에 문제가 있어 새 신청을 받지 않는 모임입니다."),
 	APPLICATION_CLOSED(HttpStatus.CONFLICT, "참가 신청이 마감된 모임입니다."), MEETING_FULL(HttpStatus.CONFLICT, "정원이 찬 모임입니다."),
 	PARTICIPATION_CONDITION_NOT_MET(HttpStatus.FORBIDDEN, "모임의 성별·연령대 조건에 맞지 않아 참가할 수 없습니다."),
 	ALREADY_APPLIED(HttpStatus.CONFLICT, "이미 신청했거나 참가 중인 모임입니다."),

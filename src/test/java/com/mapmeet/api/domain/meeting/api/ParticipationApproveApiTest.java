@@ -52,6 +52,16 @@ class ParticipationApproveApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 신청한_뒤_장소가_숨겨져도_이미_들어온_신청은_승인할_수_있다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Participation participation = fixtures.requested(meeting, fixtures.member());
+		this.jdbcTemplate.update("update place set active = false where id = ?", meeting.getPlace().getId());
+
+		approve(host, meeting.getId(), participation.getId()).andExpect(status().isNoContent());
+	}
+
+	@Test
 	void 로그인하지_않으면_401() throws Exception {
 		Meeting meeting = fixtures.meeting(fixtures.member());
 		Participation participation = fixtures.requested(meeting, fixtures.member());

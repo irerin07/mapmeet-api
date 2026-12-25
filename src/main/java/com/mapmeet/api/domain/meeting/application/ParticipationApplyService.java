@@ -99,6 +99,11 @@ public class ParticipationApplyService {
 			throw new ApiException(ErrorCode.MEETING_NOT_ACTIVE);
 		}
 
+		// 지도에는 안 나오지만 모임 주소를 아는 사람이 신청할 수 있다
+		if (!meeting.getPlace().isActive()) {
+			throw new ApiException(ErrorCode.MEETING_PLACE_HIDDEN);
+		}
+
 		if (meeting.isApplicationClosed(now)) {
 			throw new ApiException(ErrorCode.APPLICATION_CLOSED);
 		}

@@ -130,6 +130,14 @@ class ParticipationApplyApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 숨긴_장소의_모임이면_409_MEETING_PLACE_HIDDEN() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+		this.jdbcTemplate.update("update place set active = false where id = ?", meeting.getPlace().getId());
+
+		assertRejected(fixtures.member(), meeting, 409, "MEETING_PLACE_HIDDEN");
+	}
+
+	@Test
 	void 신청_마감_시각이_되면_409_APPLICATION_CLOSED() throws Exception {
 		Meeting meeting = fixtures.meeting(fixtures.member());
 		clock.set(meeting.getCancelDeadlineAt());
