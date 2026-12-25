@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -86,8 +85,13 @@ class ParticipationConcurrencyTest extends IntegrationTestSupport {
 				(builder) -> builder.joinType(JoinType.INSTANT).capacity(null));
 		Member member = fixtures.member();
 
-		List<MockHttpServletResponse> responses = sendAtOnce(
-				Collections.nCopies(REQUESTS, applyRequest(meeting, member)));
+		// 요청 빌더는 여러 스레드가 함께 쓰면 헤더가 섞이므로 요청마다 만든다
+		List<MockHttpServletRequestBuilder> requests = new ArrayList<>();
+		for (int i = 0; i < REQUESTS; i++) {
+			requests.add(applyRequest(meeting, member));
+		}
+
+		List<MockHttpServletResponse> responses = sendAtOnce(requests);
 
 		assertOnlyOneSucceeded(responses, 201, "ALREADY_APPLIED");
 		assertThat(fixtures.find(Meeting.class, meeting.getId()).getApprovedCount()).isEqualTo(2);
