@@ -97,4 +97,21 @@ public class Participation {
 		return new Participation(meeting, member, ParticipationRole.PARTICIPANT, status);
 	}
 
+	/** 방장의 승인·거절을 기다리는 신청인지 */
+	public boolean isPending() {
+		return this.status == ParticipationStatus.REQUESTED;
+	}
+
+	/** 승인 대기인지는 부르는 쪽이 먼저 확인하고, 모임의 승인 인원도 함께 올린다 */
+	public void approve(LocalDateTime now) {
+		this.status = ParticipationStatus.APPROVED;
+		this.decidedAt = now;
+	}
+
+	/** 방장이 거절한다. 승인 대기인지는 부르는 쪽이 먼저 확인한다 */
+	public void reject(LocalDateTime now) {
+		this.status = ParticipationStatus.REJECTED;
+		this.decidedAt = now;
+	}
+
 }
