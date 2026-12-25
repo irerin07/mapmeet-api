@@ -1,0 +1,169 @@
+package com.mapmeet.api.domain.meeting.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import com.jayway.jsonpath.JsonPath;
+import com.mapmeet.api.domain.meeting.domain.JoinType;
+import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
+import com.mapmeet.api.domain.meeting.domain.Participation;
+import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.support.IntegrationTestSupport;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/** 신청과 승인이 같은 순간에 들어와도 정원을 넘지 않고, 한 회원의 신청은 하나만 남는다 */
+class ParticipationConcurrencyTest extends IntegrationTestSupport {
+
+	private static final int REQUESTS = 5;
+
+	@Autowired
+	JdbcTemplate jdbcTemplate;
+
+	@Test
+	void 바로_입장_모임의_마지막_한_자리에_5명이_동시에_신청하면_1명만_들어간다() throws Exception {
+		Meeting meeting = oneSeatLeft(fixtures.member(), JoinType.INSTANT);
+		List<MockHttpServletRequestBuilder> requests = new ArrayList<>();
+		for (int i = 0; i < REQUESTS; i++) {
+			requests.add(applyRequest(meeting, fixtures.member()));
+		}
+
+		List<MockHttpServletResponse> responses = sendAtOnce(requests);
+
+		assertOnlyOneSucceeded(responses, 201, "MEETING_FULL");
+		assertSeatsMatchParticipations(meeting);
+	}
+
+	@Test
+	void 마지막_한_자리에_신청_5건을_동시에_승인하면_1건만_승인된다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = oneSeatLeft(host, JoinType.APPROVAL);
+		List<MockHttpServletRequestBuilder> requests = new ArrayList<>();
+		for (int i = 0; i < REQUESTS; i++) {
+			requests.add(approveRequest(meeting, host, fixtures.requested(meeting, fixtures.member())));
+		}
+
+		List<MockHttpServletResponse> responses = sendAtOnce(requests);
+
+		assertOnlyOneSucceeded(responses, 204, "MEETING_FULL");
+		assertSeatsMatchParticipations(meeting);
+	}
+
+	@Test
+	void 마지막_한_자리에_바로_입장과_승인이_동시에_들어오면_한_명만_들어간다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = oneSeatLeft(host, JoinType.APPROVAL);
+		Participation waiting = fixtures.requested(meeting, fixtures.member());
+		this.jdbcTemplate.update("update meeting set join_type = 'INSTANT' where id = ?", meeting.getId());
+
+		List<MockHttpServletResponse> responses = sendAtOnce(
+				List.of(approveRequest(meeting, host, waiting), applyRequest(meeting, fixtures.member())));
+
+		assertThat(responses).filteredOn((response) -> response.getStatus() < 300).hasSize(1);
+		assertThat(responses).filteredOn((response) -> response.getStatus() >= 300)
+			.extracting(ParticipationConcurrencyTest::errorCodeOf)
+			.containsExactly("MEETING_FULL");
+		assertSeatsMatchParticipations(meeting);
+	}
+
+	@Test
+	void 같은_회원이_신청_버튼을_5번_연타해도_신청은_1건이고_승인_인원도_1명만_오른다() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member(),
+				(builder) -> builder.joinType(JoinType.INSTANT).capacity(null));
+		Member member = fixtures.member();
+
+		List<MockHttpServletResponse> responses = sendAtOnce(
+				Collections.nCopies(REQUESTS, applyRequest(meeting, member)));
+
+		assertOnlyOneSucceeded(responses, 201, "ALREADY_APPLIED");
+		assertThat(fixtures.find(Meeting.class, meeting.getId()).getApprovedCount()).isEqualTo(2);
+	}
+
+	/** 정원 2명에 방장만 있는 모임 */
+	private Meeting oneSeatLeft(Member host, JoinType joinType) {
+		return fixtures.meeting(host, (builder) -> builder.joinType(joinType).capacity(2));
+	}
+
+	private static void assertOnlyOneSucceeded(List<MockHttpServletResponse> responses, int success, String failure) {
+		assertThat(responses).filteredOn((response) -> response.getStatus() == success).hasSize(1);
+		assertThat(responses).filteredOn((response) -> response.getStatus() != success)
+			.extracting(ParticipationConcurrencyTest::errorCodeOf)
+			.hasSize(responses.size() - 1)
+			.containsOnly(failure);
+	}
+
+	/** 정원 2명이 찼고, 승인 인원이 실제 승인된 참가 행 수와 같다 */
+	private void assertSeatsMatchParticipations(Meeting meeting) {
+		Meeting result = fixtures.find(Meeting.class, meeting.getId());
+		Integer approvedRows = this.jdbcTemplate.queryForObject(
+				"select count(*) from participation where meeting_id = ? and status = 'APPROVED'", Integer.class,
+				meeting.getId());
+
+		assertThat(result.getApprovedCount()).isEqualTo(2).isEqualTo(approvedRows);
+		assertThat(result.getStatus()).isEqualTo(MeetingStatus.FULL);
+	}
+
+	private MockHttpServletRequestBuilder applyRequest(Meeting meeting, Member member) {
+		return post("/api/meetings/{meetingId}/participations", meeting.getId()).with(auth.as(member));
+	}
+
+	private MockHttpServletRequestBuilder approveRequest(Meeting meeting, Member host, Participation participation) {
+		return post("/api/meetings/{meetingId}/participations/{participationId}/approve", meeting.getId(),
+				participation.getId())
+			.with(auth.as(host));
+	}
+
+	private static String errorCodeOf(MockHttpServletResponse response) {
+		try {
+			return JsonPath.read(response.getContentAsString(), "$.error.code");
+		}
+		catch (Exception ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
+	/** 요청마다 스레드 하나가 같은 순간에 보낸다 */
+	private List<MockHttpServletResponse> sendAtOnce(List<MockHttpServletRequestBuilder> requests) throws Exception {
+		CountDownLatch ready = new CountDownLatch(requests.size());
+		CountDownLatch start = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(requests.size());
+		try {
+			List<Future<MockHttpServletResponse>> futures = new ArrayList<>();
+			for (MockHttpServletRequestBuilder request : requests) {
+				futures.add(executor.submit(() -> {
+					ready.countDown();
+					start.await();
+					return this.mockMvc.perform(request).andReturn().getResponse();
+				}));
+			}
+
+			ready.await(10, TimeUnit.SECONDS);
+			start.countDown();
+
+			List<MockHttpServletResponse> responses = new ArrayList<>();
+			for (Future<MockHttpServletResponse> future : futures) {
+				responses.add(future.get(60, TimeUnit.SECONDS));
+			}
+
+			return responses;
+		}
+		finally {
+			executor.shutdownNow();
+		}
+	}
+
+}
