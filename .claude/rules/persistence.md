@@ -25,6 +25,7 @@ paths:
   - 서비스가 상태 enum 상수(`*Status`)를 직접 쓰는 것은 `StatusJudgmentRuleTest`가 막는다. 나머지(역할 비교 등)는 ArchUnit으로 막을 수 없어 리뷰로 지킨다. 서비스에 `if (status == ... && role == ...)` 같은 판단이 보이면 엔티티로 옮긴다
   - 입구 클래스는 미리 만들지 않는다. 같은 도메인의 서비스 두 곳 이상에서 같은 판단·조회 조건이 반복될 때 엔티티·리포지토리 메서드로 모은다
 - 같은 회원의 요청을 한 줄로 세워야 하면(개수를 세고 저장, 멱등키 확인) `MemberLock.lockActive(memberId)`를 **트랜잭션의 첫 DB 읽기**로 부른다. 앞에 일반 조회가 있으면 그 시점 스냅샷을 계속 보게 되어 잠금이 검사를 지켜 주지 못한다. 잠금은 3초까지만 기다리고, 넘으면 409 `REQUEST_IN_PROGRESS`, 탈퇴 회원은 401 `UNAUTHORIZED` (`MemberLock`이 바꾼다)
+- 모임 행을 고치거나 모임 값으로 참가를 판단하면 `MeetingLock.lock(meetingId)`으로 모임 행을 잠근다. 순서는 항상 회원 → 모임이고(반대면 서로 기다린다), 잠그기 전에 모임·참가 행을 일반 조회로 읽지 않는다
 - 유니크 중복은 미리 조회하지 말고 제약 위반을 잡아 `ErrorCode`로 바꾼다 (동시에 들어오면 조회는 둘 다 통과한다)
 - 외부 연동은 `application`에 인터페이스를 두고 `infra`가 구현한다 (예: `IdentityVerificationClient`)
 - CI 원문은 저장하지 않는다. `CiHasher`(HMAC-SHA256) 결과만 저장·비교한다
