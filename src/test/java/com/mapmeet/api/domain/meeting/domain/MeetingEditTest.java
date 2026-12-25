@@ -14,6 +14,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.beans.BeanUtils;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -80,6 +82,22 @@ class MeetingEditTest {
 				change("카카오맵 링크", (draft) -> draft.kakaoMapUrl = "https://kko.to/abc"));
 	}
 
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(ints = { 3, 4 })
+	void 정원은_현재_인원과_같거나_많게_또는_제한_없음으로_바꿀_수_있다(Integer capacity) {
+		Meeting meeting = meetingWithApproved(3);
+
+		assertThat(meeting.canChangeCapacityTo(capacity)).isTrue();
+	}
+
+	@Test
+	void 정원을_현재_인원보다_적게_줄일_수_없다() {
+		Meeting meeting = meetingWithApproved(3);
+
+		assertThat(meeting.canChangeCapacityTo(2)).isFalse();
+	}
+
 	private static Arguments change(String item, Consumer<MeetingEditDraft> change) {
 		return Arguments.of(item, change);
 	}
@@ -94,6 +112,13 @@ class MeetingEditTest {
 		Category category = BeanUtils.instantiateClass(Category.class);
 		ReflectionTestUtils.setField(category, "id", id);
 		return category;
+	}
+
+	/** 승인 인원은 방장을 포함한다. 엔티티로는 올릴 수 없어(조건부 UPDATE) 직접 넣는다 */
+	private static Meeting meetingWithApproved(int approvedCount) {
+		Meeting meeting = meeting(MeetingStatus.RECRUITING);
+		ReflectionTestUtils.setField(meeting, "approvedCount", approvedCount);
+		return meeting;
 	}
 
 	private static Meeting meeting(MeetingStatus status) {

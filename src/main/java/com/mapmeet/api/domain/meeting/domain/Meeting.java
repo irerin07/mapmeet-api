@@ -194,6 +194,11 @@ public class Meeting extends BaseTimeEntity {
 		return !same;
 	}
 
+	/** 이미 승인한 사람을 내보낼 수 없으므로 현재 인원(방장 포함) 밑으로는 못 줄인다. null은 제한 없음 */
+	public boolean canChangeCapacityTo(Integer capacity) {
+		return capacity == null || capacity >= this.approvedCount;
+	}
+
 	public MeetingSchedule schedule() {
 		return new MeetingSchedule(this.meetAt, this.cancelDeadlineAt, this.checkinStartAt, this.checkinEndAt);
 	}
