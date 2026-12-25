@@ -259,7 +259,7 @@ erDiagram
 | 정원(방장 포함) 동시성 | `meeting.approved_count` | `UPDATE meeting SET approved_count = approved_count + 1 WHERE id = ? AND (capacity IS NULL OR approved_count < capacity)`. 영향 행이 0이면 정원 초과. 방장은 생성 시 HOST 참가 행과 함께 1로 시작 |
 | 신청 마감 = 취소 기한 | `meeting.cancel_deadline_at` | 마감이 지나면 신청을 거부하고, 스케줄러가 REQUESTED 상태를 REJECTED로 바꿈(`auto_rejected = TRUE`). 신청 마감은 모임 상태로 저장하지 않음: 마감 뒤에도 RECRUITING·FULL 그대로이고, 화면의 '신청 마감'과 모집 중 모임 조회는 `cancel_deadline_at > 지금`으로 판단(`Meeting.isApplicationClosed`) |
 | 늦은 취소 | `participation.late_cancel`, `penalty_event(LATE_CANCEL)` | 기한 뒤 취소하면 두 곳에 기록 |
-| 모임 수정 범위 | 스키마 제약 없음 | 승인 참가자가 있으면 서비스 계층에서 `description`, `capacity`(≥ `approved_count`)만 수정 허용 |
+| 모임 수정 범위 | 스키마 제약 없음 | 방장만, RECRUITING·FULL이면서 `meet_at > 지금`일 때만(`Meeting.isEditableAt`, 2026-12-25 사용자 결정). 승인 참가자가 없으면 모든 항목, 있으면 `description`, `capacity`(NULL 또는 ≥ `approved_count`)만 수정 허용. 승인 대기 신청은 그대로 두고, 바뀐 조건에 맞는지는 승인할 때 검사한다. 수정하면 `capacity`와 `approved_count`로 RECRUITING·FULL을 다시 정한다. 일정·장소·카테고리는 바꿀 때만 개설과 같은 검사를 한다. 승인이 끼어들어 `approved_count`를 옛 값으로 덮어쓰지 않도록 방장 회원 행 → 모임 행 순으로 잠근다(`MeetingRepository.findByIdForUpdate`) |
 | 체크인 가능 시간 | `checkin_start_at`, `checkin_end_at`, `ck_meeting_checkin_window` | 집합 시간을 포함해야 하고, 집합 시간과의 차이가 10분 단위여야 함 (DB가 거부) |
 | QR 30초 갱신 | 테이블 없음 | `HMAC(meeting_id, 30초 구간 번호)`로 서버가 무상태 검증 |
 | 위치 확인 | `participation.checkin_distance_m` | 좌표 원본 대신 거리만 남겨 위치정보 보관 부담을 줄임 |
