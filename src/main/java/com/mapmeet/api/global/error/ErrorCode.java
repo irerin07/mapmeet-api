@@ -56,7 +56,12 @@ public enum ErrorCode {
 	PARTICIPATION_CONDITION_NOT_MET(HttpStatus.FORBIDDEN, "모임의 성별·연령대 조건에 맞지 않아 참가할 수 없습니다."),
 	ALREADY_APPLIED(HttpStatus.CONFLICT, "이미 신청했거나 참가 중인 모임입니다."),
 	REAPPLY_REJECTED(HttpStatus.CONFLICT, "신청이 거절된 모임에는 다시 신청할 수 없습니다."),
-	REAPPLY_CANCEL_LIMIT(HttpStatus.CONFLICT, "참가를 3번 취소한 모임에는 다시 신청할 수 없습니다.");
+	REAPPLY_CANCEL_LIMIT(HttpStatus.CONFLICT, "참가를 3번 취소한 모임에는 다시 신청할 수 없습니다."),
+
+	// 참가 승인·거절
+	PARTICIPATION_NOT_FOUND(HttpStatus.NOT_FOUND, "참가 신청을 찾을 수 없습니다."),
+	PARTICIPATION_NOT_PENDING(HttpStatus.CONFLICT, "이미 처리했거나 취소된 신청입니다."),
+	APPLICANT_NOT_ELIGIBLE(HttpStatus.CONFLICT, "신청자가 지금 모임의 성별·연령대 조건에 맞지 않아 승인할 수 없습니다.");
 
 	private final HttpStatus status;
 
