@@ -2,6 +2,7 @@ package com.mapmeet.api.domain.meeting.domain;
 
 import java.time.LocalDateTime;
 import java.util.EnumSet;
+import java.util.Objects;
 import java.util.Set;
 
 import com.mapmeet.api.domain.category.domain.Category;
@@ -174,6 +175,71 @@ public class Meeting extends BaseTimeEntity {
 	/** 엔티티 없이 조회한 목록 행에도 같은 규칙을 쓴다 */
 	public static boolean isApplicationClosed(LocalDateTime cancelDeadlineAt, LocalDateTime now) {
 		return !now.isBefore(cancelDeadlineAt);
+	}
+
+	public boolean isHostedBy(Member member) {
+		return this.host.getId().equals(member.getId());
+	}
+
+	/** 집합 시각이 되면 종료 전이어도 고칠 수 없다. 지난 모임의 날짜를 미래로 바꿔 되살리거나, 이의 검토에 쓸 내용이 바뀌는 것을 막는다 */
+	public boolean isEditableAt(LocalDateTime now) {
+		boolean active = this.status == MeetingStatus.RECRUITING || this.status == MeetingStatus.FULL;
+
+		return active && now.isBefore(this.meetAt);
+	}
+
+	/** 방장 말고 승인된 사람이 있는지 (승인 인원은 방장을 포함한다) */
+	public boolean hasApprovedParticipants() {
+		return this.approvedCount > 1;
+	}
+
+	/** 승인된 참가자가 있으면 바꿀 수 없는 항목(설명·정원을 뺀 모두)이 하나라도 바뀌는지 */
+	public boolean isChangedBeyondDescriptionAndCapacity(MeetingEdit edit) {
+		boolean same = Objects.equals(this.place.getId(), edit.place().getId())
+				&& Objects.equals(this.category.getId(), edit.category().getId()) && this.title.equals(edit.title())
+				&& schedule().equals(edit.schedule()) && this.joinType == edit.joinType()
+				&& condition().equals(edit.condition()) && Objects.equals(this.kakaoMapUrl, edit.kakaoMapUrl());
+
+		return !same;
+	}
+
+	/** 이미 승인한 사람을 내보낼 수 없으므로 현재 인원(방장 포함) 밑으로는 못 줄인다. null은 제한 없음 */
+	public boolean canChangeCapacityTo(Integer capacity) {
+		return capacity == null || capacity >= this.approvedCount;
+	}
+
+	/**
+	 * 모든 항목을 새 값으로 바꾼다. 정원과 현재 인원으로 모집중·마감을 다시 정하므로, 승인이 끼어들지 못하게 모임 행을 잠그고 읽은 뒤 부른다. 고쳐도
+	 * 되는지는 부르는 쪽이 먼저 확인한다
+	 */
+	public void edit(MeetingEdit edit) {
+		this.place = edit.place();
+		this.category = edit.category();
+		this.title = edit.title();
+		this.description = edit.description();
+		this.meetAt = edit.schedule().meetAt();
+		this.cancelDeadlineAt = edit.schedule().cancelDeadlineAt();
+		this.checkinStartAt = edit.schedule().checkinStartAt();
+		this.checkinEndAt = edit.schedule().checkinEndAt();
+		this.capacity = edit.capacity();
+		this.joinType = edit.joinType();
+		this.genderCondition = edit.condition().genderCondition();
+		this.ageBands = edit.condition().ageBands();
+		this.kakaoMapUrl = edit.kakaoMapUrl();
+		this.status = isFull() ? MeetingStatus.FULL : MeetingStatus.RECRUITING;
+	}
+
+	/** 정원이 찼는지. 제한 없는 모임은 차지 않는다 */
+	private boolean isFull() {
+		return this.capacity != null && this.approvedCount >= this.capacity;
+	}
+
+	public MeetingSchedule schedule() {
+		return new MeetingSchedule(this.meetAt, this.cancelDeadlineAt, this.checkinStartAt, this.checkinEndAt);
+	}
+
+	private ParticipationCondition condition() {
+		return new ParticipationCondition(this.genderCondition, this.ageBands);
 	}
 
 }

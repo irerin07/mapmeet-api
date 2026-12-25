@@ -41,6 +41,7 @@ class MeetingDetailApiTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.data.meetingId").value(meeting.getId()))
 			.andExpect(jsonPath("$.data.title").value("테스트 모임"))
 			.andExpect(jsonPath("$.data.description").value("테스트 모임 설명"))
+			.andExpect(jsonPath("$.data.category.id").value(meeting.getCategory().getId()))
 			.andExpect(jsonPath("$.data.category.code").value("FOOD"))
 			.andExpect(jsonPath("$.data.category.name").value("맛집"))
 			.andExpect(jsonPath("$.data.place.placeId").value(place.getId()))
