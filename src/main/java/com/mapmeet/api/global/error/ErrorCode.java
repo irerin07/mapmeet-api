@@ -61,7 +61,8 @@ public enum ErrorCode {
 	// 참가 승인·거절
 	PARTICIPATION_NOT_FOUND(HttpStatus.NOT_FOUND, "참가 신청을 찾을 수 없습니다."),
 	PARTICIPATION_NOT_PENDING(HttpStatus.CONFLICT, "이미 처리했거나 취소된 신청입니다."),
-	APPLICANT_NOT_ELIGIBLE(HttpStatus.CONFLICT, "신청자가 지금 모임의 성별·연령대 조건에 맞지 않아 승인할 수 없습니다.");
+	APPLICANT_NOT_ELIGIBLE(HttpStatus.CONFLICT, "신청자가 지금 모임의 성별·연령대 조건에 맞지 않아 승인할 수 없습니다."),
+	APPLICANT_NOT_AVAILABLE(HttpStatus.CONFLICT, "지금은 승인할 수 없는 신청자입니다.");
 
 	private final HttpStatus status;
 

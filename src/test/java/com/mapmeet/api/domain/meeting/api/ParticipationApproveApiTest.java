@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
+
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
 import com.mapmeet.api.domain.meeting.domain.Participation;
@@ -129,6 +131,34 @@ class ParticipationApproveApiTest extends IntegrationTestSupport {
 		this.jdbcTemplate.update("update meeting set gender_condition = 'FEMALE' where id = ?", meeting.getId());
 
 		assertStaysPending(host, meeting, participation, 409, "APPLICANT_NOT_ELIGIBLE");
+	}
+
+	@Test
+	void 신청한_뒤_참가_제한에_걸리면_이유_없이_409_APPLICANT_NOT_AVAILABLE이고_제한이_풀리면_승인할_수_있다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Member applicant = fixtures.member();
+		Participation participation = fixtures.requested(meeting, applicant);
+		this.jdbcTemplate.update("update member set restricted_until = ? where id = ?", clock.now().plusMinutes(1),
+				applicant.getId());
+
+		assertStaysPending(host, meeting, participation, 409, "APPLICANT_NOT_AVAILABLE");
+		approve(host, meeting.getId(), participation.getId())
+			.andExpect(jsonPath("$.error.message").value("지금은 승인할 수 없는 신청자입니다."));
+
+		clock.advance(Duration.ofMinutes(1));
+		approve(host, meeting.getId(), participation.getId()).andExpect(status().isNoContent());
+	}
+
+	@Test
+	void 신청한_뒤_영구_정지된_회원도_409_APPLICANT_NOT_AVAILABLE() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Member applicant = fixtures.member();
+		Participation participation = fixtures.requested(meeting, applicant);
+		this.jdbcTemplate.update("update member set status = 'BANNED' where id = ?", applicant.getId());
+
+		assertStaysPending(host, meeting, participation, 409, "APPLICANT_NOT_AVAILABLE");
 	}
 
 	@Test

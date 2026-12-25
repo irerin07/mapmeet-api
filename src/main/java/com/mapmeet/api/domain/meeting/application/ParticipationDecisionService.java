@@ -37,8 +37,14 @@ public class ParticipationDecisionService {
 		LocalDateTime now = LocalDateTime.now(this.clock);
 		Participation participation = lockPending(memberId, meetingId, participationId, now);
 		Meeting meeting = participation.getMeeting();
+		Member applicant = participation.getMember();
 
-		if (!meeting.accepts(participation.getMember())) {
+		// 신청한 뒤 제재를 받은 회원이다. 제재 사실이 드러나지 않게 방장에게 이유는 알리지 않는다
+		if (applicant.isBanned() || applicant.isRestrictedAt(now)) {
+			throw new ApiException(ErrorCode.APPLICANT_NOT_AVAILABLE);
+		}
+
+		if (!meeting.accepts(applicant)) {
 			throw new ApiException(ErrorCode.APPLICANT_NOT_ELIGIBLE);
 		}
 
