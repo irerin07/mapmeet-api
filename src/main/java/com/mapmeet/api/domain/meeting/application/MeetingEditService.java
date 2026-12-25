@@ -4,12 +4,15 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 
 import com.mapmeet.api.domain.category.application.CategoryReader;
+import com.mapmeet.api.domain.category.domain.Category;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MeetingEdit;
+import com.mapmeet.api.domain.meeting.domain.MeetingSchedule;
 import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
 import com.mapmeet.api.domain.member.application.MemberLock;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.place.application.PlaceReader;
+import com.mapmeet.api.domain.place.domain.Place;
 import com.mapmeet.api.global.error.ApiException;
 import com.mapmeet.api.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -48,7 +51,7 @@ public class MeetingEditService {
 			throw new ApiException(ErrorCode.MEETING_NOT_EDITABLE);
 		}
 
-		MeetingEdit edit = toEdit(command);
+		MeetingEdit edit = toEdit(meeting, command);
 
 		if (meeting.hasApprovedParticipants() && meeting.isChangedBeyondDescriptionAndCapacity(edit)) {
 			throw new ApiException(ErrorCode.MEETING_HAS_PARTICIPANTS);
@@ -58,13 +61,49 @@ public class MeetingEditService {
 			throw new ApiException(ErrorCode.CAPACITY_BELOW_APPROVED);
 		}
 
+		if (!edit.condition()
+			.allows(member.getGender(), member.getBirthDate(), edit.schedule().meetAt().toLocalDate())) {
+			throw new ApiException(ErrorCode.HOST_NOT_ELIGIBLE);
+		}
+
+		if (!meeting.schedule().equals(edit.schedule())) {
+			checkNewSchedule(meeting, edit.schedule(), now);
+		}
+
 		meeting.edit(edit);
 	}
 
-	private MeetingEdit toEdit(MeetingEditCommand command) {
-		return new MeetingEdit(this.placeReader.getActive(command.placeId()),
-				this.categoryReader.getActive(command.categoryId()), command.title(), command.description(),
-				command.schedule(), command.capacity(), command.joinType(), command.condition(), command.kakaoMapUrl());
+	/** 바꾸지 않는 장소·카테고리는 그 사이 숨겨졌어도 그대로 둔다. 설명만 고치려는데 장소를 다시 고르라고 할 수는 없다 */
+	private MeetingEdit toEdit(Meeting meeting, MeetingEditCommand command) {
+		Place place = meeting.getPlace();
+		if (!place.getId().equals(command.placeId())) {
+			place = this.placeReader.getActive(command.placeId());
+		}
+
+		Category category = meeting.getCategory();
+		if (!category.getId().equals(command.categoryId())) {
+			category = this.categoryReader.getActive(command.categoryId());
+		}
+
+		return new MeetingEdit(place, category, command.title(), command.description(), command.schedule(),
+				command.capacity(), command.joinType(), command.condition(), command.kakaoMapUrl());
+	}
+
+	/** 바꾼 일정은 새로 여는 모임과 같은 기준으로 본다. 바꾸지 않았으면 신청 마감이 지난 뒤에도 다른 항목을 고칠 수 있다 */
+	private void checkNewSchedule(Meeting meeting, MeetingSchedule schedule, LocalDateTime now) {
+		if (schedule.isDeadlinePassedAt(now)) {
+			throw new ApiException(ErrorCode.APPLICATION_DEADLINE_PASSED);
+		}
+
+		if (schedule.isTooFarFrom(now.toLocalDate())) {
+			throw new ApiException(ErrorCode.MEET_AT_TOO_FAR);
+		}
+
+		// 집합 시각이 그대로면 이 모임 자신이 걸리므로 보지 않는다
+		if (!meeting.getMeetAt().equals(schedule.meetAt())
+				&& this.meetingRepository.existsActiveHostedMeetingAt(meeting.getHost().getId(), schedule.meetAt())) {
+			throw new ApiException(ErrorCode.HOST_SCHEDULE_CONFLICT);
+		}
 	}
 
 }

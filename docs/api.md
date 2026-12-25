@@ -427,6 +427,8 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 
 승인된 참가자가 없으면 모든 칸을 바꿀 수 있다. 승인된 참가자가 있으면(`approvedCount`가 2 이상) `description`과 `capacity`만 바꿀 수 있고, 나머지 칸은 지금 값과 같아야 한다. 정원은 `approvedCount`보다 적게 줄일 수 없다. 정원을 늘리거나 제한을 없애면 `FULL`이던 모임이 `RECRUITING`으로 돌아가고, `approvedCount`까지 줄이면 `FULL`이 된다.
 
+일시(집합 시각, 신청 마감, 체크인 시간)·장소·카테고리는 바꿀 때만 개설과 같은 검사를 받는다. 신청 마감이 지난 뒤에도 일시를 그대로 두면 다른 칸을 고칠 수 있다.
+
 승인 대기 중인 신청은 수정해도 그대로 남는다.
 
 응답 204 (본문 없음). 바뀐 모임은 모임 상세를 다시 불러온다.
@@ -439,8 +441,12 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 409 | `MEETING_NOT_EDITABLE` | 집합 시각이 됐거나, 종료·취소된 모임 | `message`를 보여 주고 수정 화면을 닫는다 |
 | 409 | `MEETING_HAS_PARTICIPANTS` | 승인된 참가자가 있는데 설명·정원이 아닌 칸을 바꿈 | 모임 상세를 다시 불러오고 설명·정원 칸만 열어 둔다 |
 | 409 | `CAPACITY_BELOW_APPROVED` | 정원을 현재 인원보다 적게 줄임 | 모임 상세를 다시 불러와 `approvedCount` 이상만 고르게 한다 |
-| 404 | `PLACE_NOT_FOUND` | 없는 장소이거나, 원본 데이터에서 사라져 숨긴 장소 | 장소를 다시 고르게 한다 |
-| 404 | `CATEGORY_NOT_FOUND` | 없거나 쓰지 않는 카테고리 | 카테고리 목록을 다시 불러온다 |
+| 404 | `PLACE_NOT_FOUND` | 바꾼 장소가 없거나, 원본 데이터에서 사라져 숨긴 장소 | 장소를 다시 고르게 한다 |
+| 404 | `CATEGORY_NOT_FOUND` | 바꾼 카테고리가 없거나 쓰지 않는 카테고리 | 카테고리 목록을 다시 불러온다 |
+| 400 | `APPLICATION_DEADLINE_PASSED` | 일시를 바꿨는데 새 신청 마감 시각이 이미 지남 | 집합 시각이나 신청 마감 시간을 다시 고르게 한다 |
+| 400 | `MEET_AT_TOO_FAR` | 바꾼 집합 날짜가 오늘에서 2개월 뒤 날짜를 넘음 | 날짜 선택을 2개월 뒤까지로 막는다 |
+| 400 | `HOST_NOT_ELIGIBLE` | 방장 본인이 성별·연령대 조건에 맞지 않음 (나이는 모임 날짜 기준 만 나이) | 방장 성별·나이에 맞는 조건만 고를 수 있게 한다 |
+| 409 | `HOST_SCHEDULE_CONFLICT` | 바꾼 집합 시각에 방장의 다른 모집중·마감 모임이 있음 | 집합 시각을 바꾸게 한다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
 ### `GET /api/me/meetings`

@@ -24,7 +24,9 @@ import com.mapmeet.api.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
@@ -32,6 +34,9 @@ import org.springframework.test.web.servlet.ResultActions;
  * 개설과 같은 요청이라 MeetingCreateRequestTest, 수정 규칙의 경계값은 MeetingEditTest가 맡는다.
  */
 class MeetingEditApiTest extends IntegrationTestSupport {
+
+	@Autowired
+	JdbcTemplate jdbcTemplate;
 
 	@Test
 	void 승인된_참가자가_없으면_모든_항목을_수정하고_승인_대기_신청은_그대로_둔다() throws Exception {
@@ -168,6 +173,97 @@ class MeetingEditApiTest extends IntegrationTestSupport {
 
 		edit(host, meeting.getId(), body).andExpect(status().isConflict())
 			.andExpect(jsonPath("$.error.code").value("CAPACITY_BELOW_APPROVED"));
+	}
+
+	@Test
+	void 바꾼_일정의_신청_마감이_이미_지났으면_400_APPLICATION_DEADLINE_PASSED() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Map<String, Object> body = bodyOf(meeting);
+		body.put("meetAt", clock.now().plusHours(2).toString());
+
+		edit(host, meeting.getId(), body).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("APPLICATION_DEADLINE_PASSED"));
+	}
+
+	@Test
+	void 집합_날짜를_2개월_뒤_날짜보다_늦게_바꾸면_400_MEET_AT_TOO_FAR() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Map<String, Object> body = bodyOf(meeting);
+		body.put("meetAt", "2027-03-05T19:00:00");
+
+		edit(host, meeting.getId(), body).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("MEET_AT_TOO_FAR"));
+	}
+
+	@Test
+	void 방장이_바꾼_참가_조건에_맞지_않으면_400_HOST_NOT_ELIGIBLE() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Map<String, Object> body = bodyOf(meeting);
+		body.put("genderCondition", "FEMALE");
+
+		edit(host, meeting.getId(), body).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("HOST_NOT_ELIGIBLE"));
+	}
+
+	@Test
+	void 내_다른_모임과_같은_집합_시각으로_바꾸면_409_HOST_SCHEDULE_CONFLICT() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		LocalDateTime otherMeetAt = meeting.getMeetAt().plusDays(1);
+		fixtures.meeting(host,
+				(m) -> m.meetAt(otherMeetAt)
+					.cancelDeadlineAt(otherMeetAt.minusHours(2))
+					.checkinStartAt(otherMeetAt.minusMinutes(20))
+					.checkinEndAt(otherMeetAt.plusMinutes(40)));
+		Map<String, Object> body = bodyOf(meeting);
+		body.put("meetAt", otherMeetAt.toString());
+
+		edit(host, meeting.getId(), body).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("HOST_SCHEDULE_CONFLICT"));
+	}
+
+	@Test
+	void 없는_장소로_바꾸면_404_PLACE_NOT_FOUND() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Map<String, Object> body = bodyOf(meeting);
+		body.put("placeId", meeting.getPlace().getId() + 1000);
+
+		edit(host, meeting.getId(), body).andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("PLACE_NOT_FOUND"));
+	}
+
+	@Test
+	void 없는_카테고리로_바꾸면_404_CATEGORY_NOT_FOUND() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Map<String, Object> body = bodyOf(meeting);
+		body.put("categoryId", 99999);
+
+		edit(host, meeting.getId(), body).andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("CATEGORY_NOT_FOUND"));
+	}
+
+	@Test
+	void 신청_마감이_지나고_장소와_카테고리가_숨겨졌어도_바꾸지_않으면_설명을_수정할_수_있다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		clock.set(meeting.getCancelDeadlineAt().plusMinutes(1));
+		this.jdbcTemplate.update("update place set active = false where id = ?", meeting.getPlace().getId());
+		this.jdbcTemplate.update("update category set active = false where id = ?", meeting.getCategory().getId());
+
+		try {
+			edit(host, meeting.getId(), withDescription(meeting, "2층에서 만나요")).andExpect(status().isNoContent());
+		}
+		finally {
+			// 카테고리는 Flyway가 넣은 데이터라 테스트 뒤에 지워지지 않는다
+			this.jdbcTemplate.update("update category set active = true where id = ?", meeting.getCategory().getId());
+		}
+
+		assertThat(fixtures.find(Meeting.class, meeting.getId()).getDescription()).isEqualTo("2층에서 만나요");
 	}
 
 	private ResultActions edit(Member member, long meetingId, Map<String, Object> body) throws Exception {
