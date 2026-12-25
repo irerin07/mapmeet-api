@@ -21,6 +21,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `GET /api/meetings/{meetingId}` | 모임 상세 | 필요 |
 | `PUT /api/meetings/{meetingId}` | 모임 수정 (방장만) | 필요 |
 | `POST /api/meetings/{meetingId}/participations` | 참가 신청 | 필요 |
+| `GET /api/meetings/{meetingId}/applicants` | 승인을 기다리는 신청자 목록 (방장만) | 필요 |
 | `POST /api/meetings/{meetingId}/participations/{participationId}/approve` | 참가 승인 (방장만) | 필요 |
 | `POST /api/meetings/{meetingId}/participations/{participationId}/reject` | 참가 거절 (방장만) | 필요 |
 | `GET /api/me/meetings` | 내 모임 (개설하거나 참가한 모든 모임) | 필요 |
@@ -479,6 +480,44 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 409 | `MEETING_FULL` | 정원이 참 (승인제 모임도 정원이 차면 신청을 받지 않는다) | 신청 버튼을 '마감'으로 바꾼다 |
 | 403 | `PARTICIPATION_CONDITION_NOT_MET` | 성별·연령대 조건에 맞지 않음 (나이는 모임 날짜 기준 만 나이) | `message`를 보여 준다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
+
+### `GET /api/meetings/{meetingId}/applicants`
+
+방장이 승인·거절을 정할 신청자 목록을 본다. 승인을 기다리는 신청만, 먼저 신청한 순으로 준다. 이미 승인·거절했거나 신청자가 취소한 신청은 나오지 않는다.
+
+| 쿼리 파라미터 | 타입 | 설명 |
+|---|---|---|
+| `page`, `size` | number | 선택. 공통 페이징 규칙 (1부터, 기본 20, 최대 100) |
+
+응답 200:
+
+```json
+{
+  "data": [
+    {
+      "participationId": 51,
+      "memberId": 9,
+      "nickname": "산책좋아",
+      "admin": false,
+      "profileImageUrl": null,
+      "bio": "주말마다 걷습니다",
+      "requestedAt": "2027-01-04T10:00:00"
+    }
+  ],
+  "page": {"number": 1, "size": 20, "hasNext": false}
+}
+```
+
+- `participationId`: 승인·거절 API에 넣는 값
+- `admin`: `true`면 닉네임 옆에 운영자 배지를 단다
+- `profileImageUrl`, `bio`: 정하지 않았으면 `null`
+- 승인·거절하면 그 신청이 목록에서 빠져 뒤의 신청이 앞 페이지로 당겨진다. 처리한 뒤에는 1페이지부터 다시 불러온다
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
+| 403 | `NOT_MEETING_HOST` | 방장이 아님 | 신청자 목록을 방장에게만 보여 준다 |
+| 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
 
 ### `POST /api/meetings/{meetingId}/participations/{participationId}/approve`
 

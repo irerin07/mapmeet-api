@@ -10,7 +10,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface ParticipationRepository extends JpaRepository<Participation, Long>, MyMeetingRepository {
+public interface ParticipationRepository
+		extends JpaRepository<Participation, Long>, MyMeetingRepository, ApplicantRepository {
 
 	/** 다른 모임의 신청 ID를 이 모임 주소로 보내면 없는 신청으로 본다 */
 	Optional<Participation> findByIdAndMeetingId(long id, long meetingId);

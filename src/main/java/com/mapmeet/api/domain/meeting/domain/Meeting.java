@@ -178,7 +178,11 @@ public class Meeting extends BaseTimeEntity {
 	}
 
 	public boolean isHostedBy(Member member) {
-		return this.host.getId().equals(member.getId());
+		return isHostedBy(member.getId());
+	}
+
+	public boolean isHostedBy(long memberId) {
+		return this.host.getId() == memberId;
 	}
 
 	/** 참가 조건(성별, 모임 날짜 기준 만 나이)에 맞는 회원인지. 신청할 때와 승인할 때 모두 지금 조건으로 본다 */
