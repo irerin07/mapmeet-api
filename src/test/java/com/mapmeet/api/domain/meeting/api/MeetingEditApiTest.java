@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -223,6 +224,32 @@ class MeetingEditApiTest extends IntegrationTestSupport {
 
 		edit(host, meeting.getId(), body).andExpect(status().isConflict())
 			.andExpect(jsonPath("$.error.code").value("HOST_SCHEDULE_CONFLICT"));
+	}
+
+	@Test
+	void 집합_시각은_그대로_두고_신청_마감과_체크인만_바꿀_수_있다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Map<String, Object> body = bodyOf(meeting);
+		body.put("deadlineHoursBefore", 5);
+		body.put("checkinEndMinutesAfter", 60);
+
+		edit(host, meeting.getId(), body).andExpect(status().isNoContent());
+
+		Meeting edited = fixtures.find(Meeting.class, meeting.getId());
+		assertThat(edited.getCancelDeadlineAt()).isEqualTo(meeting.getMeetAt().minusHours(5));
+		assertThat(edited.getCheckinEndAt()).isEqualTo(meeting.getMeetAt().plusMinutes(60));
+	}
+
+	@Test
+	void 방장_연령대는_바꾼_모임_날짜의_만_나이로_판정한다() throws Exception {
+		Member host = fixtures.member((m) -> m.birthDate(LocalDate.of(1997, 1, 9)));
+		Meeting meeting = fixtures.meeting(host, (m) -> m.ageBands(Set.of(AgeBand.TWENTIES)));
+		Map<String, Object> body = bodyOf(meeting);
+		body.put("meetAt", "2027-01-10T19:00:00");
+
+		edit(host, meeting.getId(), body).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("HOST_NOT_ELIGIBLE"));
 	}
 
 	@Test

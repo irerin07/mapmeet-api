@@ -385,7 +385,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
     "meetingId": 31,
     "title": "저녁 모임",
     "description": "같이 저녁 먹어요",
-    "category": {"code": "FOOD", "name": "맛집"},
+    "category": {"id": 1, "code": "FOOD", "name": "맛집"},
     "place": {"placeId": 12, "name": "을지로 골뱅이", "roadAddress": "서울특별시 중구 세종대로 110", "latitude": 37.5665, "longitude": 126.978},
     "host": {"memberId": 7, "nickname": "골뱅이러버", "admin": false},
     "meetAt": "2027-01-10T19:00:00",
@@ -423,7 +423,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 
 요청 본문은 `POST /api/meetings`와 같은 칸, 같은 규칙이다(`Idempotency-Key` 헤더는 필요 없다). **바꾸지 않는 칸도 지금 값으로 모두 보낸다.** `capacity`를 빼거나 `null`로 보내면 정원 제한 없음으로 바뀐다.
 
-`deadlineHoursBefore`, `checkinStartMinutesBefore`, `checkinEndMinutesAfter`의 지금 값은 모임 상세의 `meetAt`과 `cancelDeadlineAt`, `checkinStartAt`, `checkinEndAt`의 차이로 구한다. `categoryId`는 `GET /api/categories`에서 상세의 `category.code`와 같은 것의 `id`를 쓴다.
+`deadlineHoursBefore`, `checkinStartMinutesBefore`, `checkinEndMinutesAfter`의 지금 값은 모임 상세의 `meetAt`과 `cancelDeadlineAt`, `checkinStartAt`, `checkinEndAt`의 차이로 구한다. `placeId`와 `categoryId`는 상세의 `place.placeId`와 `category.id`다.
 
 승인된 참가자가 없으면 모든 칸을 바꿀 수 있다. 승인된 참가자가 있으면(`approvedCount`가 2 이상) `description`과 `capacity`만 바꿀 수 있고, 나머지 칸은 지금 값과 같아야 한다. 정원은 `approvedCount`보다 적게 줄일 수 없다. 정원을 늘리거나 제한을 없애면 `FULL`이던 모임이 `RECRUITING`으로 돌아가고, `approvedCount`까지 줄이면 `FULL`이 된다.
 
