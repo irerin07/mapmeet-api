@@ -199,6 +199,32 @@ public class Meeting extends BaseTimeEntity {
 		return capacity == null || capacity >= this.approvedCount;
 	}
 
+	/**
+	 * 모든 항목을 새 값으로 바꾼다. 정원과 현재 인원으로 모집중·마감을 다시 정하므로, 승인이 끼어들지 못하게 모임 행을 잠그고 읽은 뒤 부른다. 고쳐도
+	 * 되는지는 부르는 쪽이 먼저 확인한다
+	 */
+	public void edit(MeetingEdit edit) {
+		this.place = edit.place();
+		this.category = edit.category();
+		this.title = edit.title();
+		this.description = edit.description();
+		this.meetAt = edit.schedule().meetAt();
+		this.cancelDeadlineAt = edit.schedule().cancelDeadlineAt();
+		this.checkinStartAt = edit.schedule().checkinStartAt();
+		this.checkinEndAt = edit.schedule().checkinEndAt();
+		this.capacity = edit.capacity();
+		this.joinType = edit.joinType();
+		this.genderCondition = edit.condition().genderCondition();
+		this.ageBands = edit.condition().ageBands();
+		this.kakaoMapUrl = edit.kakaoMapUrl();
+		this.status = isFull() ? MeetingStatus.FULL : MeetingStatus.RECRUITING;
+	}
+
+	/** 정원이 찼는지. 제한 없는 모임은 차지 않는다 */
+	private boolean isFull() {
+		return this.capacity != null && this.approvedCount >= this.capacity;
+	}
+
 	public MeetingSchedule schedule() {
 		return new MeetingSchedule(this.meetAt, this.cancelDeadlineAt, this.checkinStartAt, this.checkinEndAt);
 	}

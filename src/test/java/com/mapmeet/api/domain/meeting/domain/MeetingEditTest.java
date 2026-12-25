@@ -12,6 +12,7 @@ import com.mapmeet.api.domain.place.domain.Place;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
@@ -96,6 +97,58 @@ class MeetingEditTest {
 		Meeting meeting = meetingWithApproved(3);
 
 		assertThat(meeting.canChangeCapacityTo(2)).isFalse();
+	}
+
+	@Test
+	void 수정하면_모든_항목이_새_값이_된다() {
+		Meeting meeting = meeting(MeetingStatus.RECRUITING);
+		MeetingEditDraft draft = new MeetingEditDraft(meeting);
+		draft.place = place(2L);
+		draft.category = category(2L);
+		draft.title = "점심 모임";
+		draft.description = "2층에서 만나요";
+		draft.meetAt = MEET_AT.plusDays(1);
+		draft.deadlineHoursBefore = 3;
+		draft.checkinStartMinutesBefore = 30;
+		draft.checkinEndMinutesAfter = 10;
+		draft.capacity = 6;
+		draft.joinType = JoinType.INSTANT;
+		draft.genderCondition = GenderCondition.MALE;
+		draft.ageBands = Set.of(AgeBand.THIRTIES);
+		draft.kakaoMapUrl = "https://kko.to/abc";
+		MeetingEdit edit = draft.build();
+
+		meeting.edit(edit);
+
+		assertThat(meeting.isChangedBeyondDescriptionAndCapacity(edit)).isFalse();
+		assertThat(meeting.getDescription()).isEqualTo("2층에서 만나요");
+		assertThat(meeting.getCapacity()).isEqualTo(6);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "3, FULL", "4, RECRUITING", ", RECRUITING" })
+	void 마감된_모임의_정원을_늘리거나_제한을_없애면_다시_모집중이_된다(Integer capacity, MeetingStatus expected) {
+		Meeting meeting = meetingWithApproved(3);
+		ReflectionTestUtils.setField(meeting, "status", MeetingStatus.FULL);
+
+		meeting.edit(withCapacity(meeting, capacity));
+
+		assertThat(meeting.getStatus()).isEqualTo(expected);
+	}
+
+	@Test
+	void 모집중인_모임의_정원을_현재_인원까지_줄이면_마감된다() {
+		Meeting meeting = meetingWithApproved(3);
+
+		meeting.edit(withCapacity(meeting, 3));
+
+		assertThat(meeting.getStatus()).isEqualTo(MeetingStatus.FULL);
+	}
+
+	private static MeetingEdit withCapacity(Meeting meeting, Integer capacity) {
+		MeetingEditDraft draft = new MeetingEditDraft(meeting);
+		draft.capacity = capacity;
+		return draft.build();
 	}
 
 	private static Arguments change(String item, Consumer<MeetingEditDraft> change) {
