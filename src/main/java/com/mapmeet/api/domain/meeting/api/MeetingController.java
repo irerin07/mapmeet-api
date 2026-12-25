@@ -5,6 +5,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 import com.mapmeet.api.domain.meeting.application.MeetingCreateService;
+import com.mapmeet.api.domain.meeting.application.MeetingEditService;
 import com.mapmeet.api.domain.meeting.application.MeetingQueryService;
 import com.mapmeet.api.global.error.ApiException;
 import com.mapmeet.api.global.error.ErrorCode;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -37,6 +39,8 @@ public class MeetingController {
 		.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
 
 	private final MeetingCreateService meetingCreateService;
+
+	private final MeetingEditService meetingEditService;
 
 	private final MeetingQueryService meetingQueryService;
 
@@ -67,6 +71,14 @@ public class MeetingController {
 	@GetMapping("/api/meetings/{meetingId}")
 	public ApiResponse<MeetingDetailResponse> detail(@PathVariable long meetingId) {
 		return ApiResponse.of(MeetingDetailResponse.from(this.meetingQueryService.getDetail(meetingId)));
+	}
+
+	/** 모임 수정. 방장이 바꾸지 않는 항목까지 모두 보낸다 (정원의 null이 '제한 없음'이라 일부만 보내면 구분할 수 없다) */
+	@PutMapping("/api/meetings/{meetingId}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void edit(@AuthenticationPrincipal Long memberId, @PathVariable long meetingId,
+			@Valid @RequestBody MeetingCreateRequest request) {
+		this.meetingEditService.edit(request.toEditCommand(memberId, meetingId));
 	}
 
 	/** 화면이 개설 화면마다 만드는 UUID(하이픈 포함 36자). 대소문자만 다른 키는 같은 키로 보도록 소문자로 맞춘다 */

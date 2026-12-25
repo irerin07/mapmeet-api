@@ -4,9 +4,11 @@ import java.time.LocalDateTime;
 import java.util.Set;
 
 import com.mapmeet.api.domain.meeting.application.MeetingCreateCommand;
+import com.mapmeet.api.domain.meeting.application.MeetingEditCommand;
 import com.mapmeet.api.domain.meeting.domain.AgeBand;
 import com.mapmeet.api.domain.meeting.domain.GenderCondition;
 import com.mapmeet.api.domain.meeting.domain.JoinType;
+import com.mapmeet.api.domain.meeting.domain.MeetingSchedule;
 import com.mapmeet.api.domain.meeting.domain.ParticipationCondition;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -15,7 +17,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** 모임 개설 요청 */
+/** 모임 개설 요청. 수정도 같은 칸을 같은 규칙으로 모두 받으므로 함께 쓴다 */
 public record MeetingCreateRequest(@NotNull Long placeId, @NotNull Long categoryId,
 		@NotBlank @Size(max = 30, message = "제목은 30자까지 입력해 주세요.") String title,
 		@NotBlank @Size(max = 2000, message = "설명은 2000자까지 입력해 주세요.") String description,
@@ -40,6 +42,15 @@ public record MeetingCreateRequest(@NotNull Long placeId, @NotNull Long category
 				new ParticipationCondition(this.genderCondition, this.ageBands == null ? Set.of() : this.ageBands),
 				this.deadlineHoursBefore, this.checkinStartMinutesBefore, this.checkinEndMinutesAfter, this.kakaoMapUrl,
 				createRequestKey);
+	}
+
+	MeetingEditCommand toEditCommand(long memberId, long meetingId) {
+		return new MeetingEditCommand(memberId, meetingId, this.placeId, this.categoryId, this.title, this.description,
+				MeetingSchedule.of(this.meetAt, this.deadlineHoursBefore, this.checkinStartMinutesBefore,
+						this.checkinEndMinutesAfter),
+				this.capacity, this.joinType,
+				new ParticipationCondition(this.genderCondition, this.ageBands == null ? Set.of() : this.ageBands),
+				this.kakaoMapUrl);
 	}
 
 	private static final String CAPACITY_MESSAGE = "정원은 방장을 포함해 2~999명으로 정하거나 비워 두세요(제한 없음).";

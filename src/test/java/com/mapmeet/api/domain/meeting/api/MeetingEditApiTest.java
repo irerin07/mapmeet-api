@@ -1,0 +1,164 @@
+package com.mapmeet.api.domain.meeting.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import com.mapmeet.api.domain.meeting.domain.AgeBand;
+import com.mapmeet.api.domain.meeting.domain.GenderCondition;
+import com.mapmeet.api.domain.meeting.domain.JoinType;
+import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.Participation;
+import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
+import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.domain.place.domain.Place;
+import com.mapmeet.api.support.IntegrationTestSupport;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * 모임 수정 API. 기준 시각은 TestClock 기본값 2027-01-04 10:00, 픽스처 모임은 이틀 뒤 19:00 집합. 입력 형식의 경계값은
+ * 개설과 같은 요청이라 MeetingCreateRequestTest, 수정 규칙의 경계값은 MeetingEditTest가 맡는다.
+ */
+class MeetingEditApiTest extends IntegrationTestSupport {
+
+	@Test
+	void 승인된_참가자가_없으면_모든_항목을_수정하고_승인_대기_신청은_그대로_둔다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Participation requested = fixtures.requested(meeting, fixtures.member());
+		Place newPlace = fixtures.place();
+		LocalDateTime newMeetAt = LocalDateTime.of(2027, 1, 10, 12, 0);
+		Map<String, Object> body = bodyOf(meeting);
+		body.put("placeId", newPlace.getId());
+		body.put("categoryId", fixtures.category("TALK").getId());
+		body.put("title", "점심 모임");
+		body.put("description", "2층에서 만나요");
+		body.put("meetAt", newMeetAt.toString());
+		body.put("capacity", null);
+		body.put("joinType", "INSTANT");
+		body.put("genderCondition", "MALE");
+		body.put("ageBands", List.of("THIRTIES"));
+		body.put("deadlineHoursBefore", 3);
+		body.put("checkinStartMinutesBefore", 30);
+		body.put("checkinEndMinutesAfter", 10);
+		body.put("kakaoMapUrl", "https://kko.to/abc");
+
+		edit(host, meeting.getId(), body).andExpect(status().isNoContent());
+
+		Meeting edited = fixtures.find(Meeting.class, meeting.getId());
+		assertThat(edited.getPlace().getId()).isEqualTo(newPlace.getId());
+		assertThat(edited.getCategory().getId()).isEqualTo(fixtures.category("TALK").getId());
+		assertThat(edited.getTitle()).isEqualTo("점심 모임");
+		assertThat(edited.getDescription()).isEqualTo("2층에서 만나요");
+		assertThat(edited.getMeetAt()).isEqualTo(newMeetAt);
+		assertThat(edited.getCapacity()).isNull();
+		assertThat(edited.getJoinType()).isEqualTo(JoinType.INSTANT);
+		assertThat(edited.getGenderCondition()).isEqualTo(GenderCondition.MALE);
+		assertThat(edited.getAgeBands()).isEqualTo(Set.of(AgeBand.THIRTIES));
+		assertThat(edited.getCancelDeadlineAt()).isEqualTo(newMeetAt.minusHours(3));
+		assertThat(edited.getCheckinStartAt()).isEqualTo(newMeetAt.minusMinutes(30));
+		assertThat(edited.getCheckinEndAt()).isEqualTo(newMeetAt.plusMinutes(10));
+		assertThat(edited.getKakaoMapUrl()).isEqualTo("https://kko.to/abc");
+		assertThat(fixtures.find(Participation.class, requested.getId()).getStatus())
+			.isEqualTo(ParticipationStatus.REQUESTED);
+	}
+
+	@Test
+	void 로그인하지_않으면_401() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+
+		this.mockMvc
+			.perform(put("/api/meetings/{meetingId}", meeting.getId()).contentType(MediaType.APPLICATION_JSON)
+				.content(json(bodyOf(meeting))))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+	}
+
+	@Test
+	void 입력값_오류는_400_VALIDATION_FAILED() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Map<String, Object> body = bodyOf(meeting);
+		body.put("title", "");
+
+		edit(host, meeting.getId(), body).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+			.andExpect(jsonPath("$.error.fieldErrors[0].field").value("title"));
+	}
+
+	@Test
+	void 방장이_아니면_403_NOT_MEETING_HOST() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+
+		edit(fixtures.member(), meeting.getId(), withDescription(meeting, "남이 고친 설명")).andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("NOT_MEETING_HOST"));
+		assertThat(fixtures.find(Meeting.class, meeting.getId()).getDescription()).isEqualTo("테스트 모임 설명");
+	}
+
+	@Test
+	void 없는_모임이면_404_MEETING_NOT_FOUND() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+
+		edit(host, meeting.getId() + 1000, bodyOf(meeting)).andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("MEETING_NOT_FOUND"));
+	}
+
+	@Test
+	void 집합_시각이_된_모임이면_409_MEETING_NOT_EDITABLE() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		clock.set(meeting.getMeetAt());
+
+		edit(host, meeting.getId(), withDescription(meeting, "늦은 설명")).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("MEETING_NOT_EDITABLE"));
+		assertThat(fixtures.find(Meeting.class, meeting.getId()).getDescription()).isEqualTo("테스트 모임 설명");
+	}
+
+	private ResultActions edit(Member member, long meetingId, Map<String, Object> body) throws Exception {
+		return this.mockMvc.perform(put("/api/meetings/{meetingId}", meetingId).with(auth.as(member))
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(json(body)));
+	}
+
+	private static Map<String, Object> withDescription(Meeting meeting, String description) {
+		Map<String, Object> body = bodyOf(meeting);
+		body.put("description", description);
+		return body;
+	}
+
+	/** 지금 모임과 똑같은 요청 본문 (픽스처 기본 시각 간격). 테스트마다 필요한 칸만 바꾼다 */
+	private static Map<String, Object> bodyOf(Meeting meeting) {
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("placeId", meeting.getPlace().getId());
+		body.put("categoryId", meeting.getCategory().getId());
+		body.put("title", meeting.getTitle());
+		body.put("description", meeting.getDescription());
+		body.put("meetAt", meeting.getMeetAt().toString());
+		body.put("capacity", meeting.getCapacity());
+		body.put("joinType", meeting.getJoinType().name());
+		body.put("genderCondition", meeting.getGenderCondition().name());
+		body.put("ageBands", meeting.getAgeBands().stream().map(AgeBand::name).toList());
+		body.put("deadlineHoursBefore", 2);
+		body.put("checkinStartMinutesBefore", 20);
+		body.put("checkinEndMinutesAfter", 40);
+		body.put("kakaoMapUrl", meeting.getKakaoMapUrl());
+		return body;
+	}
+
+	private static String json(Map<String, Object> body) {
+		return JsonMapper.shared().writeValueAsString(body);
+	}
+
+}

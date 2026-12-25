@@ -19,6 +19,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `POST /api/meetings` | 모임 개설 | 필요 |
 | `GET /api/meetings` | 전체 모임 목록 (지도 대신 보는 목록) | 필요 |
 | `GET /api/meetings/{meetingId}` | 모임 상세 | 필요 |
+| `PUT /api/meetings/{meetingId}` | 모임 수정 (방장만) | 필요 |
 | `GET /api/me/meetings` | 내 모임 (개설하거나 참가한 모든 모임) | 필요 |
 | `GET /api/me/meetings/past` | 지난 모임 (내 모임 중 완료·취소된 모임) | 필요 |
 | `GET /api/map/places` | 지도 핀 (확대한 지도의 장소별 모임 수) | 필요 |
@@ -415,6 +416,28 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 |---|---|---|---|
 | 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아가고 목록을 다시 불러온다 |
 | 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
+
+### `PUT /api/meetings/{meetingId}`
+
+방장이 모임을 고친다. 집합 시각 전까지만 할 수 있다.
+
+요청 본문은 `POST /api/meetings`와 같은 칸, 같은 규칙이다(`Idempotency-Key` 헤더는 필요 없다). **바꾸지 않는 칸도 지금 값으로 모두 보낸다.** `capacity`를 빼거나 `null`로 보내면 정원 제한 없음으로 바뀐다.
+
+`deadlineHoursBefore`, `checkinStartMinutesBefore`, `checkinEndMinutesAfter`의 지금 값은 모임 상세의 `meetAt`과 `cancelDeadlineAt`, `checkinStartAt`, `checkinEndAt`의 차이로 구한다. `categoryId`는 `GET /api/categories`에서 상세의 `category.code`와 같은 것의 `id`를 쓴다.
+
+승인 대기 중인 신청은 수정해도 그대로 남는다.
+
+응답 204 (본문 없음). 바뀐 모임은 모임 상세를 다시 불러온다.
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 401 | `UNAUTHORIZED` | 로그인하지 않았거나, 탈퇴한 회원의 남은 토큰 | 로그인 화면으로 |
+| 403 | `NOT_MEETING_HOST` | 방장이 아님 | 수정 버튼을 방장에게만 보여 준다 |
+| 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
+| 409 | `MEETING_NOT_EDITABLE` | 집합 시각이 됐거나, 종료·취소된 모임 | `message`를 보여 주고 수정 화면을 닫는다 |
+| 404 | `PLACE_NOT_FOUND` | 없는 장소이거나, 원본 데이터에서 사라져 숨긴 장소 | 장소를 다시 고르게 한다 |
+| 404 | `CATEGORY_NOT_FOUND` | 없거나 쓰지 않는 카테고리 | 카테고리 목록을 다시 불러온다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 회원의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
 ### `GET /api/me/meetings`
 
