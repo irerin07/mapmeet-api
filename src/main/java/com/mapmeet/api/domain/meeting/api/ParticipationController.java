@@ -37,4 +37,12 @@ public class ParticipationController {
 		this.participationDecisionService.approve(memberId, meetingId, participationId);
 	}
 
+	/** 방장이 승인 대기 신청을 거절한다 */
+	@PostMapping("/api/meetings/{meetingId}/participations/{participationId}/reject")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void reject(@AuthenticationPrincipal Long memberId, @PathVariable long meetingId,
+			@PathVariable long participationId) {
+		this.participationDecisionService.reject(memberId, meetingId, participationId);
+	}
+
 }

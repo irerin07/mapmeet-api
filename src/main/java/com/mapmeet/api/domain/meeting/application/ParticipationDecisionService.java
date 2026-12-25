@@ -16,7 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 방장의 참가 승인. 참가 방식이 바로 입장으로 바뀐 모임에 남은 승인 대기 신청도 다룬다 */
+/** 방장의 참가 승인과 거절.참가 방식이 바로 입장으로 바뀐 모임에 남은 승인 대기 신청도 다룬다 */
 @Service
 @RequiredArgsConstructor
 public class ParticipationDecisionService {
@@ -45,6 +45,14 @@ public class ParticipationDecisionService {
 		}
 
 		participation.approve(now);
+	}
+
+	/** 거절된 회원은 이 모임에 다시 신청할 수 없다 */
+	@Transactional
+	public void reject(long memberId, long meetingId, long participationId) {
+		LocalDateTime now = LocalDateTime.now(this.clock);
+
+		lockPending(memberId, meetingId, participationId, now).reject(now);
 	}
 
 	/**
