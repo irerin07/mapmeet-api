@@ -20,6 +20,10 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `GET /api/meetings` | 전체 모임 목록 (지도 대신 보는 목록) | 필요 |
 | `GET /api/meetings/{meetingId}` | 모임 상세 | 필요 |
 | `PUT /api/meetings/{meetingId}` | 모임 수정 (방장만) | 필요 |
+| `POST /api/meetings/{meetingId}/participations` | 참가 신청 | 필요 |
+| `GET /api/meetings/{meetingId}/applicants` | 승인을 기다리는 신청자 목록 (방장만) | 필요 |
+| `POST /api/meetings/{meetingId}/participations/{participationId}/approve` | 참가 승인 (방장만) | 필요 |
+| `POST /api/meetings/{meetingId}/participations/{participationId}/reject` | 참가 거절 (방장만) | 필요 |
 | `GET /api/me/meetings` | 내 모임 (개설하거나 참가한 모든 모임) | 필요 |
 | `GET /api/me/meetings/past` | 지난 모임 (내 모임 중 완료·취소된 모임) | 필요 |
 | `GET /api/map/places` | 지도 핀 (확대한 지도의 장소별 모임 수) | 필요 |
@@ -447,7 +451,113 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 400 | `MEET_AT_TOO_FAR` | 바꾼 집합 날짜가 오늘에서 2개월 뒤 날짜를 넘음 | 날짜 선택을 2개월 뒤까지로 막는다 |
 | 400 | `HOST_NOT_ELIGIBLE` | 방장 본인이 성별·연령대 조건에 맞지 않음 (나이는 모임 날짜 기준 만 나이) | 방장 성별·나이에 맞는 조건만 고를 수 있게 한다 |
 | 409 | `HOST_SCHEDULE_CONFLICT` | 바꾼 집합 시각에 방장의 다른 모집중·마감 모임이 있음 | 집합 시각을 바꾸게 한다 |
-| 409 | `REQUEST_IN_PROGRESS` | 같은 회원의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
+
+### `POST /api/meetings/{meetingId}/participations`
+
+모임에 참가를 신청한다. 요청 본문은 없다.
+
+모임의 `joinType`이 `APPROVAL`이면 승인 대기(`REQUESTED`)로 남고 방장이 승인해야 참가가 확정된다. 승인 대기는 정원에 세지 않는다. `INSTANT`면 바로 참가(`APPROVED`)가 확정되고 `approvedCount`가 1 늘어난다. 어느 쪽인지는 응답의 `status`로 판단한다 (화면을 연 뒤 방장이 참가 방식을 바꿨을 수 있다).
+
+응답 201:
+
+```json
+{"data": {"participationId": 51, "status": "REQUESTED"}}
+```
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 401 | `UNAUTHORIZED` | 로그인하지 않았거나, 탈퇴한 회원의 남은 토큰 | 로그인 화면으로 |
+| 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
+| 409 | `HOST_CANNOT_APPLY` | 방장 본인 | 방장에게는 신청 버튼을 보여 주지 않는다 |
+| 403 | `BANNED_MEMBER` | 영구 정지된 회원의 남은 토큰 | `message`를 보여 주고 로그아웃한다 |
+| 403 | `MEMBER_RESTRICTED` | 참가 제한(7일·30일) 중 | `message`를 보여 준다 |
+| 409 | `ALREADY_APPLIED` | 이미 승인 대기 중이거나 참가 중 | 모임 상세를 다시 불러온다 |
+| 409 | `REAPPLY_REJECTED` | 이 모임에서 신청이 거절된 적이 있음 | `message`를 보여 준다. 이 모임에는 다시 신청할 수 없다 |
+| 409 | `REAPPLY_CANCEL_LIMIT` | 이 모임 참가를 3번 취소함 | `message`를 보여 준다. 이 모임에는 다시 신청할 수 없다 |
+| 409 | `MEETING_NOT_ACTIVE` | 종료·취소된 모임 | 모임 상세를 다시 불러온다 |
+| 409 | `MEETING_PLACE_HIDDEN` | 모임 장소가 원본 데이터에서 사라져 숨겨짐. 이미 들어온 신청과 참가는 그대로다 | `message`를 보여 준다 |
+| 409 | `APPLICATION_CLOSED` | 신청 마감 시각이 지남 | 신청 버튼을 '신청 마감'으로 바꾼다 |
+| 409 | `MEETING_FULL` | 정원이 참 (승인제 모임도 정원이 차면 신청을 받지 않는다) | 신청 버튼을 '마감'으로 바꾼다 |
+| 403 | `PARTICIPATION_CONDITION_NOT_MET` | 성별·연령대 조건에 맞지 않음 (나이는 모임 날짜 기준 만 나이) | `message`를 보여 준다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
+
+### `GET /api/meetings/{meetingId}/applicants`
+
+방장이 승인·거절을 정할 신청자 목록을 본다. 승인을 기다리는 신청만, 먼저 신청한 순으로 준다. 이미 승인·거절했거나 신청자가 취소한 신청은 나오지 않는다. 신청 마감이 지났거나 끝난 모임에도 승인 대기 신청이 남아 있으면 나오지만, 승인·거절하면 409이므로 그때는 버튼을 숨긴다.
+
+| 쿼리 파라미터 | 타입 | 설명 |
+|---|---|---|
+| `page`, `size` | number | 선택. 공통 페이징 규칙 (1부터, 기본 20, 최대 100) |
+
+응답 200:
+
+```json
+{
+  "data": [
+    {
+      "participationId": 51,
+      "memberId": 9,
+      "nickname": "산책좋아",
+      "admin": false,
+      "profileImageUrl": null,
+      "bio": "주말마다 걷습니다",
+      "requestedAt": "2027-01-04T10:00:00"
+    }
+  ],
+  "page": {"number": 1, "size": 20, "hasNext": false}
+}
+```
+
+- `participationId`: 승인·거절 API에 넣는 값
+- `admin`: `true`면 닉네임 옆에 운영자 배지를 단다
+- `profileImageUrl`, `bio`: 정하지 않았으면 `null`
+- 승인·거절하면 그 신청이 목록에서 빠져 뒤의 신청이 앞 페이지로 당겨진다. 처리한 뒤에는 1페이지부터 다시 불러온다
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
+| 403 | `NOT_MEETING_HOST` | 방장이 아님 | 신청자 목록을 방장에게만 보여 준다 |
+| 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
+
+### `POST /api/meetings/{meetingId}/participations/{participationId}/approve`
+
+방장이 승인 대기 중인 신청을 승인한다. 요청 본문은 없다.
+
+성별·연령대 조건과 정원은 신청할 때가 아니라 지금 모임을 기준으로 검사한다. 마지막 자리를 채우면 모임의 `status`가 `FULL`이 된다. 신청 마감 시각이 지나면 승인할 수 없다 (남은 신청은 자동으로 거절된다). 참가 방식을 바로 입장으로 바꾼 모임에 남아 있는 승인 대기 신청도 이 API로 승인한다.
+
+응답 204 (본문 없음). 신청자 목록과 모임 상세를 다시 불러온다. 정원·참가 조건·신청자 상태 때문에 승인하지 못해도 신청은 승인 대기로 남는다.
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 401 | `UNAUTHORIZED` | 로그인하지 않았거나, 탈퇴한 회원의 남은 토큰 | 로그인 화면으로 |
+| 403 | `NOT_MEETING_HOST` | 방장이 아님 | 승인 버튼을 방장에게만 보여 준다 |
+| 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
+| 404 | `PARTICIPATION_NOT_FOUND` | 없는 신청이거나 다른 모임의 신청 | 신청자 목록을 다시 불러온다 |
+| 409 | `PARTICIPATION_NOT_PENDING` | 이미 승인·거절했거나 신청자가 취소함 | 신청자 목록을 다시 불러온다 |
+| 409 | `MEETING_NOT_ACTIVE` | 종료·취소된 모임 | 모임 상세를 다시 불러온다 |
+| 409 | `APPLICATION_CLOSED` | 신청 마감 시각이 지남 | 승인·거절 버튼을 숨긴다 |
+| 409 | `APPLICANT_NOT_AVAILABLE` | 지금은 승인할 수 없는 신청자. 이유는 알려 주지 않는다 | `message`를 보여 준다. 나중에 승인할 수 있게 될 수 있고, 거절은 지금도 할 수 있다 |
+| 409 | `APPLICANT_NOT_ELIGIBLE` | 신청한 뒤 바뀐 성별·연령대 조건에 신청자가 맞지 않음 | `message`를 보여 준다. 거절은 할 수 있다 |
+| 409 | `MEETING_FULL` | 정원이 참 | `message`를 보여 준다. 정원을 늘리면 승인할 수 있다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
+
+### `POST /api/meetings/{meetingId}/participations/{participationId}/reject`
+
+방장이 승인 대기 중인 신청을 거절한다. 요청 본문은 없다. 거절한 회원은 그 모임에 다시 신청할 수 없고 되돌리는 API가 없으므로, 화면에서 한 번 더 확인받는다. 이미 승인한 참가자는 거절할 수 없다.
+
+응답 204 (본문 없음). 신청자 목록을 다시 불러온다.
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 401 | `UNAUTHORIZED` | 로그인하지 않았거나, 탈퇴한 회원의 남은 토큰 | 로그인 화면으로 |
+| 403 | `NOT_MEETING_HOST` | 방장이 아님 | 거절 버튼을 방장에게만 보여 준다 |
+| 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
+| 404 | `PARTICIPATION_NOT_FOUND` | 없는 신청이거나 다른 모임의 신청 | 신청자 목록을 다시 불러온다 |
+| 409 | `PARTICIPATION_NOT_PENDING` | 이미 승인·거절했거나 신청자가 취소함 | 신청자 목록을 다시 불러온다 |
+| 409 | `MEETING_NOT_ACTIVE` | 종료·취소된 모임 | 모임 상세를 다시 불러온다 |
+| 409 | `APPLICATION_CLOSED` | 신청 마감 시각이 지남 (남은 신청은 자동으로 거절된다) | 승인·거절 버튼을 숨긴다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
 ### `GET /api/me/meetings`
 
