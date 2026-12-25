@@ -25,6 +25,8 @@ public class ParticipationDecisionService {
 
 	private final MemberLock memberLock;
 
+	private final MeetingLock meetingLock;
+
 	private final MeetingRepository meetingRepository;
 
 	private final ParticipationRepository participationRepository;
@@ -62,8 +64,7 @@ public class ParticipationDecisionService {
 	private Participation lockPending(long memberId, long meetingId, long participationId, LocalDateTime now) {
 		// 트랜잭션의 첫 DB 읽기여야 한다 (MemberLock 참고). 이 앞에 조회를 넣지 않는다
 		Member member = this.memberLock.lockActive(memberId);
-		Meeting meeting = this.meetingRepository.findByIdForUpdate(meetingId)
-			.orElseThrow(() -> new ApiException(ErrorCode.MEETING_NOT_FOUND));
+		Meeting meeting = this.meetingLock.lock(meetingId);
 
 		if (!meeting.isHostedBy(member)) {
 			throw new ApiException(ErrorCode.NOT_MEETING_HOST);
