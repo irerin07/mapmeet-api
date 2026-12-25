@@ -181,11 +181,14 @@ public class Meeting extends BaseTimeEntity {
 		return this.host.getId().equals(member.getId());
 	}
 
+	/** 종료·취소되지 않은 모임인지. 정원이 차 마감된 모임도 진행 중이다 */
+	public boolean isActive() {
+		return this.status == MeetingStatus.RECRUITING || this.status == MeetingStatus.FULL;
+	}
+
 	/** 집합 시각이 되면 종료 전이어도 고칠 수 없다. 지난 모임의 날짜를 미래로 바꿔 되살리거나, 이의 검토에 쓸 내용이 바뀌는 것을 막는다 */
 	public boolean isEditableAt(LocalDateTime now) {
-		boolean active = this.status == MeetingStatus.RECRUITING || this.status == MeetingStatus.FULL;
-
-		return active && now.isBefore(this.meetAt);
+		return isActive() && now.isBefore(this.meetAt);
 	}
 
 	/** 방장 말고 승인된 사람이 있는지 (승인 인원은 방장을 포함한다) */
