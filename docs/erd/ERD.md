@@ -271,6 +271,9 @@ erDiagram
 | 자동 종료 | `meeting.meet_at` | 스케줄러가 `meet_at + 48시간`이 지난 진행 중 모임을 ENDED로 바꿈 |
 | 신청 이력 보존 | `participation` 신청 1번 = 1행, `uk_participation_active` | 거절·취소 뒤 재신청하면 새 행(허용 범위는 아래 재신청 제한). 진행 중(REQUESTED·APPROVED) 기록만 회원·모임당 1개. 스팸 판단과 이의 검토 때 지난 신청을 조회 |
 | 재신청 제한 | `trg_participation_reapply` (BEFORE INSERT 트리거) | 거절된 모임에는 재신청 불가(`REAPPLY_REJECTED`). 같은 모임 취소는 3회까지, 3회 취소 뒤 재신청 불가(`REAPPLY_CANCEL_LIMIT`). 애플리케이션도 같은 검사를 해서 안내 문구를 보여 주고, 트리거는 마지막 안전장치 |
+| 제재를 받은 신청자의 승인 | 스키마 제약 없음 | 신청한 뒤 참가 제한(`restricted_until > 지금`)이나 영구 정지에 걸린 회원은 승인하지 못하고 REQUESTED로 남긴다. 마감 전에 제한이 풀리면 승인할 수 있다. 방장에게는 이유를 알리지 않는다(`APPLICANT_NOT_AVAILABLE`). 바로 입장은 신청할 때 검사한다 (2026-12-25 사용자 결정) |
+| 숨긴 장소의 모임 신청 | `place.active` | 새 신청은 거부한다(`MEETING_PLACE_HIDDEN`). 모임은 그대로 진행되고, 이미 들어온 신청의 승인·거절은 막지 않는다 (2026-12-25 사용자 결정) |
+| 신청자 목록에 보이는 정보 | `participation(status, requested_at)`, `member` | 방장만. 닉네임, 운영자 표시, 사진, 소개, 신청 시각만 준다. 성별·나이는 본인인증 정보라 주지 않고, 조건은 서버가 검사한다 (2026-12-25 사용자 결정) |
 | 과도한 생성·취소 | `meeting.cancel_type`, `ck_meeting_cancel`, `member.create_restricted_until`, `sanction(CREATE_RESTRICT_7D)` | 취소 유형(참가자 없음·동의·운영자)을 반드시 기록. 참가자 없는 취소가 최근 24시간 3회면 마지막 취소 + 24시간까지 개설 불가(`sanction` 행은 만들지 않고, 종료 시각을 `create_restricted_until`에 씀. 이미 더 늦은 값이 있으면 유지: `Member.restrictCreateUntil`). 동의 취소가 최근 30일 3회면 개설만 7일 제한(단계 제재와 별도). 취소 이의가 인정되면 방장 참가 행에 `HOST_CANCEL` 1건(한 모임 1회) |
 | 탈퇴 처리 | `withdraw_member` 프로시저, `withdrawn_member_archive`, `ck_member_profile` | 이메일·실명·성별·생년월일·닉네임·프로필 사진은 보관 테이블로 옮겨 1년 보관(운영자만 조회, 사진 파일도 파기 때 함께 삭제). 회원 행은 비우고 화면에는 '탈퇴한 회원'. 소개·비밀번호·CI·리프레시 토큰은 즉시 삭제(CI는 제재 이력이 있으면 재가입 제한 테이블로). 참가·출석·모임·채팅 기록은 유지 |
 | 탈퇴 1년 뒤 파기 | `purge_withdrawn_member` 프로시저 | 배치가 `purge_at`이 지난 회원마다 호출. 보관 개인정보, 위반·제재 기록, 처리가 끝난 관련 신고를 삭제. 처리 중인 신고는 남기고 다음 실행 때 지움. 지워지는 신고를 근거로 한 다른 회원의 제재는 근거 링크만 끊고 유지 |

@@ -1,5 +1,6 @@
 package com.mapmeet.api.domain.meeting.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -7,6 +8,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 
+import java.util.Map;
+
+import com.jayway.jsonpath.JsonPath;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.Participation;
 import com.mapmeet.api.domain.member.domain.Member;
@@ -54,6 +58,22 @@ class ApplicantListApiTest extends IntegrationTestSupport {
 		applicants(host, meeting.getId()).andExpect(status().isOk())
 			.andExpect(content().string(not(containsString(applicant.getRealName()))))
 			.andExpect(content().string(not(containsString(applicant.getEmail()))));
+	}
+
+	/** 본인인증으로 얻은 정보다. 방장이 정한 성별·연령대 조건은 서버가 검사하므로 방장에게 따로 보여 주지 않는다 */
+	@Test
+	void 성별과_나이는_주지_않는다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		fixtures.requested(meeting, fixtures.member());
+
+		String body = applicants(host, meeting.getId()).andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+
+		assertThat(JsonPath.<Map<String, Object>>read(body, "$.data[0]")).containsOnlyKeys("participationId",
+				"memberId", "nickname", "admin", "profileImageUrl", "bio", "requestedAt");
 	}
 
 	@Test
