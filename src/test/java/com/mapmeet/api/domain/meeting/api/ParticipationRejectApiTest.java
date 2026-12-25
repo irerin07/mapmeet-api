@@ -81,6 +81,19 @@ class ParticipationRejectApiTest extends IntegrationTestSupport {
 			.isEqualTo(ParticipationStatus.APPROVED);
 	}
 
+	@Test
+	void 신청_마감_시각이_되면_자동_거절_전이어도_409_APPLICATION_CLOSED() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Participation participation = fixtures.requested(meeting, fixtures.member());
+		clock.set(meeting.getCancelDeadlineAt());
+
+		reject(host, meeting, participation).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("APPLICATION_CLOSED"));
+		assertThat(fixtures.find(Participation.class, participation.getId()).getStatus())
+			.isEqualTo(ParticipationStatus.REQUESTED);
+	}
+
 	private ResultActions reject(Member member, Meeting meeting, Participation participation) throws Exception {
 		return this.mockMvc.perform(post("/api/meetings/{meetingId}/participations/{participationId}/reject",
 				meeting.getId(), participation.getId())

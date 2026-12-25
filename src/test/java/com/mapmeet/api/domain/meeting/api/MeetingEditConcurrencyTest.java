@@ -22,8 +22,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * 수정하는 사이 참가 승인이 커밋돼도, 옛 승인 인원을 보고 판단하거나 승인 인원을 옛 값으로 덮어쓰면 안 된다. 승인 API는 아직 없어 승인이 쓸 조건부
- * UPDATE를 직접 보낸다.
+ * 수정하는 사이 참가 승인이 커밋돼도, 옛 승인 인원을 보고 판단하거나 승인 인원을 옛 값으로 덮어쓰면 안 된다. 끼어드는 순간을 정확히 맞추려고 승인 API
+ * 대신 조건부 UPDATE를 직접 보낸다.
  */
 class MeetingEditConcurrencyTest extends IntegrationTestSupport {
 

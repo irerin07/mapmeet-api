@@ -83,6 +83,13 @@ class MeetingLockWaitTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 거절도_3초까지만_기다리고_409_REQUEST_IN_PROGRESS() throws Exception {
+		assertGivesUpSoon(post("/api/meetings/{meetingId}/participations/{participationId}/reject",
+				this.meeting.getId(), this.waiting.getId())
+			.with(auth.as(this.host)));
+	}
+
+	@Test
 	void 모임_수정도_3초까지만_기다리고_409_REQUEST_IN_PROGRESS() throws Exception {
 		assertGivesUpSoon(put("/api/meetings/{meetingId}", this.meeting.getId()).with(auth.as(this.host))
 			.contentType(MediaType.APPLICATION_JSON)
