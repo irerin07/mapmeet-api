@@ -40,7 +40,7 @@ public class MeetingEditService {
 		LocalDateTime now = LocalDateTime.now(this.clock);
 		// 트랜잭션의 첫 DB 읽기여야 한다 (MemberLock 참고). 이 앞에 조회를 넣지 않는다
 		Member member = this.memberLock.lockActive(command.memberId());
-		Meeting meeting = this.meetingRepository.findById(command.meetingId())
+		Meeting meeting = this.meetingRepository.findByIdForUpdate(command.meetingId())
 			.orElseThrow(() -> new ApiException(ErrorCode.MEETING_NOT_FOUND));
 
 		if (!meeting.isHostedBy(member)) {

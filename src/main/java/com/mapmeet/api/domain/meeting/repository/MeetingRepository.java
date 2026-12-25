@@ -4,8 +4,10 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
+import jakarta.persistence.LockModeType;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -43,6 +45,14 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long>, Meeting
 			where m.id = :id
 			""")
 	Optional<Meeting> findDetailById(@Param("id") Long id);
+
+	/**
+	 * 모임 행을 잠그고 가장 최근에 커밋된 값을 읽는다 (SELECT ... FOR UPDATE). 엔티티를 고치면 모든 컬럼을 저장하므로, 잠그지 않으면
+	 * 그 사이 승인으로 올라간 승인 인원을 옛 값으로 덮어쓴다. 회원 행도 잠그면 회원 → 모임 순으로 잠근다
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select m from Meeting m where m.id = :id")
+	Optional<Meeting> findByIdForUpdate(@Param("id") Long id);
 
 	/** 같은 개설 요청 키로 이미 만든 모임의 ID (uk_meeting_host_create_request_key) */
 	@Query("select m.id from Meeting m where m.host.id = :hostId and m.createRequestKey = :key")
