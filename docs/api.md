@@ -425,6 +425,8 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 
 `deadlineHoursBefore`, `checkinStartMinutesBefore`, `checkinEndMinutesAfter`의 지금 값은 모임 상세의 `meetAt`과 `cancelDeadlineAt`, `checkinStartAt`, `checkinEndAt`의 차이로 구한다. `categoryId`는 `GET /api/categories`에서 상세의 `category.code`와 같은 것의 `id`를 쓴다.
 
+승인된 참가자가 없으면 모든 칸을 바꿀 수 있다. 승인된 참가자가 있으면(`approvedCount`가 2 이상) `description`과 `capacity`만 바꿀 수 있고, 나머지 칸은 지금 값과 같아야 한다. 정원은 `approvedCount`보다 적게 줄일 수 없다. 정원을 늘리거나 제한을 없애면 `FULL`이던 모임이 `RECRUITING`으로 돌아가고, `approvedCount`까지 줄이면 `FULL`이 된다.
+
 승인 대기 중인 신청은 수정해도 그대로 남는다.
 
 응답 204 (본문 없음). 바뀐 모임은 모임 상세를 다시 불러온다.
@@ -435,6 +437,8 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 403 | `NOT_MEETING_HOST` | 방장이 아님 | 수정 버튼을 방장에게만 보여 준다 |
 | 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
 | 409 | `MEETING_NOT_EDITABLE` | 집합 시각이 됐거나, 종료·취소된 모임 | `message`를 보여 주고 수정 화면을 닫는다 |
+| 409 | `MEETING_HAS_PARTICIPANTS` | 승인된 참가자가 있는데 설명·정원이 아닌 칸을 바꿈 | 모임 상세를 다시 불러오고 설명·정원 칸만 열어 둔다 |
+| 409 | `CAPACITY_BELOW_APPROVED` | 정원을 현재 인원보다 적게 줄임 | 모임 상세를 다시 불러와 `approvedCount` 이상만 고르게 한다 |
 | 404 | `PLACE_NOT_FOUND` | 없는 장소이거나, 원본 데이터에서 사라져 숨긴 장소 | 장소를 다시 고르게 한다 |
 | 404 | `CATEGORY_NOT_FOUND` | 없거나 쓰지 않는 카테고리 | 카테고리 목록을 다시 불러온다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |

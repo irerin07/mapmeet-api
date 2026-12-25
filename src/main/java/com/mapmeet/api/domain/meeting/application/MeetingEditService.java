@@ -17,7 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 모임 수정. 방장만, 집합 시각 전까지 고칠 수 있다 */
+/** 모임 수정. 방장만, 집합 시각 전까지 고칠 수 있다. 승인된 참가자가 있으면 설명과 정원만 바꿀 수 있다 */
 @Service
 @RequiredArgsConstructor
 public class MeetingEditService {
@@ -48,7 +48,17 @@ public class MeetingEditService {
 			throw new ApiException(ErrorCode.MEETING_NOT_EDITABLE);
 		}
 
-		meeting.edit(toEdit(command));
+		MeetingEdit edit = toEdit(command);
+
+		if (meeting.hasApprovedParticipants() && meeting.isChangedBeyondDescriptionAndCapacity(edit)) {
+			throw new ApiException(ErrorCode.MEETING_HAS_PARTICIPANTS);
+		}
+
+		if (!meeting.canChangeCapacityTo(edit.capacity())) {
+			throw new ApiException(ErrorCode.CAPACITY_BELOW_APPROVED);
+		}
+
+		meeting.edit(edit);
 	}
 
 	private MeetingEdit toEdit(MeetingEditCommand command) {

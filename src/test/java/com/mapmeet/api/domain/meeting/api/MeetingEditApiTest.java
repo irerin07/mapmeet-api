@@ -15,6 +15,7 @@ import com.mapmeet.api.domain.meeting.domain.AgeBand;
 import com.mapmeet.api.domain.meeting.domain.GenderCondition;
 import com.mapmeet.api.domain.meeting.domain.JoinType;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
 import com.mapmeet.api.domain.meeting.domain.Participation;
 import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
 import com.mapmeet.api.domain.member.domain.Member;
@@ -124,6 +125,49 @@ class MeetingEditApiTest extends IntegrationTestSupport {
 		edit(host, meeting.getId(), withDescription(meeting, "늦은 설명")).andExpect(status().isConflict())
 			.andExpect(jsonPath("$.error.code").value("MEETING_NOT_EDITABLE"));
 		assertThat(fixtures.find(Meeting.class, meeting.getId()).getDescription()).isEqualTo("테스트 모임 설명");
+	}
+
+	@Test
+	void 승인된_참가자가_있어도_설명과_정원은_수정하고_정원을_늘리면_다시_모집중이_된다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host, (m) -> m.capacity(2));
+		fixtures.approved(meeting, fixtures.member());
+		Map<String, Object> body = withDescription(meeting, "2층에서 만나요");
+		body.put("capacity", 3);
+
+		edit(host, meeting.getId(), body).andExpect(status().isNoContent());
+
+		Meeting edited = fixtures.find(Meeting.class, meeting.getId());
+		assertThat(edited.getDescription()).isEqualTo("2층에서 만나요");
+		assertThat(edited.getCapacity()).isEqualTo(3);
+		assertThat(edited.getApprovedCount()).isEqualTo(2);
+		assertThat(edited.getStatus()).isEqualTo(MeetingStatus.RECRUITING);
+	}
+
+	@Test
+	void 승인된_참가자가_있으면_다른_항목은_바꿀_수_없어_409_MEETING_HAS_PARTICIPANTS() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		fixtures.approved(meeting, fixtures.member());
+		Map<String, Object> body = withDescription(meeting, "2층에서 만나요");
+		body.put("title", "점심 모임");
+
+		edit(host, meeting.getId(), body).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("MEETING_HAS_PARTICIPANTS"));
+		assertThat(fixtures.find(Meeting.class, meeting.getId()).getDescription()).isEqualTo("테스트 모임 설명");
+	}
+
+	@Test
+	void 정원을_현재_인원보다_적게_줄이면_409_CAPACITY_BELOW_APPROVED() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		fixtures.approved(meeting, fixtures.member());
+		fixtures.approved(meeting, fixtures.member());
+		Map<String, Object> body = bodyOf(meeting);
+		body.put("capacity", 2);
+
+		edit(host, meeting.getId(), body).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("CAPACITY_BELOW_APPROVED"));
 	}
 
 	private ResultActions edit(Member member, long meetingId, Map<String, Object> body) throws Exception {

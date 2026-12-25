@@ -45,7 +45,9 @@ public enum ErrorCode {
 
 	// 모임 수정
 	NOT_MEETING_HOST(HttpStatus.FORBIDDEN, "방장만 할 수 있습니다."),
-	MEETING_NOT_EDITABLE(HttpStatus.CONFLICT, "이미 시작했거나 종료·취소된 모임은 수정할 수 없습니다.");
+	MEETING_NOT_EDITABLE(HttpStatus.CONFLICT, "이미 시작했거나 종료·취소된 모임은 수정할 수 없습니다."),
+	MEETING_HAS_PARTICIPANTS(HttpStatus.CONFLICT, "승인된 참가자가 있으면 설명과 정원만 수정할 수 있습니다."),
+	CAPACITY_BELOW_APPROVED(HttpStatus.CONFLICT, "정원은 현재 인원보다 적게 줄일 수 없습니다.");
 
 	private final HttpStatus status;
 

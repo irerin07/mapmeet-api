@@ -188,6 +188,11 @@ public class Meeting extends BaseTimeEntity {
 		return active && now.isBefore(this.meetAt);
 	}
 
+	/** 방장 말고 승인된 사람이 있는지 (승인 인원은 방장을 포함한다) */
+	public boolean hasApprovedParticipants() {
+		return this.approvedCount > 1;
+	}
+
 	/** 승인된 참가자가 있으면 바꿀 수 없는 항목(설명·정원을 뺀 모두)이 하나라도 바뀌는지 */
 	public boolean isChangedBeyondDescriptionAndCapacity(MeetingEdit edit) {
 		boolean same = Objects.equals(this.place.getId(), edit.place().getId())
