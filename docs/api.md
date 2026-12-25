@@ -454,7 +454,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 
 모임에 참가를 신청한다. 요청 본문은 없다.
 
-모임의 `joinType`이 `APPROVAL`이면 승인 대기(`REQUESTED`)로 남고 방장이 승인해야 참가가 확정된다. 승인 대기는 정원에 세지 않는다.
+모임의 `joinType`이 `APPROVAL`이면 승인 대기(`REQUESTED`)로 남고 방장이 승인해야 참가가 확정된다. 승인 대기는 정원에 세지 않는다. `INSTANT`면 바로 참가(`APPROVED`)가 확정되고 `approvedCount`가 1 늘어난다. 어느 쪽인지는 응답의 `status`로 판단한다 (화면을 연 뒤 방장이 참가 방식을 바꿨을 수 있다).
 
 응답 201:
 

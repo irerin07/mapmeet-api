@@ -9,7 +9,9 @@ import java.util.List;
 
 import com.jayway.jsonpath.JsonPath;
 import com.mapmeet.api.domain.meeting.domain.GenderCondition;
+import com.mapmeet.api.domain.meeting.domain.JoinType;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
 import com.mapmeet.api.domain.meeting.domain.Participation;
 import com.mapmeet.api.domain.meeting.domain.ParticipationRole;
 import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
@@ -48,6 +50,21 @@ class ParticipationApplyApiTest extends IntegrationTestSupport {
 		assertThat(participation.getRole()).isEqualTo(ParticipationRole.PARTICIPANT);
 		assertThat(participation.getStatus()).isEqualTo(ParticipationStatus.REQUESTED);
 		assertThat(fixtures.find(Meeting.class, meeting.getId()).getApprovedCount()).isEqualTo(1);
+	}
+
+	@Test
+	void 바로_입장_모임은_신청_즉시_승인되고_마지막_자리면_마감된다() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member(),
+				(builder) -> builder.joinType(JoinType.INSTANT).capacity(2));
+		Member member = fixtures.member();
+
+		apply(member, meeting.getId()).andExpect(status().isCreated())
+			.andExpect(jsonPath("$.data.status").value("APPROVED"));
+
+		assertThat(statusesOf(meeting, member)).containsExactly("APPROVED");
+		Meeting joined = fixtures.find(Meeting.class, meeting.getId());
+		assertThat(joined.getApprovedCount()).isEqualTo(2);
+		assertThat(joined.getStatus()).isEqualTo(MeetingStatus.FULL);
 	}
 
 	@Test

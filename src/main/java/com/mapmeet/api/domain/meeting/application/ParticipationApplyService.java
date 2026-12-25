@@ -17,7 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 참가 신청. 승인제 모임이면 승인 대기로 남는다 */
+/** 참가 신청. 승인제 모임이면 승인 대기로 남고, 바로 입장 모임이면 그 자리에서 승인되어 정원에 든다 */
 @Service
 @RequiredArgsConstructor
 public class ParticipationApplyService {
@@ -54,7 +54,13 @@ public class ParticipationApplyService {
 			throw new ApiException(ErrorCode.PARTICIPATION_CONDITION_NOT_MET);
 		}
 
-		return this.participationRepository.save(Participation.request(meeting, member));
+		Participation participation = Participation.request(meeting, member);
+		// 승인 대기로 남으면 정원에 세지 않는다. 바로 입장은 지금 자리를 차지한다
+		if (!participation.isPending() && this.meetingRepository.takeSeat(meeting.getId()) == 0) {
+			throw new ApiException(ErrorCode.MEETING_FULL);
+		}
+
+		return this.participationRepository.save(participation);
 	}
 
 	/** 영구 정지, 참가 제한(7일·30일) 중이면 신청할 수 없다. 개설 제한은 참가를 막지 않는다 */
