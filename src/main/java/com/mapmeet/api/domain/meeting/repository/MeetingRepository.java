@@ -8,6 +8,8 @@ import jakarta.persistence.LockModeType;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -53,6 +55,21 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long>, Meeting
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select m from Meeting m where m.id = :id")
 	Optional<Meeting> findByIdForUpdate(@Param("id") Long id);
+
+	/**
+	 * 자리가 있을 때만 승인 인원을 1명 올리고, 마지막 자리였으면 마감(FULL)으로 바꾼다. 0이면 정원이 찼다. 정원 제한이 없으면(NULL) 늘
+	 * 올리고 마감하지 않는다. 이미 읽어 둔 모임 엔티티의 승인 인원과 상태는 바뀌지 않는다.
+	 * <p>
+	 * MySQL은 대입을 왼쪽부터 차례로 계산하므로, 올리기 전 인원으로 판단하는 status를 먼저 쓴다. 순서를 지키려고 네이티브 쿼리를 쓴다.
+	 */
+	@Modifying(flushAutomatically = true)
+	@NativeQuery("""
+			update meeting
+			set status = if(approved_count + 1 >= capacity, 'FULL', status),
+			    approved_count = approved_count + 1
+			where id = :id and (capacity is null or approved_count < capacity)
+			""")
+	int takeSeat(@Param("id") long id);
 
 	/** 같은 개설 요청 키로 이미 만든 모임의 ID (uk_meeting_host_create_request_key) */
 	@Query("select m.id from Meeting m where m.host.id = :hostId and m.createRequestKey = :key")
