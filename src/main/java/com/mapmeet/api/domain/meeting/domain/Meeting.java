@@ -176,4 +176,11 @@ public class Meeting extends BaseTimeEntity {
 		return !now.isBefore(cancelDeadlineAt);
 	}
 
+	/** 집합 시각이 되면 종료 전이어도 고칠 수 없다. 지난 모임의 날짜를 미래로 바꿔 되살리거나, 이의 검토에 쓸 내용이 바뀌는 것을 막는다 */
+	public boolean isEditableAt(LocalDateTime now) {
+		boolean active = this.status == MeetingStatus.RECRUITING || this.status == MeetingStatus.FULL;
+
+		return active && now.isBefore(this.meetAt);
+	}
+
 }
