@@ -181,6 +181,11 @@ public class Meeting extends BaseTimeEntity {
 		return this.host.getId().equals(member.getId());
 	}
 
+	/** 참가 조건(성별, 모임 날짜 기준 만 나이)에 맞는 회원인지. 신청할 때와 승인할 때 모두 지금 조건으로 본다 */
+	public boolean accepts(Member member) {
+		return condition().allows(member.getGender(), member.getBirthDate(), this.meetAt.toLocalDate());
+	}
+
 	/** 종료·취소되지 않은 모임인지. 정원이 차 마감된 모임도 진행 중이다 */
 	public boolean isActive() {
 		return this.status == MeetingStatus.RECRUITING || this.status == MeetingStatus.FULL;
