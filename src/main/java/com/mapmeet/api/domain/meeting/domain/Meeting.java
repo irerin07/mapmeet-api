@@ -2,6 +2,7 @@ package com.mapmeet.api.domain.meeting.domain;
 
 import java.time.LocalDateTime;
 import java.util.EnumSet;
+import java.util.Objects;
 import java.util.Set;
 
 import com.mapmeet.api.domain.category.domain.Category;
@@ -181,6 +182,24 @@ public class Meeting extends BaseTimeEntity {
 		boolean active = this.status == MeetingStatus.RECRUITING || this.status == MeetingStatus.FULL;
 
 		return active && now.isBefore(this.meetAt);
+	}
+
+	/** 승인된 참가자가 있으면 바꿀 수 없는 항목(설명·정원을 뺀 모두)이 하나라도 바뀌는지 */
+	public boolean isChangedBeyondDescriptionAndCapacity(MeetingEdit edit) {
+		boolean same = Objects.equals(this.place.getId(), edit.place().getId())
+				&& Objects.equals(this.category.getId(), edit.category().getId()) && this.title.equals(edit.title())
+				&& schedule().equals(edit.schedule()) && this.joinType == edit.joinType()
+				&& condition().equals(edit.condition()) && Objects.equals(this.kakaoMapUrl, edit.kakaoMapUrl());
+
+		return !same;
+	}
+
+	public MeetingSchedule schedule() {
+		return new MeetingSchedule(this.meetAt, this.cancelDeadlineAt, this.checkinStartAt, this.checkinEndAt);
+	}
+
+	private ParticipationCondition condition() {
+		return new ParticipationCondition(this.genderCondition, this.ageBands);
 	}
 
 }
