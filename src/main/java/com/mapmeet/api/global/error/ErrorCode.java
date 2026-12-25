@@ -47,7 +47,16 @@ public enum ErrorCode {
 	NOT_MEETING_HOST(HttpStatus.FORBIDDEN, "방장만 할 수 있습니다."),
 	MEETING_NOT_EDITABLE(HttpStatus.CONFLICT, "이미 시작했거나 종료·취소된 모임은 수정할 수 없습니다."),
 	MEETING_HAS_PARTICIPANTS(HttpStatus.CONFLICT, "승인된 참가자가 있으면 설명과 정원만 수정할 수 있습니다."),
-	CAPACITY_BELOW_APPROVED(HttpStatus.CONFLICT, "정원은 현재 인원보다 적게 줄일 수 없습니다.");
+	CAPACITY_BELOW_APPROVED(HttpStatus.CONFLICT, "정원은 현재 인원보다 적게 줄일 수 없습니다."),
+
+	// 참가 신청
+	HOST_CANNOT_APPLY(HttpStatus.CONFLICT, "방장은 이미 참가 중이라 신청할 수 없습니다."),
+	MEETING_NOT_ACTIVE(HttpStatus.CONFLICT, "종료되거나 취소된 모임입니다."),
+	APPLICATION_CLOSED(HttpStatus.CONFLICT, "참가 신청이 마감된 모임입니다."), MEETING_FULL(HttpStatus.CONFLICT, "정원이 찬 모임입니다."),
+	PARTICIPATION_CONDITION_NOT_MET(HttpStatus.FORBIDDEN, "모임의 성별·연령대 조건에 맞지 않아 참가할 수 없습니다."),
+	ALREADY_APPLIED(HttpStatus.CONFLICT, "이미 신청했거나 참가 중인 모임입니다."),
+	REAPPLY_REJECTED(HttpStatus.CONFLICT, "신청이 거절된 모임에는 다시 신청할 수 없습니다."),
+	REAPPLY_CANCEL_LIMIT(HttpStatus.CONFLICT, "참가를 3번 취소한 모임에는 다시 신청할 수 없습니다.");
 
 	private final HttpStatus status;
 

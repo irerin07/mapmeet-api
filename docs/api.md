@@ -466,6 +466,16 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 |---|---|---|---|
 | 401 | `UNAUTHORIZED` | 로그인하지 않았거나, 탈퇴한 회원의 남은 토큰 | 로그인 화면으로 |
 | 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
+| 409 | `HOST_CANNOT_APPLY` | 방장 본인 | 방장에게는 신청 버튼을 보여 주지 않는다 |
+| 403 | `BANNED_MEMBER` | 영구 정지된 회원의 남은 토큰 | `message`를 보여 주고 로그아웃한다 |
+| 403 | `MEMBER_RESTRICTED` | 참가 제한(7일·30일) 중 | `message`를 보여 준다 |
+| 409 | `ALREADY_APPLIED` | 이미 승인 대기 중이거나 참가 중 | 모임 상세를 다시 불러온다 |
+| 409 | `REAPPLY_REJECTED` | 이 모임에서 신청이 거절된 적이 있음 | `message`를 보여 준다. 이 모임에는 다시 신청할 수 없다 |
+| 409 | `REAPPLY_CANCEL_LIMIT` | 이 모임 참가를 3번 취소함 | `message`를 보여 준다. 이 모임에는 다시 신청할 수 없다 |
+| 409 | `MEETING_NOT_ACTIVE` | 종료·취소된 모임 | 모임 상세를 다시 불러온다 |
+| 409 | `APPLICATION_CLOSED` | 신청 마감 시각이 지남 | 신청 버튼을 '신청 마감'으로 바꾼다 |
+| 409 | `MEETING_FULL` | 정원이 참 (승인제 모임도 정원이 차면 신청을 받지 않는다) | 신청 버튼을 '마감'으로 바꾼다 |
+| 403 | `PARTICIPATION_CONDITION_NOT_MET` | 성별·연령대 조건에 맞지 않음 (나이는 모임 날짜 기준 만 나이) | `message`를 보여 준다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
 ### `GET /api/me/meetings`

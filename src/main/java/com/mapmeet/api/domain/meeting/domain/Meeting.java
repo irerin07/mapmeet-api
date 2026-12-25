@@ -238,7 +238,7 @@ public class Meeting extends BaseTimeEntity {
 	}
 
 	/** 정원이 찼는지. 제한 없는 모임은 차지 않는다 */
-	private boolean isFull() {
+	public boolean isFull() {
 		return this.capacity != null && this.approvedCount >= this.capacity;
 	}
 
