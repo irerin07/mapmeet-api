@@ -20,6 +20,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `GET /api/meetings` | 전체 모임 목록 (지도 대신 보는 목록) | 필요 |
 | `GET /api/meetings/{meetingId}` | 모임 상세 | 필요 |
 | `PUT /api/meetings/{meetingId}` | 모임 수정 (방장만) | 필요 |
+| `POST /api/meetings/{meetingId}/participations` | 참가 신청 | 필요 |
 | `GET /api/me/meetings` | 내 모임 (개설하거나 참가한 모든 모임) | 필요 |
 | `GET /api/me/meetings/past` | 지난 모임 (내 모임 중 완료·취소된 모임) | 필요 |
 | `GET /api/map/places` | 지도 핀 (확대한 지도의 장소별 모임 수) | 필요 |
@@ -447,6 +448,24 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 400 | `MEET_AT_TOO_FAR` | 바꾼 집합 날짜가 오늘에서 2개월 뒤 날짜를 넘음 | 날짜 선택을 2개월 뒤까지로 막는다 |
 | 400 | `HOST_NOT_ELIGIBLE` | 방장 본인이 성별·연령대 조건에 맞지 않음 (나이는 모임 날짜 기준 만 나이) | 방장 성별·나이에 맞는 조건만 고를 수 있게 한다 |
 | 409 | `HOST_SCHEDULE_CONFLICT` | 바꾼 집합 시각에 방장의 다른 모집중·마감 모임이 있음 | 집합 시각을 바꾸게 한다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 회원의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
+
+### `POST /api/meetings/{meetingId}/participations`
+
+모임에 참가를 신청한다. 요청 본문은 없다.
+
+모임의 `joinType`이 `APPROVAL`이면 승인 대기(`REQUESTED`)로 남고 방장이 승인해야 참가가 확정된다. 승인 대기는 정원에 세지 않는다.
+
+응답 201:
+
+```json
+{"data": {"participationId": 51, "status": "REQUESTED"}}
+```
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 401 | `UNAUTHORIZED` | 로그인하지 않았거나, 탈퇴한 회원의 남은 토큰 | 로그인 화면으로 |
+| 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
 ### `GET /api/me/meetings`
