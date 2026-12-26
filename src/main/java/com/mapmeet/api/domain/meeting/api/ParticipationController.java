@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.mapmeet.api.domain.meeting.application.ApplicantQueryService;
 import com.mapmeet.api.domain.meeting.application.ParticipationApplyService;
+import com.mapmeet.api.domain.meeting.application.ParticipationCancelService;
 import com.mapmeet.api.domain.meeting.application.ParticipationDecisionService;
 import com.mapmeet.api.global.paging.Paging;
 import com.mapmeet.api.global.response.ApiResponse;
@@ -27,6 +28,8 @@ public class ParticipationController {
 
 	private final ParticipationApplyService participationApplyService;
 
+	private final ParticipationCancelService participationCancelService;
+
 	private final ParticipationDecisionService participationDecisionService;
 
 	private final ApplicantQueryService applicantQueryService;
@@ -37,6 +40,13 @@ public class ParticipationController {
 	public ApiResponse<ParticipationResponse> apply(@AuthenticationPrincipal Long memberId,
 			@PathVariable long meetingId) {
 		return ApiResponse.of(ParticipationResponse.from(this.participationApplyService.apply(memberId, meetingId)));
+	}
+
+	/** 내 신청이나 참가를 취소한다. 진행 중인 신청은 한 모임에 하나라 신청 번호를 받지 않는다 */
+	@PostMapping("/api/meetings/{meetingId}/participations/me/cancel")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void cancel(@AuthenticationPrincipal Long memberId, @PathVariable long meetingId) {
+		this.participationCancelService.cancel(memberId, meetingId);
 	}
 
 	/** 방장이 보는 승인 대기 신청자. 먼저 신청한 순 */

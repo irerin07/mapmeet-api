@@ -1,6 +1,6 @@
 # API 문서 (프런트엔드용)
 
-기준일: 2026-12-25. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
+기준일: 2026-12-26. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
 
 API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드포인트마다 메서드와 경로를 코드 표기로 쓴 `###` 제목(예: ### `GET /api/categories`)이 있어야 하고, 빠지거나 없는 API가 적혀 있으면 `ApiDocsCoverageTest`가 빌드를 실패시킨다.
 
@@ -21,6 +21,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `GET /api/meetings/{meetingId}` | 모임 상세 | 필요 |
 | `PUT /api/meetings/{meetingId}` | 모임 수정 (방장만) | 필요 |
 | `POST /api/meetings/{meetingId}/participations` | 참가 신청 | 필요 |
+| `POST /api/meetings/{meetingId}/participations/me/cancel` | 참가 취소 (내 신청이나 참가) | 필요 |
 | `GET /api/meetings/{meetingId}/applicants` | 승인을 기다리는 신청자 목록 (방장만) | 필요 |
 | `POST /api/meetings/{meetingId}/participations/{participationId}/approve` | 참가 승인 (방장만) | 필요 |
 | `POST /api/meetings/{meetingId}/participations/{participationId}/reject` | 참가 거절 (방장만) | 필요 |
@@ -480,6 +481,19 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 409 | `APPLICATION_CLOSED` | 신청 마감 시각이 지남 | 신청 버튼을 '신청 마감'으로 바꾼다 |
 | 409 | `MEETING_FULL` | 정원이 참 (승인제 모임도 정원이 차면 신청을 받지 않는다) | 신청 버튼을 '마감'으로 바꾼다 |
 | 403 | `PARTICIPATION_CONDITION_NOT_MET` | 성별·연령대 조건에 맞지 않음 (나이는 모임 날짜 기준 만 나이) | `message`를 보여 준다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
+
+### `POST /api/meetings/{meetingId}/participations/me/cancel`
+
+내 신청이나 참가를 취소한다. 승인 대기 중인 신청과 승인된 참가에 모두 쓴다. 요청 본문은 없다. 한 모임에 내 신청은 하나뿐이라 신청 번호를 보내지 않는다.
+
+응답 204 (본문 없음). 모임 상세와 내 모임을 다시 불러온다.
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 401 | `UNAUTHORIZED` | 로그인하지 않았거나, 탈퇴한 회원의 남은 토큰 | 로그인 화면으로 |
+| 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
+| 404 | `PARTICIPATION_NOT_FOUND` | 신청한 적이 없거나, 이미 취소했거나 거절됨 | 모임 상세를 다시 불러온다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
 ### `GET /api/meetings/{meetingId}/applicants`
