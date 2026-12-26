@@ -27,6 +27,13 @@ class ParticipationCancelTest {
 		assertThat(participation.isLateCancel()).isEqualTo(late);
 	}
 
+	/** 19:00 집합이면 18:50이 되는 순간부터 취소할 수 없다 */
+	@ParameterizedTest
+	@CsvSource({ "2027-01-10T18:49:59, true", "2027-01-10T18:50:00, false" })
+	void 참가_취소는_집합_10분_전이_되기_전까지만_할_수_있다(LocalDateTime now, boolean cancelable) {
+		assertThat(meeting(JoinType.APPROVAL).isParticipationCancelableAt(now)).isEqualTo(cancelable);
+	}
+
 	private static Meeting meeting(JoinType joinType) {
 		return Meeting.builder().meetAt(MEET_AT).joinType(joinType).cancelDeadlineAt(MEET_AT.minusHours(2)).build();
 	}
