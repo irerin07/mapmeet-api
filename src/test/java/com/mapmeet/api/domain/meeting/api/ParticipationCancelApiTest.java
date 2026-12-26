@@ -160,6 +160,24 @@ class ParticipationCancelApiTest extends IntegrationTestSupport {
 			.isEqualTo(ParticipationStatus.APPROVED);
 	}
 
+	@Test
+	void 신청과_취소를_3번_한_모임에는_다시_신청할_수_없다() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+		Member member = fixtures.member();
+		for (int i = 0; i < 3; i++) {
+			apply(member, meeting).andExpect(status().isCreated());
+			cancel(member, meeting).andExpect(status().isNoContent());
+		}
+
+		apply(member, meeting).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("REAPPLY_CANCEL_LIMIT"));
+	}
+
+	private ResultActions apply(Member member, Meeting meeting) throws Exception {
+		return this.mockMvc
+			.perform(post("/api/meetings/{meetingId}/participations", meeting.getId()).with(auth.as(member)));
+	}
+
 	private List<Map<String, Object>> penaltyEvents() {
 		return this.jdbcTemplate.queryForList("select * from penalty_event");
 	}
