@@ -489,6 +489,8 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 
 승인된 참가를 취소하면 `approvedCount`가 1 줄고, 정원이 차 마감(`FULL`)이던 모임은 다시 모집중(`RECRUITING`)이 된다.
 
+신청 마감(`cancelDeadlineAt`)부터 취소하면 늦은 취소로 기록된다. 최근 90일 늦은 취소 3번은 노쇼 1번으로 센다. 화면은 `applicationClosed`가 `true`이면 취소하기 전에 이 사실을 알리고 한 번 더 확인받는다.
+
 응답 204 (본문 없음). 모임 상세와 내 모임을 다시 불러온다.
 
 | 상태 | code | 언제 | 화면에서 할 일 |

@@ -5,6 +5,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+import java.util.Map;
+
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
 import com.mapmeet.api.domain.meeting.domain.Participation;
@@ -13,6 +16,8 @@ import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
@@ -20,6 +25,9 @@ import org.springframework.test.web.servlet.ResultActions;
  * 시각의 경계값은 ParticipationCancelTest가 맡는다.
  */
 class ParticipationCancelApiTest extends IntegrationTestSupport {
+
+	@Autowired
+	JdbcTemplate jdbcTemplate;
 
 	@Test
 	void 승인_대기_신청을_취소하면_취소_상태가_되고_승인_인원은_그대로다() throws Exception {
@@ -68,6 +76,40 @@ class ParticipationCancelApiTest extends IntegrationTestSupport {
 		Meeting reopened = fixtures.find(Meeting.class, meeting.getId());
 		assertThat(reopened.getApprovedCount()).isEqualTo(1);
 		assertThat(reopened.getStatus()).isEqualTo(MeetingStatus.RECRUITING);
+	}
+
+	@Test
+	void 늦은_취소는_위반_기록이_1건_남고_자리도_난다() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+		Member member = fixtures.member();
+		Participation participation = fixtures.approved(meeting, member);
+		clock.set(meeting.getCancelDeadlineAt());
+
+		cancel(member, meeting).andExpect(status().isNoContent());
+
+		assertThat(fixtures.find(Participation.class, participation.getId()).isLateCancel()).isTrue();
+		assertThat(penaltyEvents()).singleElement()
+			.satisfies((event) -> assertThat(event).containsEntry("type", "LATE_CANCEL")
+				.containsEntry("member_id", member.getId())
+				.containsEntry("participation_id", participation.getId())
+				.containsEntry("occurred_at", meeting.getCancelDeadlineAt())
+				.containsEntry("revoked_at", null));
+		assertThat(fixtures.find(Meeting.class, meeting.getId()).getApprovedCount()).isEqualTo(1);
+	}
+
+	@Test
+	void 신청_마감_전에_취소하면_위반_기록이_남지_않는다() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+		Member member = fixtures.member();
+		fixtures.approved(meeting, member);
+
+		cancel(member, meeting).andExpect(status().isNoContent());
+
+		assertThat(penaltyEvents()).isEmpty();
+	}
+
+	private List<Map<String, Object>> penaltyEvents() {
+		return this.jdbcTemplate.queryForList("select * from penalty_event");
 	}
 
 	private ResultActions cancel(Member member, Meeting meeting) throws Exception {

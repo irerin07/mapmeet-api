@@ -31,6 +31,8 @@ public class ParticipationCancelService {
 
 	private final ParticipationRepository participationRepository;
 
+	private final LateCancelRecorder lateCancelRecorder;
+
 	/** 회원 행 → 모임 행 순으로 잠근다. 취소 연타와, 취소하는 사이 들어온 방장의 승인을 한 줄로 세운다 */
 	@Transactional
 	public void cancel(long memberId, long meetingId) {
@@ -48,6 +50,10 @@ public class ParticipationCancelService {
 		}
 
 		participation.cancel(now);
+
+		if (participation.isLateCancel()) {
+			this.lateCancelRecorder.recordLateCancel(participation);
+		}
 	}
 
 }
