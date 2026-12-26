@@ -208,7 +208,7 @@ public class Meeting extends BaseTimeEntity {
 		return now.isBefore(this.meetAt.minusMinutes(PARTICIPATION_CANCEL_CLOSE_MINUTES));
 	}
 
-	/** 방장 말고 승인된 사람이 있는지(승인 인원은 방장을 포함한다) */
+	/** 방장 말고 승인된 사람이 있는지 (승인 인원은 방장을 포함한다) */
 	public boolean hasApprovedParticipants() {
 		return this.approvedCount > 1;
 	}

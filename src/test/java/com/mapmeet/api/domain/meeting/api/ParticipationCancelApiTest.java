@@ -53,6 +53,15 @@ class ParticipationCancelApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 없는_모임이면_404_MEETING_NOT_FOUND() throws Exception {
+		this.mockMvc
+			.perform(post("/api/meetings/{meetingId}/participations/me/cancel", Long.MAX_VALUE)
+				.with(auth.as(fixtures.member())))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("MEETING_NOT_FOUND"));
+	}
+
+	@Test
 	void 이_모임에_신청하지_않았으면_404_PARTICIPATION_NOT_FOUND() throws Exception {
 		Meeting meeting = fixtures.meeting(fixtures.member());
 		Participation others = fixtures.requested(meeting, fixtures.member());

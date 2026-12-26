@@ -130,6 +130,11 @@ class ParticipationConcurrencyTest extends IntegrationTestSupport {
 				List.of(cancelRequest(meeting, applicant), approveRequest(meeting, host, waiting)));
 
 		assertThat(responses.get(0).getStatus()).isEqualTo(204);
+		MockHttpServletResponse approval = responses.get(1);
+		if (approval.getStatus() != 204) {
+			assertThat(errorCodeOf(approval)).isEqualTo("PARTICIPATION_NOT_PENDING");
+		}
+
 		assertThat(fixtures.find(Participation.class, waiting.getId()).getStatus())
 			.isEqualTo(ParticipationStatus.CANCELED);
 		assertThat(fixtures.find(Meeting.class, meeting.getId()).getApprovedCount()).isEqualTo(1)
