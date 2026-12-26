@@ -66,7 +66,8 @@ public enum ErrorCode {
 	APPLICANT_NOT_AVAILABLE(HttpStatus.CONFLICT, "지금은 승인할 수 없는 신청자입니다."),
 
 	// 참가 취소
-	HOST_CANNOT_CANCEL_PARTICIPATION(HttpStatus.CONFLICT, "방장은 참가를 취소할 수 없습니다. 모임을 취소해 주세요.");
+	HOST_CANNOT_CANCEL_PARTICIPATION(HttpStatus.CONFLICT, "방장은 참가를 취소할 수 없습니다. 모임을 취소해 주세요."),
+	PARTICIPATION_CANCEL_CLOSED(HttpStatus.CONFLICT, "참가 취소는 집합 10분 전까지만 할 수 있습니다.");
 
 	private final HttpStatus status;
 

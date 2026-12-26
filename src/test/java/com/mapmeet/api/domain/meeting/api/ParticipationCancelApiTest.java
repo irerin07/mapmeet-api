@@ -119,6 +119,47 @@ class ParticipationCancelApiTest extends IntegrationTestSupport {
 		assertThat(fixtures.find(Meeting.class, meeting.getId()).getApprovedCount()).isEqualTo(2);
 	}
 
+	@Test
+	void 집합_10분_전이_되면_취소할_수_없어_409_PARTICIPATION_CANCEL_CLOSED() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+		Member member = fixtures.member();
+		Participation participation = fixtures.approved(meeting, member);
+		clock.set(meeting.getMeetAt().minusMinutes(10));
+
+		cancel(member, meeting).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("PARTICIPATION_CANCEL_CLOSED"));
+		assertThat(fixtures.find(Participation.class, participation.getId()).getStatus())
+			.isEqualTo(ParticipationStatus.APPROVED);
+		assertThat(penaltyEvents()).isEmpty();
+	}
+
+	@Test
+	void 마감이_지난_승인_대기_신청은_거절된_것으로_보아_409_APPLICATION_CLOSED() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+		Member member = fixtures.member();
+		Participation participation = fixtures.requested(meeting, member);
+		clock.set(meeting.getCancelDeadlineAt());
+
+		cancel(member, meeting).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("APPLICATION_CLOSED"));
+		assertThat(fixtures.find(Participation.class, participation.getId()).getStatus())
+			.isEqualTo(ParticipationStatus.REQUESTED);
+		assertThat(penaltyEvents()).isEmpty();
+	}
+
+	@Test
+	void 종료된_모임이면_409_MEETING_NOT_ACTIVE() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+		Member member = fixtures.member();
+		Participation participation = fixtures.approved(meeting, member);
+		this.jdbcTemplate.update("update meeting set status = 'ENDED' where id = ?", meeting.getId());
+
+		cancel(member, meeting).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("MEETING_NOT_ACTIVE"));
+		assertThat(fixtures.find(Participation.class, participation.getId()).getStatus())
+			.isEqualTo(ParticipationStatus.APPROVED);
+	}
+
 	private List<Map<String, Object>> penaltyEvents() {
 		return this.jdbcTemplate.queryForList("select * from penalty_event");
 	}

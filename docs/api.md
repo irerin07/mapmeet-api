@@ -499,6 +499,9 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
 | 404 | `PARTICIPATION_NOT_FOUND` | 신청한 적이 없거나, 이미 취소했거나 거절됨 | 모임 상세를 다시 불러온다 |
 | 409 | `HOST_CANNOT_CANCEL_PARTICIPATION` | 방장 본인 | 방장에게는 참가 취소 버튼을 보여 주지 않는다 |
+| 409 | `MEETING_NOT_ACTIVE` | 종료·취소된 모임 | 모임 상세를 다시 불러온다 |
+| 409 | `APPLICATION_CLOSED` | 승인받지 못한 채 신청 마감 시각이 지남 (자동으로 거절된다) | 취소 버튼을 숨기고 '승인되지 않음'으로 보여 준다 |
+| 409 | `PARTICIPATION_CANCEL_CLOSED` | 집합 10분 전이 지남. 이때부터 오지 않으면 노쇼가 된다 | 집합 10분 전부터 취소 버튼을 숨긴다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
 ### `GET /api/meetings/{meetingId}/applicants`

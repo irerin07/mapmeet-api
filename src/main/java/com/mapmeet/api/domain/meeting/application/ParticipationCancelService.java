@@ -49,6 +49,8 @@ public class ParticipationCancelService {
 		Participation participation = this.participationRepository.findInProgress(meeting.getId(), member.getId())
 			.orElseThrow(() -> new ApiException(ErrorCode.PARTICIPATION_NOT_FOUND));
 
+		checkCancelable(meeting, participation, now);
+
 		// 승인 대기 신청은 정원에 세지 않았으므로 비울 자리가 없다
 		if (!participation.isPending()) {
 			this.meetingRepository.releaseSeat(meeting.getId());
@@ -58,6 +60,21 @@ public class ParticipationCancelService {
 
 		if (participation.isLateCancel()) {
 			this.lateCancelRecorder.recordLateCancel(participation);
+		}
+	}
+
+	private void checkCancelable(Meeting meeting, Participation participation, LocalDateTime now) {
+		if (!meeting.isActive()) {
+			throw new ApiException(ErrorCode.MEETING_NOT_ACTIVE);
+		}
+
+		// 마감 때까지 승인받지 못한 신청은 자동 거절된다. 자동 거절 작업이 아직 돌지 않았어도 이미 거절된 것으로 본다
+		if (participation.isPending() && meeting.isApplicationClosed(now)) {
+			throw new ApiException(ErrorCode.APPLICATION_CLOSED);
+		}
+
+		if (!meeting.isParticipationCancelableAt(now)) {
+			throw new ApiException(ErrorCode.PARTICIPATION_CANCEL_CLOSED);
 		}
 	}
 
