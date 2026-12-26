@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
 import com.mapmeet.api.domain.meeting.domain.Participation;
 import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
 import com.mapmeet.api.domain.member.domain.Member;
@@ -52,6 +53,21 @@ class ParticipationCancelApiTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.error.code").value("PARTICIPATION_NOT_FOUND"));
 		assertThat(fixtures.find(Participation.class, others.getId()).getStatus())
 			.isEqualTo(ParticipationStatus.REQUESTED);
+	}
+
+	@Test
+	void 승인된_참가자가_취소하면_자리가_나고_마감이_모집중으로_바뀐다() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member(), (builder) -> builder.capacity(2));
+		Member member = fixtures.member();
+		Participation participation = fixtures.approved(meeting, member);
+
+		cancel(member, meeting).andExpect(status().isNoContent());
+
+		assertThat(fixtures.find(Participation.class, participation.getId()).getStatus())
+			.isEqualTo(ParticipationStatus.CANCELED);
+		Meeting reopened = fixtures.find(Meeting.class, meeting.getId());
+		assertThat(reopened.getApprovedCount()).isEqualTo(1);
+		assertThat(reopened.getStatus()).isEqualTo(MeetingStatus.RECRUITING);
 	}
 
 	private ResultActions cancel(Member member, Meeting meeting) throws Exception {

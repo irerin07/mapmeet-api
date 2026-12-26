@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.Participation;
+import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
 import com.mapmeet.api.domain.meeting.repository.ParticipationRepository;
 import com.mapmeet.api.domain.member.application.MemberLock;
 import com.mapmeet.api.domain.member.domain.Member;
@@ -26,6 +27,8 @@ public class ParticipationCancelService {
 
 	private final MeetingLock meetingLock;
 
+	private final MeetingRepository meetingRepository;
+
 	private final ParticipationRepository participationRepository;
 
 	/** 회원 행 → 모임 행 순으로 잠근다. 취소 연타와, 취소하는 사이 들어온 방장의 승인을 한 줄로 세운다 */
@@ -38,6 +41,11 @@ public class ParticipationCancelService {
 
 		Participation participation = this.participationRepository.findInProgress(meeting.getId(), member.getId())
 			.orElseThrow(() -> new ApiException(ErrorCode.PARTICIPATION_NOT_FOUND));
+
+		// 승인 대기 신청은 정원에 세지 않았으므로 비울 자리가 없다
+		if (!participation.isPending()) {
+			this.meetingRepository.releaseSeat(meeting.getId());
+		}
 
 		participation.cancel(now);
 	}
