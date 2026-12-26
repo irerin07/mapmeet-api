@@ -114,4 +114,14 @@ public class Participation {
 		this.decidedAt = now;
 	}
 
+	/**
+	 * 참가자가 신청이나 참가를 취소한다. 취소 기한(= 신청 마감)이 지났으면 늦은 취소다. 취소할 수 있는지는 부르는 쪽이 먼저 확인하고, 승인된
+	 * 참가였으면 모임의 승인 인원도 함께 내린다
+	 */
+	public void cancel(LocalDateTime now) {
+		this.status = ParticipationStatus.CANCELED;
+		this.canceledAt = now;
+		this.lateCancel = this.meeting.isApplicationClosed(now);
+	}
+
 }
