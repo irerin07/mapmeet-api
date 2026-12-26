@@ -16,6 +16,7 @@ import com.mapmeet.api.domain.meeting.domain.JoinType;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
 import com.mapmeet.api.domain.meeting.domain.Participation;
+import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
@@ -25,7 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/** 신청과 승인이 같은 순간에 들어와도 정원을 넘지 않고, 한 회원의 신청은 하나만 남는다 */
+/** 신청·승인·취소가 같은 순간에 들어와도 정원을 넘지 않고, 승인 인원이 실제 참가자 수와 같으며, 한 회원의 신청은 하나만 남는다 */
 class ParticipationConcurrencyTest extends IntegrationTestSupport {
 
 	private static final int REQUESTS = 5;
@@ -97,6 +98,44 @@ class ParticipationConcurrencyTest extends IntegrationTestSupport {
 		assertThat(fixtures.find(Meeting.class, meeting.getId()).getApprovedCount()).isEqualTo(2);
 	}
 
+	@Test
+	void 취소_버튼을_5번_연타해도_승인_인원은_1명만_줄어든다() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member(), (builder) -> builder.capacity(4));
+		Member member = fixtures.member();
+		fixtures.approved(meeting, member);
+		fixtures.approved(meeting, fixtures.member());
+		fixtures.approved(meeting, fixtures.member());
+		List<MockHttpServletRequestBuilder> requests = new ArrayList<>();
+		for (int i = 0; i < REQUESTS; i++) {
+			requests.add(cancelRequest(meeting, member));
+		}
+
+		List<MockHttpServletResponse> responses = sendAtOnce(requests);
+
+		assertOnlyOneSucceeded(responses, 204, "PARTICIPATION_NOT_FOUND");
+		Meeting result = fixtures.find(Meeting.class, meeting.getId());
+		assertThat(result.getApprovedCount()).isEqualTo(3).isEqualTo(approvedRows(meeting));
+		assertThat(result.getStatus()).isEqualTo(MeetingStatus.RECRUITING);
+	}
+
+	/** 취소가 먼저면 승인이 실패하고, 승인이 먼저면 승인된 참가를 취소한다. 어느 쪽이든 자리는 남지 않는다 */
+	@Test
+	void 승인과_취소가_동시에_들어와도_승인_인원이_실제_참가자_수와_같다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Member applicant = fixtures.member();
+		Participation waiting = fixtures.requested(meeting, applicant);
+
+		List<MockHttpServletResponse> responses = sendAtOnce(
+				List.of(cancelRequest(meeting, applicant), approveRequest(meeting, host, waiting)));
+
+		assertThat(responses.get(0).getStatus()).isEqualTo(204);
+		assertThat(fixtures.find(Participation.class, waiting.getId()).getStatus())
+			.isEqualTo(ParticipationStatus.CANCELED);
+		assertThat(fixtures.find(Meeting.class, meeting.getId()).getApprovedCount()).isEqualTo(1)
+			.isEqualTo(approvedRows(meeting));
+	}
+
 	/** 정원 2명에 방장만 있는 모임 */
 	private Meeting oneSeatLeft(Member host, JoinType joinType) {
 		return fixtures.meeting(host, (builder) -> builder.joinType(joinType).capacity(2));
@@ -113,12 +152,19 @@ class ParticipationConcurrencyTest extends IntegrationTestSupport {
 	/** 정원 2명이 찼고, 승인 인원이 실제 승인된 참가 행 수와 같다 */
 	private void assertSeatsMatchParticipations(Meeting meeting) {
 		Meeting result = fixtures.find(Meeting.class, meeting.getId());
-		Integer approvedRows = this.jdbcTemplate.queryForObject(
+
+		assertThat(result.getApprovedCount()).isEqualTo(2).isEqualTo(approvedRows(meeting));
+		assertThat(result.getStatus()).isEqualTo(MeetingStatus.FULL);
+	}
+
+	private Integer approvedRows(Meeting meeting) {
+		return this.jdbcTemplate.queryForObject(
 				"select count(*) from participation where meeting_id = ? and status = 'APPROVED'", Integer.class,
 				meeting.getId());
+	}
 
-		assertThat(result.getApprovedCount()).isEqualTo(2).isEqualTo(approvedRows);
-		assertThat(result.getStatus()).isEqualTo(MeetingStatus.FULL);
+	private MockHttpServletRequestBuilder cancelRequest(Meeting meeting, Member member) {
+		return post("/api/meetings/{meetingId}/participations/me/cancel", meeting.getId()).with(auth.as(member));
 	}
 
 	private MockHttpServletRequestBuilder applyRequest(Meeting meeting, Member member) {
