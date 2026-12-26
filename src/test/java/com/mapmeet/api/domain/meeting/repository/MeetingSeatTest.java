@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
 
-/** 승인 인원은 조건부 UPDATE로만 올린다. 자리가 없으면 한 행도 바꾸지 않는다. 승인 인원은 방장을 포함한다 */
+/** 승인 인원은 조건부 UPDATE로만 올리고 내린다. 자리가 없으면 한 행도 바꾸지 않는다. 승인 인원은 방장을 포함한다 */
 class MeetingSeatTest extends RepositoryTestSupport {
 
 	@Autowired
@@ -50,6 +50,36 @@ class MeetingSeatTest extends RepositoryTestSupport {
 		assertThat(this.meetingRepository.takeSeat(meeting.getId())).isEqualTo(1);
 
 		assertSeats(meeting, 2, MeetingStatus.RECRUITING);
+	}
+
+	@Test
+	void 마감된_모임에서_자리가_나면_1명을_빼고_다시_모집중이_된다() {
+		Meeting meeting = meetingWithCapacity(2);
+		this.meetingRepository.takeSeat(meeting.getId());
+
+		assertThat(this.meetingRepository.releaseSeat(meeting.getId())).isEqualTo(1);
+
+		assertSeats(meeting, 1, MeetingStatus.RECRUITING);
+	}
+
+	@Test
+	void 정원_제한이_없는_모임도_자리가_나면_1명을_뺀다() {
+		Meeting meeting = meetingWithCapacity(null);
+		this.meetingRepository.takeSeat(meeting.getId());
+		this.meetingRepository.takeSeat(meeting.getId());
+
+		assertThat(this.meetingRepository.releaseSeat(meeting.getId())).isEqualTo(1);
+
+		assertSeats(meeting, 2, MeetingStatus.RECRUITING);
+	}
+
+	@Test
+	void 방장만_남았으면_방장_자리는_빼지_않고_0을_돌려준다() {
+		Meeting meeting = meetingWithCapacity(2);
+
+		assertThat(this.meetingRepository.releaseSeat(meeting.getId())).isZero();
+
+		assertSeats(meeting, 1, MeetingStatus.RECRUITING);
 	}
 
 	private Meeting meetingWithCapacity(Integer capacity) {
