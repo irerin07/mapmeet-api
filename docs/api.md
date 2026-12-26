@@ -498,6 +498,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 401 | `UNAUTHORIZED` | 로그인하지 않았거나, 탈퇴한 회원의 남은 토큰 | 로그인 화면으로 |
 | 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
 | 404 | `PARTICIPATION_NOT_FOUND` | 신청한 적이 없거나, 이미 취소했거나 거절됨 | 모임 상세를 다시 불러온다 |
+| 409 | `HOST_CANNOT_CANCEL_PARTICIPATION` | 방장 본인 | 방장에게는 참가 취소 버튼을 보여 주지 않는다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
 ### `GET /api/meetings/{meetingId}/applicants`

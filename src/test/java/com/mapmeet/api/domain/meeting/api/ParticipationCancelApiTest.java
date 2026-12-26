@@ -108,6 +108,17 @@ class ParticipationCancelApiTest extends IntegrationTestSupport {
 		assertThat(penaltyEvents()).isEmpty();
 	}
 
+	@Test
+	void 방장은_참가를_취소할_수_없어_409_HOST_CANNOT_CANCEL_PARTICIPATION() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		fixtures.approved(meeting, fixtures.member());
+
+		cancel(host, meeting).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("HOST_CANNOT_CANCEL_PARTICIPATION"));
+		assertThat(fixtures.find(Meeting.class, meeting.getId()).getApprovedCount()).isEqualTo(2);
+	}
+
 	private List<Map<String, Object>> penaltyEvents() {
 		return this.jdbcTemplate.queryForList("select * from penalty_event");
 	}

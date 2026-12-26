@@ -41,6 +41,11 @@ public class ParticipationCancelService {
 		Member member = this.memberLock.lockActive(memberId);
 		Meeting meeting = this.meetingLock.lock(meetingId);
 
+		// 방장이 빠지면 모임이 없어진다. 방장은 모임 취소 규칙을 따른다
+		if (meeting.isHostedBy(member)) {
+			throw new ApiException(ErrorCode.HOST_CANNOT_CANCEL_PARTICIPATION);
+		}
+
 		Participation participation = this.participationRepository.findInProgress(meeting.getId(), member.getId())
 			.orElseThrow(() -> new ApiException(ErrorCode.PARTICIPATION_NOT_FOUND));
 
