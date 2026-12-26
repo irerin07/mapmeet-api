@@ -36,6 +36,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Meeting extends BaseTimeEntity {
 
+	/** 참가자는 집합 몇 분 전까지 참가를 취소할 수 있는지 */
+	private static final int PARTICIPATION_CANCEL_CLOSE_MINUTES = 10;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -198,6 +201,11 @@ public class Meeting extends BaseTimeEntity {
 	/** 집합 시각이 되면 종료 전이어도 고칠 수 없다. 지난 모임의 날짜를 미래로 바꿔 되살리거나, 이의 검토에 쓸 내용이 바뀌는 것을 막는다 */
 	public boolean isEditableAt(LocalDateTime now) {
 		return isActive() && now.isBefore(this.meetAt);
+	}
+
+	/** 참가 취소는 집합 10분 전까지. 그 시각이 되면 취소할 수 없고, 오지 않으면 노쇼로 판정한다 */
+	public boolean isParticipationCancelableAt(LocalDateTime now) {
+		return now.isBefore(this.meetAt.minusMinutes(PARTICIPATION_CANCEL_CLOSE_MINUTES));
 	}
 
 	/** 방장 말고 승인된 사람이 있는지 (승인 인원은 방장을 포함한다) */

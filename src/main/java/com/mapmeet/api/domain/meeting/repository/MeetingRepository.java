@@ -61,6 +61,19 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long>, Meeting
 			""")
 	int takeSeat(@Param("id") long id);
 
+	/**
+	 * 참가를 취소한 사람의 자리를 비운다. 승인 인원을 1명 내리고, 마감(FULL)이었으면 다시 모집중으로 바꾼다. 방장 자리는 비우지 않는다(0을
+	 * 돌려준다). {@link #takeSeat}처럼 이미 읽어 둔 모임 엔티티의 값은 바뀌지 않는다
+	 */
+	@Modifying(flushAutomatically = true)
+	@NativeQuery("""
+			update meeting
+			set status = if(status = 'FULL', 'RECRUITING', status),
+			    approved_count = approved_count - 1
+			where id = :id and approved_count > 1
+			""")
+	int releaseSeat(@Param("id") long id);
+
 	/** 같은 개설 요청 키로 이미 만든 모임의 ID (uk_meeting_host_create_request_key) */
 	@Query("select m.id from Meeting m where m.host.id = :hostId and m.createRequestKey = :key")
 	Optional<Long> findIdByCreateRequestKey(@Param("hostId") Long hostId, @Param("key") String key);

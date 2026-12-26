@@ -217,11 +217,11 @@ com.mapmeet.api
 - `place.location`은 JTS `Point`(SRID 4326)이다. JTS는 x = 경도, y = 위도이고, 축 변환은 Hibernate Spatial이 처리한다(테스트로 확인).
 - `meeting.age_bands`(MySQL SET)는 `Set<AgeBand>`로 변환하고, 비어 있으면 NULL(연령 무관)로 저장한다.
 - `withdrawn_member_archive`, `rejoin_restriction`은 탈퇴 프로시저가 쓰고 애플리케이션은 읽기만 한다.
-- 승인 인원(`approved_count`)은 정원 초과를 막기 위해 조건부 UPDATE 쿼리로만 올린다.
+- 승인 인원(`approved_count`)은 정원 초과를 막기 위해 조건부 UPDATE 쿼리로만 올리고 내린다.
 - 같은 회원의 요청을 한 줄로 세울 때는 회원 행을 잠근다(`MemberRepository.findByIdForUpdate`, 트랜잭션의 첫 조회). MySQL은 쿼리별 잠금 대기 시간을 지원하지 않아, 그 조회 동안만 연결의 `innodb_lock_wait_timeout`을 3초로 줄였다가 되돌린다. 넘으면 서비스가 409 `REQUEST_IN_PROGRESS`로 바꾼다. 모임 행 잠금(`MeetingLock`)도 같은 방식이고, 둘 다 잠글 때는 회원 → 모임 순이다.
 - 모임 개설은 `Idempotency-Key` 헤더(UUID)를 `meeting.create_request_key`에 저장해, 같은 키로 다시 온 요청에 처음 만든 모임을 돌려준다.
 
 ## 아직 없는 것
 
-- 남은 모임 기능(참가 취소, 모임 취소·종료, 체크인, 노쇼 판정)과 그에 필요한 엔티티 상태 변경 메서드
+- 남은 모임 기능(모임 취소·종료, 체크인, 노쇼 판정)과 그에 필요한 엔티티 상태 변경 메서드
 - 실제 본인인증 업체 연동 (지금은 mock)
