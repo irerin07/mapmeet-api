@@ -9,7 +9,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.CannotAcquireLockException;
 
-/** 교착은 409로 나가 오류 응답만 봐서는 알 수 없다. 잠금 순서가 잘못된 코드가 생기면 로그로 찾는다 */
+/** 커밋하거나 저장하다 난 교착은 로그로 찾는다. MemberLock·MeetingLock 안에서 난 교착은 거기서 409로 바뀌어 남지 않는다 */
 @ExtendWith(OutputCaptureExtension.class)
 class LockFailureLogTest {
 
