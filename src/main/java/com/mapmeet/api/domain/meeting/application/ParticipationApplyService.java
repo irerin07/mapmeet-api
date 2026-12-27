@@ -78,7 +78,7 @@ public class ParticipationApplyService {
 	/** 모임 상태보다 먼저 본다. 이미 참가한 사람에게 '정원이 찼다'고 알리지 않게 한다. 회원 행을 잠갔으므로 조회한 뒤 저장해도 겹치지 않는다 */
 	private void checkHistory(Meeting meeting, Member member) {
 		ApplicationHistory history = new ApplicationHistory(
-				this.participationRepository.findStatuses(meeting.getId(), member.getId()));
+				this.participationRepository.findStatusesExceptAutoRejected(meeting.getId(), member.getId()));
 
 		if (history.isInProgress()) {
 			throw new ApiException(ErrorCode.ALREADY_APPLIED);
