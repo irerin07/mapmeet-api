@@ -69,7 +69,7 @@ public class ParticipationCancelService {
 		}
 
 		// 마감 때까지 승인받지 못한 신청은 자동 거절된다. 자동 거절 작업이 아직 돌지 않았어도 이미 거절된 것으로 본다
-		if (participation.isPending() && meeting.isApplicationClosed(now)) {
+		if (participation.isOverdueAt(now)) {
 			throw new ApiException(ErrorCode.APPLICATION_CLOSED);
 		}
 

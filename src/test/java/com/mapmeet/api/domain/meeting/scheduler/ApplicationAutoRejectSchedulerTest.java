@@ -1,0 +1,55 @@
+package com.mapmeet.api.domain.meeting.scheduler;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+
+import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.Participation;
+import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
+import com.mapmeet.api.support.IntegrationTestSupport;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * 무엇을 거절할지의 경계값은 OverdueApplicationQueryTest가 맡는다. 여기서는 작업이 실제로 거절하는지(배선)와 다시 돌았을 때를 본다
+ */
+class ApplicationAutoRejectSchedulerTest extends IntegrationTestSupport {
+
+	@Autowired
+	ApplicationAutoRejectScheduler scheduler;
+
+	@Autowired
+	JdbcTemplate jdbcTemplate;
+
+	@Test
+	void 신청_마감_시각에_작업이_돌면_승인_대기_신청만_자동_거절되고_다시_돌아도_그대로다() {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+		Participation pending = fixtures.requested(meeting, fixtures.member());
+		Participation approved = fixtures.approved(meeting, fixtures.member());
+		LocalDateTime deadline = meeting.getCancelDeadlineAt();
+		clock.set(deadline);
+
+		this.scheduler.rejectOverdueApplications();
+		clock.advance(Duration.ofMinutes(1));
+		releaseLock();
+		this.scheduler.rejectOverdueApplications();
+
+		Participation rejected = fixtures.find(Participation.class, pending.getId());
+		assertThat(rejected.getStatus()).isEqualTo(ParticipationStatus.REJECTED);
+		assertThat(rejected.isAutoRejected()).isTrue();
+		assertThat(rejected.getDecidedAt()).isEqualTo(deadline);
+		assertThat(fixtures.find(Participation.class, approved.getId()).getStatus())
+			.isEqualTo(ParticipationStatus.APPROVED);
+		assertThat(fixtures.find(Meeting.class, meeting.getId()).getApprovedCount()).isEqualTo(2);
+	}
+
+	/** lockAtLeastFor 동안 쥐고 있는 잠금을 풀어 다음 실행을 흉내 낸다 */
+	private void releaseLock() {
+		this.jdbcTemplate.update("update shedlock set lock_until = locked_at");
+	}
+
+}

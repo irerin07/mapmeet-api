@@ -102,6 +102,11 @@ public class Participation {
 		return this.status == ParticipationStatus.REQUESTED;
 	}
 
+	/** 신청 마감 시각이 됐는데 아직 승인 대기인지. 자동 거절 작업이 돌기 전이어도 이미 거절된 것으로 본다 */
+	public boolean isOverdueAt(LocalDateTime now) {
+		return isPending() && this.meeting.isApplicationClosed(now);
+	}
+
 	/** 승인 대기인지는 부르는 쪽이 먼저 확인하고, 모임의 승인 인원도 함께 올린다 */
 	public void approve(LocalDateTime now) {
 		this.status = ParticipationStatus.APPROVED;
