@@ -98,6 +98,24 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 		assertThat(statusOfMeeting()).isEqualTo(MeetingStatus.RECRUITING);
 	}
 
+	/** 회원 → 모임 순서가 뒤집히면 같은 방장의 다른 요청과 서로 기다리고, 앞 취소를 보지 못해 취소 횟수를 덜 센다 */
+	@Test
+	void 방장의_회원_행을_기다리는_동안_모임을_잠그지_않는다() throws Exception {
+		CompletableFuture<MockHttpServletResponse> response = new TransactionTemplate(this.transactionManager)
+			.execute((status) -> {
+				this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
+						this.host.getId());
+				CompletableFuture<MockHttpServletResponse> sent = CompletableFuture.supplyAsync(this::cancel);
+				settle();
+				this.jdbcTemplate.queryForObject("select id from meeting where id = ? for update nowait", Long.class,
+						this.meeting.getId());
+
+				return sent;
+			});
+
+		assertThat(response.get(60, TimeUnit.SECONDS).getStatus()).isEqualTo(204);
+	}
+
 	/** 요청이 잠금 앞에서 멈출 때까지 기다린다. 잠금 대기 한도(3초)보다 짧아야 한다 */
 	private static void settle() {
 		try {
