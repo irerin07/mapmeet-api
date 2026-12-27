@@ -227,6 +227,13 @@ public class Meeting extends BaseTimeEntity {
 		this.endedAt = now;
 	}
 
+	/** 참가자 없는 모임을 방장이 취소한다. 취소할 수 있는지는 부르는 쪽이 먼저 확인한다 */
+	public void cancelWithoutParticipants(LocalDateTime now) {
+		this.status = MeetingStatus.CANCELED;
+		this.canceledAt = now;
+		this.cancelType = CancelType.NO_PARTICIPANTS;
+	}
+
 	/** 방장 말고 승인된 사람이 있는지 (승인 인원은 방장을 포함한다) */
 	public boolean hasApprovedParticipants() {
 		return this.approvedCount > 1;
