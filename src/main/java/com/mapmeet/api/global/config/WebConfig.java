@@ -14,7 +14,8 @@ public class WebConfig implements WebMvcConfigurer {
 
 	@Override
 	public void configureContentNegotiation(ContentNegotiationConfigurer configurer) {
-		configurer.ignoreAcceptHeader(true).defaultContentType(MediaType.APPLICATION_JSON);
+		// 액추에이터처럼 전용 형식만 내는 곳은 JSON 하나로 묶으면 응답을 만들지 못하므로, JSON 다음으로 모든 형식을 허용한다
+		configurer.ignoreAcceptHeader(true).defaultContentType(MediaType.APPLICATION_JSON, MediaType.ALL);
 	}
 
 }
