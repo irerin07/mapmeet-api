@@ -1,8 +1,7 @@
 spring:
   application:
     name: mapmeet-api
-  profiles:
-    default: local
+  # 기본 프로필은 두지 않는다. 실행할 때 SPRING_PROFILES_ACTIVE로 직접 지정하고, 없으면 앱이 뜨지 않는다 (RequiredProfileEnvironmentPostProcessor)
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/mapmeet?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
     username: ${DB_USERNAME:mapmeet}
@@ -19,6 +18,19 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  # 파일이나 폼을 받는 API가 없다. 본문을 미리 해석하다 실패하면 500·401로 나가므로 끈다 (본문을 받는 API는 415로 거절하고, 안 받는 API는 무시한다). 파일 올리기를 만들 때 multipart를 켠다
+  servlet:
+    multipart:
+      enabled: false
+  mvc:
+    formcontent:
+      filter:
+        enabled: false
+
+mapmeet:
+  identity:
+    # CI를 HMAC-SHA256으로 해시하는 비밀키. 운영에서는 환경 변수로 넣고 바꾸지 않는다
+    ci-hash-secret: ${CI_HASH_SECRET}
 
 jwt:
   secret: ${JWT_SECRET}

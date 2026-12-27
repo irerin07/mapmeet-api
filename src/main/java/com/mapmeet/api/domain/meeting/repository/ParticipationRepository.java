@@ -1,0 +1,79 @@
+package com.mapmeet.api.domain.meeting.repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import com.mapmeet.api.domain.meeting.domain.OverdueApplication;
+import com.mapmeet.api.domain.meeting.domain.Participation;
+import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface ParticipationRepository
+		extends JpaRepository<Participation, Long>, MyMeetingRepository, ApplicantRepository {
+
+	/** 다른 모임의 신청 ID를 이 모임 주소로 보내면 없는 신청으로 본다 */
+	Optional<Participation> findByIdAndMeetingId(long id, long meetingId);
+
+	/** 한 회원이 한 모임에 낸 신청 중 승인을 기다리거나 승인된 것. 많아야 1개다 (uk_participation_active) */
+	@Query("""
+			select p from Participation p
+			where p.meeting.id = :meetingId
+			  and p.member.id = :memberId
+			  and p.status in (com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED,
+			                   com.mapmeet.api.domain.meeting.domain.ParticipationStatus.APPROVED)
+			""")
+	Optional<Participation> findInProgress(@Param("meetingId") long meetingId, @Param("memberId") long memberId);
+
+	/**
+	 * 한 회원이 한 모임에 낸 신청의 상태. 거절·취소한 신청도 행이 남아 있다. 자동 거절된 신청은 재신청을 막지 않으므로 뺀다. 신청 마감이 지난 승인
+	 * 대기도 곧 자동 거절되므로 함께 뺀다
+	 */
+	@Query("""
+			select p.status from Participation p
+			join p.meeting m
+			where m.id = :meetingId
+			  and p.member.id = :memberId
+			  and p.autoRejected = false
+			  and (p.status <> com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED
+			       or m.cancelDeadlineAt > :now)
+			""")
+	List<ParticipationStatus> findStatusesExceptAutoRejected(@Param("meetingId") long meetingId,
+			@Param("memberId") long memberId, @Param("now") LocalDateTime now);
+
+	/** 신청 마감 시각이 됐는데 아직 승인 대기인 신청. 먼저 신청한 순. 종료된 모임에 남은 신청도 찾는다 */
+	@Query("""
+			select new com.mapmeet.api.domain.meeting.domain.OverdueApplication(p.id, p.member.id, m.id)
+			from Participation p
+			join p.meeting m
+			where p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED
+			  and m.cancelDeadlineAt <= :now
+			order by p.id
+			""")
+	List<OverdueApplication> findOverdueApplications(@Param("now") LocalDateTime now);
+
+	/** {@link #findOverdueApplications}와 같은 신청을 한 모임에서만 찾는다 */
+	@Query("""
+			select new com.mapmeet.api.domain.meeting.domain.OverdueApplication(p.id, p.member.id, m.id)
+			from Participation p
+			join p.meeting m
+			where p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED
+			  and m.cancelDeadlineAt <= :now
+			  and m.id = :meetingId
+			order by p.id
+			""")
+	List<OverdueApplication> findOverdueApplicationsOf(@Param("meetingId") long meetingId,
+			@Param("now") LocalDateTime now);
+
+	/** 이 모임에 승인을 기다리는 신청이 있는지. 신청 마감이 지났는데 아직 자동 거절하지 못한 것도 센다 */
+	@Query("""
+			select count(p) > 0 from Participation p
+			where p.meeting.id = :meetingId
+			  and p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED
+			""")
+	boolean existsWaitingApplication(@Param("meetingId") long meetingId);
+
+}

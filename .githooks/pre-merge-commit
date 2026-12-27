@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+# Git Flow: main·develop으로의 합치기는 GitHub PR(병합 커밋)로만 한다. 로컬 병합 커밋을 막는다.
+# (git pull --ff-only 같은 fast-forward는 병합 커밋을 만들지 않아 이 훅을 거치지 않는다)
+. "$(dirname "$0")/gitflow-lib.sh"
+
+branch=$(current_branch)
+if [ -n "$branch" ] && is_protected "$branch"; then
+	echo "[pre-merge-commit] '$branch'에는 로컬에서 병합할 수 없습니다. GitHub PR로 합치세요: gh pr create --base $branch"
+	exit 1
+fi

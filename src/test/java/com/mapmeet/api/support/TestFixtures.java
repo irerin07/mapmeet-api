@@ -6,14 +6,14 @@ import java.time.LocalDateTime;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
-import com.mapmeet.api.domain.category.Category;
-import com.mapmeet.api.domain.meeting.JoinType;
-import com.mapmeet.api.domain.meeting.Meeting;
-import com.mapmeet.api.domain.meeting.Participation;
-import com.mapmeet.api.domain.member.Gender;
-import com.mapmeet.api.domain.member.Member;
-import com.mapmeet.api.domain.place.Place;
-import com.mapmeet.api.domain.place.PlaceSource;
+import com.mapmeet.api.domain.category.domain.Category;
+import com.mapmeet.api.domain.meeting.domain.JoinType;
+import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.Participation;
+import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.domain.place.domain.Place;
+import com.mapmeet.api.domain.place.domain.PlaceSource;
+import com.mapmeet.api.global.common.Gender;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.locationtech.jts.geom.Coordinate;
@@ -91,18 +91,34 @@ public class TestFixtures {
 		return place(37.5665, 126.9780);
 	}
 
+	/** 서울 중구(11140) 장소 */
 	public Place place(double latitude, double longitude) {
+		return place(latitude, longitude, "11140");
+	}
+
+	/** districtCode가 null이면 시군구를 모르는 장소 */
+	public Place place(double latitude, double longitude, String districtCode) {
+		return place(latitude, longitude, (builder) -> builder.districtCode(districtCode));
+	}
+
+	/** 이름을 정한 장소 (검색용) */
+	public Place place(String name, double latitude, double longitude) {
+		return place(latitude, longitude, (builder) -> builder.name(name));
+	}
+
+	private Place place(double latitude, double longitude, Consumer<Place.PlaceBuilder> custom) {
 		long n = SEQ.incrementAndGet();
-		return persist(Place.builder()
+		Place.PlaceBuilder builder = Place.builder()
 			.source(PlaceSource.SANGGA)
 			.sourceId("TEST-" + n)
 			.name("테스트 장소 " + n)
 			.roadAddress("서울특별시 중구 세종대로 110")
-			.sigunguCode("11140")
+			.districtCode("11140")
 			.location(WGS84.createPoint(new Coordinate(longitude, latitude))) // JTS는 (경도,
 																				// 위도)
-			.dataVersion("TEST")
-			.build());
+			.dataVersion("TEST");
+		custom.accept(builder);
+		return persist(builder.build());
 	}
 
 	/** V1 시드 카테고리: FOOD, SPORTS, TALK, ETC */

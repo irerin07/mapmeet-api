@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
-import com.mapmeet.api.config.ClockConfig;
+import com.mapmeet.api.global.config.ClockConfig;
 
 /**
  * 테스트용 시계. 기본값은 2027-01-04(월) 10:00 KST로 고정되어 있고, 테스트마다 reset된다. 마감·체크인·제재 기간 같은 시간 규칙은

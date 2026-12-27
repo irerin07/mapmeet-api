@@ -7,34 +7,33 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
 
-import com.mapmeet.api.domain.category.Category;
-import com.mapmeet.api.domain.chat.ChatMessage;
-import com.mapmeet.api.domain.meeting.AgeBand;
-import com.mapmeet.api.domain.meeting.CancelRequest;
-import com.mapmeet.api.domain.meeting.CancelVote;
-import com.mapmeet.api.domain.meeting.JoinType;
-import com.mapmeet.api.domain.meeting.Meeting;
-import com.mapmeet.api.domain.meeting.MeetingStatus;
-import com.mapmeet.api.domain.meeting.Participation;
-import com.mapmeet.api.domain.meeting.ParticipationRole;
-import com.mapmeet.api.domain.meeting.ParticipationStatus;
-import com.mapmeet.api.domain.member.Gender;
-import com.mapmeet.api.domain.member.Member;
-import com.mapmeet.api.domain.member.MemberStatus;
-import com.mapmeet.api.domain.member.RefreshToken;
-import com.mapmeet.api.domain.member.WithdrawnMemberArchive;
-import com.mapmeet.api.domain.place.Place;
-import com.mapmeet.api.domain.place.PlaceSource;
-import com.mapmeet.api.domain.report.Report;
-import com.mapmeet.api.domain.report.ReportReasonCode;
-import com.mapmeet.api.domain.report.ReportStatus;
-import com.mapmeet.api.domain.report.ReportType;
-import com.mapmeet.api.domain.sanction.PenaltyEvent;
-import com.mapmeet.api.domain.sanction.PenaltyType;
-import com.mapmeet.api.domain.sanction.Sanction;
-import com.mapmeet.api.domain.sanction.SanctionType;
+import com.mapmeet.api.domain.category.domain.Category;
+import com.mapmeet.api.domain.chat.domain.ChatMessage;
+import com.mapmeet.api.domain.meeting.domain.AgeBand;
+import com.mapmeet.api.domain.meeting.domain.CancelRequest;
+import com.mapmeet.api.domain.meeting.domain.CancelVote;
+import com.mapmeet.api.domain.meeting.domain.JoinType;
+import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
+import com.mapmeet.api.domain.meeting.domain.Participation;
+import com.mapmeet.api.domain.meeting.domain.ParticipationRole;
+import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
+import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.domain.member.domain.MemberStatus;
+import com.mapmeet.api.domain.member.domain.RefreshToken;
+import com.mapmeet.api.domain.member.domain.WithdrawnMemberArchive;
+import com.mapmeet.api.domain.place.domain.Place;
+import com.mapmeet.api.domain.place.domain.PlaceSource;
+import com.mapmeet.api.domain.report.domain.Report;
+import com.mapmeet.api.domain.report.domain.ReportReasonCode;
+import com.mapmeet.api.domain.report.domain.ReportStatus;
+import com.mapmeet.api.domain.report.domain.ReportType;
+import com.mapmeet.api.domain.sanction.domain.PenaltyEvent;
+import com.mapmeet.api.domain.sanction.domain.PenaltyType;
+import com.mapmeet.api.domain.sanction.domain.Sanction;
+import com.mapmeet.api.domain.sanction.domain.SanctionType;
+import com.mapmeet.api.global.common.Gender;
 import com.mapmeet.api.support.RepositoryTestSupport;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.locationtech.jts.geom.Coordinate;
@@ -69,7 +68,7 @@ class EntityMappingTest extends RepositoryTestSupport {
 			.source(PlaceSource.SANGGA)
 			.sourceId("S-1")
 			.name("스타벅스 시청점")
-			.sigunguCode("11140")
+			.districtCode("11140")
 			.location(WGS84.createPoint(new Coordinate(126.9780, 37.5665)))
 			.dataVersion("202609")
 			.build());
@@ -176,7 +175,7 @@ class EntityMappingTest extends RepositoryTestSupport {
 		CancelRequest request = em.merge(new CancelRequest(meeting, "개인 사정", 1, MEET_AT.minusHours(5)));
 		em.persist(new CancelVote(request, guest, true));
 		ChatMessage message = em.merge(new ChatMessage(meeting, guest, "안녕하세요"));
-		em.persist(new RefreshToken(host, "a".repeat(64), MEET_AT.plusDays(14)));
+		em.persist(new RefreshToken(host, "a".repeat(64), "f".repeat(36), MEET_AT.plusDays(14)));
 
 		PenaltyEvent noShow = em.merge(new PenaltyEvent(guest, PenaltyType.NO_SHOW, guestRow, MEET_AT.plusMinutes(40)));
 		em.persist(Sanction.builder()
@@ -209,6 +208,25 @@ class EntityMappingTest extends RepositoryTestSupport {
 					org.assertj.core.groups.Tuple.tuple(ReportType.GENERAL, ReportStatus.RECEIVED),
 					org.assertj.core.groups.Tuple.tuple(ReportType.GENERAL, ReportStatus.RECEIVED));
 		assertThat(em.find(Participation.class, hostRow.getId()).getRole()).isEqualTo(ParticipationRole.HOST);
+	}
+
+	@Test
+	void 리프레시_토큰의_로그인_묶음과_사용_시각이_저장된다() {
+		String familyId = "0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f";
+		RefreshToken unused = em.merge(new RefreshToken(host, "b".repeat(64), familyId, MEET_AT.plusDays(14)));
+		RefreshToken used = em.merge(new RefreshToken(host, "c".repeat(64), familyId, MEET_AT.plusDays(14)));
+		em.flush();
+		// 사용 표시는 운영 코드에서 조건부 UPDATE(RefreshTokenRepository.markUsedIfUnused)로만 한다
+		em.createNativeQuery("update refresh_token set used_at = :now where id = :id")
+			.setParameter("now", MEET_AT)
+			.setParameter("id", used.getId())
+			.executeUpdate();
+		reload();
+
+		RefreshToken foundUnused = em.find(RefreshToken.class, unused.getId());
+		assertThat(foundUnused.getFamilyId()).isEqualTo(familyId);
+		assertThat(foundUnused.getUsedAt()).isNull();
+		assertThat(em.find(RefreshToken.class, used.getId()).getUsedAt()).isEqualTo(MEET_AT);
 	}
 
 	@Test

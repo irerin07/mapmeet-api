@@ -1,0 +1,41 @@
+---
+paths:
+  - "src/main/java/com/mapmeet/api/domain/*/domain/**"
+  - "src/main/java/com/mapmeet/api/domain/*/repository/**"
+  - "src/main/java/com/mapmeet/api/domain/*/application/**"
+  - "src/main/java/com/mapmeet/api/domain/*/scheduler/**"
+---
+
+# 엔티티·서비스·리포지토리 규칙
+
+## 엔티티
+- setter 금지. 생성은 빌더나 정적 팩터리, 상태 변경은 규칙 이름을 딴 메서드(`approve()`, `cancel(now)`)로 한다
+- 연관관계는 `@ManyToOne(fetch = LAZY)` 단방향이 기본이다. 컬렉션 매핑은 꼭 필요할 때만 추가한다
+- enum 컬럼은 `@Enumerated(STRING)` + 스키마와 같은 `columnDefinition` (`ddl-auto: validate`라서 다르면 앱이 뜨지 않는다)
+
+## 서비스
+- 트랜잭션(`@Transactional`)은 서비스에 건다
+- 규칙에 쓰는 "지금"은 반드시 주입받은 `Clock`에서 가져온다 (`LocalDateTime.now(clock)`). `LocalDateTime.now()` 직접 호출 금지. 시간대는 Asia/Seoul
+- 승인 인원(`approved_count`)처럼 동시성이 걸린 값은 조건부 UPDATE로 바꾼다 (읽고 더해서 저장하지 않는다)
+- 서비스는 다른 도메인의 리포지토리를 직접 쓰지 않는다. 다른 도메인의 데이터는 그 도메인 `application`의 입구(`MemberLock`, `PlaceReader`, `CategoryReader`)로 얻는다. "쓸 수 있는 회원·장소" 같은 판단과 그 예외 변환은 그 도메인 안에 한 번만 둔다 (`LayerDependencyTest`가 막는다)
+  - 입구는 `@Component`이고 `@Transactional`을 붙이지 않아 부르는 쪽 트랜잭션에 참여한다. 이름은 하는 일로 짓는다: 조회는 `<도메인>Reader.getActive(id)`, 잠금은 `MemberLock`
+  - 입구가 없으면 그 도메인 `application`에 새로 만든다. 다른 도메인 서비스끼리 서로 부르지 않는다 (순환이 생긴다)
+- 같은 도메인 안의 리포지토리는 엔티티가 달라도 서비스가 직접 쓴다 (`MeetingCreateService` → `MeetingRepository`·`ParticipationRepository`, `SignupService` → 회원 리포지토리 3개). 경계는 엔티티가 아니라 도메인(패키지)이다
+  - 대신 판단은 서비스에 짜지 않는다. 상태·역할을 정하는 규칙은 엔티티 메서드·정적 팩터리에(`Participation.host(meeting)`, `Participation.request(meeting, member)`), 반복되는 조회 조건은 이름 붙인 리포지토리 메서드에 둔다. 서비스는 언제 만들고 저장할지만 안다
+  - 서비스가 상태 enum 상수(`*Status`)를 직접 쓰는 것은 `StatusJudgmentRuleTest`가 막는다. 나머지(역할 비교 등)는 ArchUnit으로 막을 수 없어 리뷰로 지킨다. 서비스에 `if (status == ... && role == ...)` 같은 판단이 보이면 엔티티로 옮긴다
+  - 입구 클래스는 미리 만들지 않는다. 같은 도메인의 서비스 두 곳 이상에서 같은 판단·조회 조건이 반복될 때 엔티티·리포지토리 메서드로 모은다
+- 같은 회원의 요청을 한 줄로 세워야 하면(개수를 세고 저장, 멱등키 확인) `MemberLock.lockActive(memberId)`를 **트랜잭션의 첫 DB 읽기**로 부른다. 앞에 일반 조회가 있으면 그 시점 스냅샷을 계속 보게 되어 잠금이 검사를 지켜 주지 못한다. 잠금은 3초까지만 기다리고, 넘으면 409 `REQUEST_IN_PROGRESS`, 탈퇴 회원은 401 `UNAUTHORIZED` (`MemberLock`이 바꾼다)
+- 모임 행을 고치거나 모임 값으로 참가를 판단하면 `MeetingLock.lock(meetingId)`으로 모임 행을 잠근다. 순서는 항상 회원 → 모임이고(반대면 서로 기다린다), 잠그기 전에 모임·참가 행을 일반 조회로 읽지 않는다
+- 유니크 중복은 미리 조회하지 말고 제약 위반을 잡아 `ErrorCode`로 바꾼다 (동시에 들어오면 조회는 둘 다 통과한다)
+- 외부 연동은 `application`에 인터페이스를 두고 `infra`가 구현한다 (예: `IdentityVerificationClient`)
+- CI 원문은 저장하지 않는다. `CiHasher`(HMAC-SHA256) 결과만 저장·비교한다
+
+## 주기 작업
+- `domain/<도메인>/scheduler`의 `@Component`에 `@Scheduled(zone = "Asia/Seoul")`와 `@SchedulerLock(name, lockAtMostFor, lockAtLeastFor)`을 함께 붙인다. 서버가 여러 대일 수 있다. 스케줄러는 언제 도는지만 알고, 할 일은 서비스에 둔다
+- 잠금은 `lockAtMostFor`가 지나면 풀리므로, 서비스는 두 번 돌아도 결과가 같게 만든다
+- 테스트에서는 꺼져 있다(`mapmeet.scheduling.enabled=false`). 스케줄러 메서드를 직접 불러 검사한다. 예시: `ExpiredRefreshTokenCleanupScheduler`
+
+## 페이징 쿼리
+- Spring Data의 `Pageable`·`PageRequest`·`Page`·`Slice`를 쓰지 않는다. page·size를 int 그대로 받는다 (`PagingRuleTest`가 막는다)
+- 기본은 count 쿼리 없이 다음 페이지 여부만 안다: `.offset(Paging.offset(page, size)).limit(Paging.fetchSize(size))`(size + 1개)로 자르고 `PagedResult.fromFetched(rows, page, size)`를 돌려준다
+- 전체 개수가 꼭 필요한 화면(페이지 번호 버튼, 관리자 목록)만 `.limit(size)` + count 쿼리 후 `PagedResult.withTotal(rows, page, size, total)`. 무한 스크롤·지도 목록에는 count를 붙이지 않는다

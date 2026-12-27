@@ -1,5 +1,6 @@
 erDiagram
     member ||--o{ refresh_token : 로그인
+    member ||--o{ member_agreement : 가입_동의
     member ||--o| withdrawn_member_archive : 탈퇴_후_1년_보관
     member ||--o{ meeting : 방장
     member ||--o{ participation : 참가
@@ -11,6 +12,8 @@ erDiagram
     category ||--o{ category : 하위
     category ||--o{ meeting : 분류
     place ||--o{ meeting : 같은_장소_한_핀
+    district ||--o{ place : 시군구_묶음_FK_없음
+    province ||--o{ district : 코드_앞_2자리_FK_없음
     meeting ||--o{ participation : 참가자
     meeting ||--o{ chat_message : 채팅방
     meeting ||--o{ cancel_request : 방장_취소
@@ -63,7 +66,17 @@ erDiagram
         BIGINT id PK
         BIGINT member_id FK
         CHAR token_hash UK
+        CHAR family_id
         DATETIME expires_at
+        DATETIME used_at
+    }
+
+    member_agreement {
+        BIGINT id PK
+        BIGINT member_id FK
+        ENUM type
+        VARCHAR version
+        DATETIME agreed_at
     }
 
     category {
@@ -78,10 +91,26 @@ erDiagram
         ENUM source
         VARCHAR source_id
         VARCHAR name
-        CHAR sigungu_code
+        CHAR district_code
         POINT location
         VARCHAR data_version
         BOOLEAN active
+    }
+
+    district {
+        CHAR code PK
+        VARCHAR province_name
+        VARCHAR name
+        DOUBLE latitude
+        DOUBLE longitude
+    }
+
+    province {
+        CHAR code PK
+        VARCHAR name
+        VARCHAR short_name
+        DOUBLE latitude
+        DOUBLE longitude
     }
 
     meeting {
@@ -91,8 +120,8 @@ erDiagram
         BIGINT category_id FK
         VARCHAR title
         DATETIME meet_at
-        TINYINT capacity
-        TINYINT approved_count
+        SMALLINT capacity
+        SMALLINT approved_count
         ENUM join_type
         ENUM gender_condition
         SET age_bands
@@ -103,6 +132,7 @@ erDiagram
         ENUM cancel_type
         DATETIME canceled_at
         DATETIME attendance_judged_at
+        VARCHAR create_request_key UK
     }
 
     participation {
@@ -149,6 +179,13 @@ erDiagram
         ENUM type
         DATETIME occurred_at
         DATETIME revoked_at
+    }
+
+    shedlock {
+        VARCHAR name PK
+        DATETIME lock_until
+        DATETIME locked_at
+        VARCHAR locked_by
     }
 
     sanction {

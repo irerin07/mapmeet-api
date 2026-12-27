@@ -53,11 +53,11 @@ CREATE TABLE withdrawn_member_archive (
     CONSTRAINT fk_archive_member FOREIGN KEY (member_id) REFERENCES member (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 탈퇴 후 재가입 제한 (제재 이력 1년, 영구 정지 5년). 기간이 지나면 배치로 삭제
+-- 탈퇴 후 재가입 제한 (제재 이력 1년, 영구 정지 5년, 탈퇴 때 진행 중인 개설 제한은 그 종료 시각까지. Flyway V4~V6). 기간이 지나면 배치로 삭제
 CREATE TABLE rejoin_restriction (
     id          BIGINT    NOT NULL AUTO_INCREMENT,
     ci_hash     CHAR(64)  NOT NULL,
-    reason      ENUM('SANCTIONED','BANNED') NOT NULL,
+    reason      ENUM('SANCTIONED','BANNED','CREATE_RESTRICTED') NOT NULL,
     expires_at  DATETIME  NOT NULL,
     created_at  DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -65,17 +65,33 @@ CREATE TABLE rejoin_restriction (
     KEY idx_rejoin_expires (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- JWT 리프레시 토큰 (원문 대신 해시 저장)
+-- JWT 리프레시 토큰 (원문 대신 해시 저장). family_id·used_at은 Flyway V3: 회전 + 재사용 감지
 CREATE TABLE refresh_token (
     id          BIGINT    NOT NULL AUTO_INCREMENT,
     member_id   BIGINT    NOT NULL,
     token_hash  CHAR(64)  NOT NULL,
+    family_id   CHAR(36)  NOT NULL COMMENT '로그인 한 번에서 이어지는 토큰 묶음 (UUID)',
     expires_at  DATETIME  NOT NULL,
+    used_at     DATETIME  NULL     COMMENT '재발급에 쓴 시각. NULL이면 아직 쓰지 않은 토큰',
     created_at  DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uk_refresh_token_hash (token_hash),
     KEY idx_refresh_member (member_id),
+    KEY idx_refresh_token_family_id (family_id),
+    KEY idx_refresh_token_expires_at (expires_at),
     CONSTRAINT fk_refresh_member FOREIGN KEY (member_id) REFERENCES member (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 가입 동의 기록 (Flyway V2). 동의한 항목마다 한 행
+CREATE TABLE member_agreement (
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    member_id   BIGINT       NOT NULL,
+    type        ENUM('TERMS_OF_SERVICE','PRIVACY_COLLECTION','CI_RETENTION','LOCATION_SERVICE','MARKETING') NOT NULL COMMENT '동의 항목. MARKETING만 선택',
+    version     VARCHAR(20)  NOT NULL COMMENT '동의한 약관 버전',
+    agreed_at   DATETIME     NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_member_agreement (member_id, type, version),
+    CONSTRAINT fk_member_agreement_member FOREIGN KEY (member_id) REFERENCES member (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ---------------------------------------------------------------
@@ -102,7 +118,7 @@ CREATE TABLE place (
     industry_name   VARCHAR(100)  NULL,
     road_address    VARCHAR(300)  NULL,
     jibun_address   VARCHAR(300)  NULL,
-    sigungu_code    CHAR(5)       NULL     COMMENT '비회원 지역별 모임 수 집계용',
+    district_code   CHAR(5)       NULL     COMMENT '시군구 코드. 지도 시군구 묶음·비회원 지역별 모임 수 집계용 (V11에서 sigungu_code에서 이름 변경)',
     location        POINT         NOT NULL SRID 4326,
     data_version    VARCHAR(20)   NOT NULL COMMENT '적재 기준 (예: 202609)',
     active          BOOLEAN       NOT NULL DEFAULT TRUE COMMENT '재적재 때 원본에서 사라지면 FALSE. 모임이 참조하므로 삭제하지 않음',
@@ -112,7 +128,7 @@ CREATE TABLE place (
     UNIQUE KEY uk_place_source (source, source_id),
     SPATIAL KEY sidx_place_location (location),
     FULLTEXT KEY ftx_place_name (name) WITH PARSER ngram,
-    KEY idx_place_sigungu (sigungu_code)
+    KEY idx_place_district (district_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ---------------------------------------------------------------
@@ -126,8 +142,8 @@ CREATE TABLE meeting (
     title               VARCHAR(100)  NOT NULL,
     description         TEXT          NOT NULL,
     meet_at             DATETIME      NOT NULL COMMENT '집합 시간',
-    capacity            TINYINT UNSIGNED NOT NULL COMMENT '방장 포함',
-    approved_count      TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT '승인 인원(방장 포함). 조건부 UPDATE로 정원 동시성 제어',
+    capacity            SMALLINT UNSIGNED NULL COMMENT '방장 포함. NULL = 제한 없음',
+    approved_count      SMALLINT UNSIGNED NOT NULL DEFAULT 1 COMMENT '승인 인원(방장 포함). 조건부 UPDATE로 정원 동시성 제어',
     join_type           ENUM('APPROVAL','INSTANT') NOT NULL DEFAULT 'APPROVAL',
     gender_condition    ENUM('ANY','MALE','FEMALE') NOT NULL DEFAULT 'ANY',
     age_bands           SET('20S','30S','40S','50_PLUS') NULL COMMENT 'NULL = 연령 무관. 만 나이 기준',
@@ -137,6 +153,7 @@ CREATE TABLE meeting (
     status              ENUM('RECRUITING','FULL','ENDED','CANCELED') NOT NULL DEFAULT 'RECRUITING',
     attendance_judged_at DATETIME     NULL     COMMENT '노쇼 판정 배치 완료 시각 (중복 실행 방지)',
     kakao_map_url       VARCHAR(500)  NULL     COMMENT '방장이 붙여 넣은 카카오맵 링크',
+    create_request_key  VARCHAR(36)   NULL     COMMENT '개설 요청 멱등키(UUID). 같은 키 재요청은 이 모임을 돌려준다',
     ended_at            DATETIME      NULL,
     canceled_at         DATETIME      NULL,
     cancel_type         ENUM('NO_PARTICIPANTS','AGREED','ADMIN') NULL
@@ -150,10 +167,11 @@ CREATE TABLE meeting (
     KEY idx_meeting_checkin_end (status, checkin_end_at),
     KEY idx_meeting_deadline (status, cancel_deadline_at),
     KEY idx_meeting_host_cancel (host_id, cancel_type, canceled_at),
+    UNIQUE KEY uk_meeting_host_create_request_key (host_id, create_request_key),
     CONSTRAINT fk_meeting_host FOREIGN KEY (host_id) REFERENCES member (id),
     CONSTRAINT fk_meeting_place FOREIGN KEY (place_id) REFERENCES place (id),
     CONSTRAINT fk_meeting_category FOREIGN KEY (category_id) REFERENCES category (id),
-    CONSTRAINT ck_meeting_capacity CHECK (capacity >= 2 AND approved_count <= capacity),
+    CONSTRAINT ck_meeting_capacity CHECK (capacity IS NULL OR (capacity BETWEEN 2 AND 999 AND approved_count <= capacity)),
     CONSTRAINT ck_meeting_times CHECK (cancel_deadline_at <= meet_at AND checkin_start_at < checkin_end_at),
     CONSTRAINT ck_meeting_cancel CHECK ((status = 'CANCELED') = (cancel_type IS NOT NULL AND canceled_at IS NOT NULL)),
     CONSTRAINT ck_meeting_checkin_window CHECK (
@@ -173,7 +191,7 @@ CREATE TABLE participation (
     status              ENUM('REQUESTED','APPROVED','REJECTED','CANCELED') NOT NULL,
     auto_rejected       BOOLEAN   NOT NULL DEFAULT FALSE COMMENT '신청 마감 시 승인 대기 자동 거절',
     late_cancel         BOOLEAN   NOT NULL DEFAULT FALSE COMMENT '취소 기한 후 취소',
-    attendance          ENUM('ATTENDED','NO_SHOW','APPEALING','CORRECTED') NULL COMMENT 'NULL = 판정 전',
+    attendance          ENUM('ATTENDED','NO_SHOW','APPEALING','CORRECTED','HOST_ABSENT') NULL COMMENT 'NULL = 판정 전. HOST_ABSENT = 방장 불참(방장이 체크인하지 않은 모임의 참가자, Flyway V7)',
     checked_in_at       DATETIME  NULL,
     checkin_distance_m  SMALLINT UNSIGNED NULL COMMENT '체크인 시 장소까지 거리. 좌표 원본은 저장하지 않음',
     requested_at        DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -189,12 +207,13 @@ CREATE TABLE participation (
     UNIQUE KEY uk_participation_host (host_meeting_id),
     KEY idx_participation_member (member_id, status),
     KEY idx_participation_meeting (meeting_id, status),
+    KEY idx_participation_status_meeting (status, meeting_id),
     CONSTRAINT fk_participation_meeting FOREIGN KEY (meeting_id) REFERENCES meeting (id),
     CONSTRAINT fk_participation_member FOREIGN KEY (member_id) REFERENCES member (id),
     CONSTRAINT ck_participation_host CHECK (role = 'PARTICIPANT' OR status IN ('APPROVED','CANCELED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 재신청 제한: 거절된 모임에는 다시 신청할 수 없고, 같은 모임 취소는 3회까지 (3회 취소 뒤에는 재신청 불가)
+-- 재신청 제한: 방장이 거절한 모임에는 다시 신청할 수 없고(신청 마감 때 자동 거절된 것은 막지 않음, Flyway V17), 같은 모임 취소는 3회까지 (3회 취소 뒤에는 재신청 불가)
 -- 애플리케이션도 같은 검사를 해서 사용자에게 알맞은 안내를 보여 준다. 트리거는 마지막 안전장치
 DELIMITER //
 CREATE TRIGGER trg_participation_reapply BEFORE INSERT ON participation
@@ -202,7 +221,8 @@ FOR EACH ROW
 BEGIN
     IF NEW.role = 'PARTICIPANT' THEN
         IF EXISTS (SELECT 1 FROM participation
-                   WHERE meeting_id = NEW.meeting_id AND member_id = NEW.member_id AND status = 'REJECTED') THEN
+                   WHERE meeting_id = NEW.meeting_id AND member_id = NEW.member_id
+                     AND status = 'REJECTED' AND auto_rejected = FALSE) THEN
             SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'REAPPLY_REJECTED';
         END IF;
         IF (SELECT COUNT(*) FROM participation
@@ -362,17 +382,24 @@ BEGIN
     DECLARE v_banned BOOLEAN DEFAULT FALSE;
     DECLARE v_sanctioned BOOLEAN DEFAULT FALSE;
     DECLARE v_ci CHAR(64);
+    DECLARE v_create_restricted_until DATETIME;
     IF EXISTS (SELECT 1 FROM participation p JOIN meeting m ON m.id = p.meeting_id
                WHERE p.member_id = p_member_id AND p.status IN ('REQUESTED','APPROVED')
                  AND m.status IN ('RECRUITING','FULL')) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'WITHDRAW_ACTIVE_MEETING';
     END IF;
-    SELECT ci_hash, status = 'BANNED' INTO v_ci, v_banned FROM member WHERE id = p_member_id FOR UPDATE;
+    SELECT ci_hash, status = 'BANNED', create_restricted_until INTO v_ci, v_banned, v_create_restricted_until
+      FROM member WHERE id = p_member_id FOR UPDATE;
     SET v_sanctioned = EXISTS (SELECT 1 FROM sanction WHERE member_id = p_member_id
                                AND type IN ('RESTRICT_7D','RESTRICT_30D') AND revoked_at IS NULL);
     IF v_ci IS NOT NULL AND (v_banned OR v_sanctioned) THEN
         INSERT INTO rejoin_restriction (ci_hash, reason, expires_at)
         VALUES (v_ci, IF(v_banned,'BANNED','SANCTIONED'), p_now + INTERVAL IF(v_banned,5,1) YEAR)
+        ON DUPLICATE KEY UPDATE reason = VALUES(reason), expires_at = GREATEST(expires_at, VALUES(expires_at));
+    ELSEIF v_ci IS NOT NULL AND v_create_restricted_until > p_now THEN
+        -- 개설 제한은 제재 이력이 아니지만, 탈퇴로 피하지 못하게 진행 중이면 그 종료 시각까지 막는다
+        INSERT INTO rejoin_restriction (ci_hash, reason, expires_at)
+        VALUES (v_ci, 'CREATE_RESTRICTED', v_create_restricted_until)
         ON DUPLICATE KEY UPDATE reason = VALUES(reason), expires_at = GREATEST(expires_at, VALUES(expires_at));
     END IF;
     INSERT INTO withdrawn_member_archive (member_id, email, real_name, gender, birth_date, nickname, profile_image_url, withdrawn_at, purge_at)
@@ -412,3 +439,32 @@ INSERT INTO category (code, name, sort_order) VALUES
     ('SPORTS', '운동', 2),
     ('TALK',   '대화', 3),
     ('ETC',    '기타', 4);
+
+-- 주기 작업 잠금 (Flyway V15, ShedLock). 시각은 다른 표와 달리 UTC다. 행을 직접 지우지 않는다
+CREATE TABLE shedlock (
+    name       VARCHAR(64)  NOT NULL COMMENT '작업 이름',
+    lock_until DATETIME(3)  NOT NULL COMMENT '이 시각(UTC)까지 다른 서버가 실행하지 못한다',
+    locked_at  DATETIME(3)  NOT NULL COMMENT '잠금을 얻은 시각(UTC)',
+    locked_by  VARCHAR(255) NOT NULL COMMENT '잠금을 얻은 서버 이름',
+    PRIMARY KEY (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 시군구 표 (Flyway V10에서 sigungu로 만들고 V11에서 district로 이름 변경). 데이터는 V10__sigungu.sql(269행)에서 V12가 구가 있는 시 13행을 뺀 256행 (법정동코드 전체자료의 현존 시군구)
+CREATE TABLE district (
+    code       CHAR(5)      NOT NULL COMMENT '법정동코드 앞 5자리',
+    province_name VARCHAR(20)  NOT NULL COMMENT '시도 이름 (예: 서울특별시)',
+    name       VARCHAR(50)  NOT NULL COMMENT '시도를 뺀 시군구 이름 (예: 종로구, 수원시 장안구). 세종은 세종특별자치시',
+    latitude   DOUBLE       NULL     COMMENT '대표 위치 위도 (V13, 경계 안의 점, 없으면 묶음 조회가 장소 평균을 쓴다)',
+    longitude  DOUBLE       NULL     COMMENT '대표 위치 경도 (V13)',
+    PRIMARY KEY (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 시도 표 (Flyway V16). 데이터는 V16__province.sql의 16행. district와는 코드 앞 2자리로 잇는다
+CREATE TABLE province (
+    code       CHAR(2)     NOT NULL COMMENT '시군구 코드 앞 2자리',
+    name       VARCHAR(20) NOT NULL COMMENT '시도 이름 (예: 서울특별시). district.province_name과 같다',
+    short_name VARCHAR(10) NOT NULL COMMENT '지도 이름표에 쓰는 짧은 이름 (예: 서울)',
+    latitude   DOUBLE      NOT NULL COMMENT '대표 위치 위도',
+    longitude  DOUBLE      NOT NULL COMMENT '대표 위치 경도',
+    PRIMARY KEY (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

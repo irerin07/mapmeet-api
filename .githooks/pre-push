@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+# Git Flow: main·develop에는 직접 push하지 않는다 (PR로만 바뀐다). 태그와 작업 브랜치 push는 허용한다.
+# 입력 한 줄: <로컬 ref> <로컬 sha> <원격 ref> <원격 sha>
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+	case "$remote_ref" in
+		refs/heads/main | refs/heads/develop)
+			echo "[pre-push] ${remote_ref#refs/heads/}에는 직접 push할 수 없습니다 (Git Flow). 작업 브랜치를 push하고 PR을 만드세요."
+			exit 1
+			;;
+	esac
+done
+exit 0

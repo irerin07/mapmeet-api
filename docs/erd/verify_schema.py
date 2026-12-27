@@ -13,7 +13,7 @@ t('회원 5명 생성', M.format(x=',role') + ",".join(
     f"('u{i}@t.dev','h','이름{i}','{'MALE' if i%2 else 'FEMALE'}','1995-0{i}-01',REPEAT('{i}',64),'닉{i}','{'ADMIN' if i==5 else 'USER'}')" for i in range(1,6)))
 t('CI 중복 가입 차단', M.format(x='') + "('x@t.dev','h','중복','MALE','1990-01-01',REPEAT('1',64),'닉x')", 'fail')
 t('탈퇴 회원 CI NULL 여러 명 허용', M.format(x='') + "(NULL,'h','탈퇴1','MALE','1990-01-01',NULL,'탈퇴1'),(NULL,'h','탈퇴2','MALE','1990-01-01',NULL,'탈퇴2')")
-P = "INSERT INTO place (source,source_id,name,sigungu_code,location,data_version) VALUES "
+P = "INSERT INTO place (source,source_id,name,district_code,location,data_version) VALUES "
 t('장소 적재 (위도 경도 순서)', P + "('SANGGA','S1','스타벅스 시청점','11140',ST_GeomFromText('POINT(37.5665 126.9780)',4326),'202609'),('PARK','P1','서울숲공원','11200',ST_GeomFromText('POINT(37.5444 127.0374)',4326),'202609')")
 t('경도 위도 순서로 넣으면 거부', P + "('SANGGA','S2','잘못된 좌표',NULL,ST_GeomFromText('POINT(126.9780 37.5665)',4326),'202609')", 'fail')
 t('같은 원본 레코드 중복 차단', P + "('SANGGA','S1','중복',NULL,ST_GeomFromText('POINT(37.5 127.0)',4326),'202609')", 'fail')
@@ -37,7 +37,8 @@ t('없는 모임 참가 거부 (FK)', PA + "(999,2,'PARTICIPANT','REQUESTED')", 
 A = "UPDATE meeting SET approved_count = approved_count + 1 WHERE id = 1 AND approved_count < capacity; SELECT ROW_COUNT();"
 t('승인 1 (2/3)', A, want='1'); t('승인 2 (3/3)', A, want='1'); t('정원 찬 뒤 승인 0건', A, want='0')
 t('정원 초과 직접 갱신 거부', "UPDATE meeting SET approved_count = 4 WHERE id = 1", 'fail')
-t('진행 중 모임 수 (최대 3 판단용)', "SELECT COUNT(*) FROM meeting WHERE host_id = 1 AND status IN ('RECRUITING','FULL')", want='1')
+t('진행 중 모임 수 (최대 3 판단용, 체크인 마감 1분 전)', "SELECT COUNT(*) FROM meeting WHERE host_id = 1 AND status IN ('RECRUITING','FULL') AND checkin_end_at > '2027-01-10 19:39'", want='1')
+t('체크인 마감이 지난 모임은 세지 않음', "SELECT COUNT(*) FROM meeting WHERE host_id = 1 AND status IN ('RECRUITING','FULL') AND checkin_end_at > '2027-01-10 19:40'", want='0')
 CR = "INSERT INTO cancel_request (meeting_id,reason,eligible_count,expires_at) VALUES (1,'사정',2,'2027-01-09 12:00')"
 t('취소 요청', CR); t('진행 중 취소 요청 두 번째 거부', CR, 'fail')
 t('동의 투표', "INSERT INTO cancel_vote (cancel_request_id,member_id,agree) VALUES (1,2,TRUE)")

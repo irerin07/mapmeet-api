@@ -1,7 +1,24 @@
 #!/usr/bin/env sh
-# 커밋 전 검사: 스테이징된 Java 파일이 있으면 포맷을 확인한다.
+# 커밋 전 검사: Git Flow 브랜치 규칙, 코드 포맷(Java 파일이 스테이징됐을 때), 커밋된 마이그레이션 보호.
 # 활성화(클론마다 한 번): git config core.hooksPath .githooks
 # 포맷이 틀리면 ./gradlew format 으로 고친 뒤 다시 git add 한다.
+
+. "$(dirname "$0")/gitflow-lib.sh"
+
+# Git Flow: main·develop에 직접 커밋하지 않고, 브랜치 이름 규칙을 지킨다 (리베이스 중처럼 브랜치가 없으면 건너뜀)
+branch=$(current_branch)
+if [ -n "$branch" ]; then
+	if is_protected "$branch"; then
+		echo "[pre-commit] '$branch'에는 직접 커밋할 수 없습니다 (Git Flow)."
+		echo "작업 브랜치를 만드세요: git switch -c feature/<기능> develop"
+		exit 1
+	fi
+	if ! echo "$branch" | grep -Eq "$BRANCH_PATTERN"; then
+		echo "[pre-commit] 브랜치 이름 '$branch'이(가) Git Flow 규칙에 맞지 않습니다."
+		echo "feature/<영어-소문자-하이픈>, release/X.Y.Z, hotfix/X.Y.Z 중 하나로 바꾸세요: git branch -m <새 이름>"
+		exit 1
+	fi
+fi
 
 if git diff --cached --name-only --diff-filter=ACMR | grep -q '\.java$'; then
 	echo "[pre-commit] 코드 포맷 검사 (checkFormat)"
