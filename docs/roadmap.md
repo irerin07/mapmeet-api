@@ -238,6 +238,7 @@
 - [ ] Red→Green: 체크인 마감이 지난 모임 판정 주기 작업, `attendance_judged_at`으로 중복 실행 방지
 - [ ] Red→Green: 체크인 있음 → 출석, 없음 → 노쇼 + `penalty_event(NO_SHOW)`
 - [ ] Red→Green: 방장 미체크인 → 방장만 `HOST_NO_SHOW`, 참가자는 `HOST_ABSENT`(집계 제외)
+- [ ] 결정: 체크인 마감 뒤에 취소한 참가자 없는 모임도 방장 노쇼로 판정할지 (집합 시각 뒤에도 취소할 수 있다)
 - [ ] Red→Green: 위치 체크인 무응답은 출석, 거부는 보류
 - [ ] Red→Green: 단계 계산 — 최근 90일, 취소되지 않은 노쇼·방장 노쇼·`HOST_CANCEL` + ⌊늦은 취소 ÷ 3⌋ → 경고·7일·30일, `restricted_until` 갱신
 - [ ] Red→Green: 4회 이상 30일 재적용, 5회째부터 운영자 검토 건 (결정: 검토 건 저장 방식)

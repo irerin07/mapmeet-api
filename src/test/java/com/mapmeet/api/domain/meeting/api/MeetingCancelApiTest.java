@@ -54,6 +54,16 @@ class MeetingCancelApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 없는_모임이면_404_MEETING_NOT_FOUND() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+
+		this.mockMvc.perform(post("/api/meetings/{meetingId}/cancel", meeting.getId() + 1000).with(auth.as(host)))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("MEETING_NOT_FOUND"));
+	}
+
+	@Test
 	void 이미_취소한_모임이면_409_MEETING_NOT_ACTIVE이고_취소_시각은_그대로다() throws Exception {
 		Member host = fixtures.member();
 		Meeting meeting = fixtures.meeting(host);

@@ -3,6 +3,7 @@ package com.mapmeet.api.domain.meeting.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import java.time.LocalDateTime;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -73,6 +74,38 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 		assertThat(JsonPath.<String>read(response.getContentAsString(), "$.error.code"))
 			.isEqualTo("REQUEST_IN_PROGRESS");
 		assertThat(statusOfMeeting()).isEqualTo(MeetingStatus.RECRUITING);
+	}
+
+	/** 마감 1초 전에 보낸 취소가 방장의 다른 요청을 기다리는 사이 마감이 지난다. 이미 거절할 수 없는 신청을 거절하라고 안내하면 안 된다 */
+	@Test
+	void 잠금을_기다리다_신청_마감이_지나면_409_REQUEST_IN_PROGRESS() throws Exception {
+		LocalDateTime deadline = this.meeting.getCancelDeadlineAt();
+		clock.set(deadline.minusSeconds(1));
+
+		CompletableFuture<MockHttpServletResponse> response = new TransactionTemplate(this.transactionManager)
+			.execute((status) -> {
+				this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
+						this.host.getId());
+				CompletableFuture<MockHttpServletResponse> sent = CompletableFuture.supplyAsync(this::cancel);
+				settle();
+				clock.set(deadline);
+
+				return sent;
+			});
+
+		assertThat(JsonPath.<String>read(response.get(60, TimeUnit.SECONDS).getContentAsString(), "$.error.code"))
+			.isEqualTo("REQUEST_IN_PROGRESS");
+		assertThat(statusOfMeeting()).isEqualTo(MeetingStatus.RECRUITING);
+	}
+
+	/** 요청이 잠금 앞에서 멈출 때까지 기다린다. 잠금 대기 한도(3초)보다 짧아야 한다 */
+	private static void settle() {
+		try {
+			Thread.sleep(1000);
+		}
+		catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
+		}
 	}
 
 	private MockHttpServletResponse cancel() {
