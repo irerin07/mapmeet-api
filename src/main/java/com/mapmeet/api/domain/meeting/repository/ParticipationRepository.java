@@ -28,15 +28,21 @@ public interface ParticipationRepository
 			""")
 	Optional<Participation> findInProgress(@Param("meetingId") long meetingId, @Param("memberId") long memberId);
 
-	/** 한 회원이 한 모임에 낸 신청의 상태. 거절·취소한 신청도 행이 남아 있다. 자동 거절된 신청은 재신청을 막지 않으므로 뺀다 */
+	/**
+	 * 한 회원이 한 모임에 낸 신청의 상태. 거절·취소한 신청도 행이 남아 있다. 자동 거절된 신청은 재신청을 막지 않으므로 뺀다. 신청 마감이 지난 승인
+	 * 대기도 곧 자동 거절되므로 함께 뺀다
+	 */
 	@Query("""
 			select p.status from Participation p
-			where p.meeting.id = :meetingId
+			join p.meeting m
+			where m.id = :meetingId
 			  and p.member.id = :memberId
 			  and p.autoRejected = false
+			  and (p.status <> com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED
+			       or m.cancelDeadlineAt > :now)
 			""")
 	List<ParticipationStatus> findStatusesExceptAutoRejected(@Param("meetingId") long meetingId,
-			@Param("memberId") long memberId);
+			@Param("memberId") long memberId, @Param("now") LocalDateTime now);
 
 	/** 신청 마감 시각이 됐는데 아직 승인 대기인 신청. 먼저 신청한 순. 종료된 모임에 남은 신청도 찾는다 */
 	@Query("""
