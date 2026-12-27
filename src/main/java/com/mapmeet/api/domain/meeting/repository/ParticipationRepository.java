@@ -68,4 +68,12 @@ public interface ParticipationRepository
 	List<OverdueApplication> findOverdueApplicationsOf(@Param("meetingId") long meetingId,
 			@Param("now") LocalDateTime now);
 
+	/** 이 모임에 승인을 기다리는 신청이 있는지. 신청 마감이 지났는데 아직 자동 거절하지 못한 것도 센다 */
+	@Query("""
+			select count(p) > 0 from Participation p
+			where p.meeting.id = :meetingId
+			  and p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED
+			""")
+	boolean existsWaitingApplication(@Param("meetingId") long meetingId);
+
 }

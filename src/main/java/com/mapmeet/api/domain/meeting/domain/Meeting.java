@@ -227,6 +227,18 @@ public class Meeting extends BaseTimeEntity {
 		this.endedAt = now;
 	}
 
+	/** 방장이 취소할 수 있는 모임인지. 집합 시각이 지났어도 되지만, 자동 종료할 때가 되면 작업이 돌기 전이어도 끝난 모임으로 본다 */
+	public boolean isCancelableAt(LocalDateTime now) {
+		return isActive() && this.meetAt.isAfter(autoEndCutoff(now));
+	}
+
+	/** 참가자 없는 모임을 방장이 취소한다. 취소할 수 있는지는 부르는 쪽이 먼저 확인한다 */
+	public void cancelWithoutParticipants(LocalDateTime now) {
+		this.status = MeetingStatus.CANCELED;
+		this.canceledAt = now;
+		this.cancelType = CancelType.NO_PARTICIPANTS;
+	}
+
 	/** 방장 말고 승인된 사람이 있는지 (승인 인원은 방장을 포함한다) */
 	public boolean hasApprovedParticipants() {
 		return this.approvedCount > 1;

@@ -20,6 +20,8 @@ import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -141,6 +143,29 @@ class ParticipationConcurrencyTest extends IntegrationTestSupport {
 			.isEqualTo(approvedRows(meeting));
 	}
 
+	/** 신청이 먼저면 취소가 거부되고, 취소가 먼저면 신청이 거부된다. 취소된 모임에 신청이나 참가자가 남지 않는다 */
+	@ParameterizedTest
+	@CsvSource({ "APPROVAL, PENDING_APPLICATIONS_EXIST", "INSTANT, CANCEL_REQUIRES_AGREEMENT" })
+	void 신청과_모임_취소가_동시에_들어오면_하나만_된다(JoinType joinType, String cancelFailure) throws Exception {
+		for (int i = 0; i < REQUESTS; i++) {
+			Member host = fixtures.member();
+			Meeting meeting = fixtures.meeting(host, (builder) -> builder.joinType(joinType));
+
+			List<MockHttpServletResponse> responses = sendAtOnce(
+					List.of(applyRequest(meeting, fixtures.member()), cancelMeetingRequest(meeting, host)));
+
+			MockHttpServletResponse apply = responses.get(0);
+			MockHttpServletResponse cancel = responses.get(1);
+			if (cancel.getStatus() == 204) {
+				assertThat(errorCodeOf(apply)).isEqualTo("MEETING_NOT_ACTIVE");
+			}
+			else {
+				assertThat(errorCodeOf(cancel)).isEqualTo(cancelFailure);
+				assertThat(apply.getStatus()).isEqualTo(201);
+			}
+		}
+	}
+
 	/** 정원 2명에 방장만 있는 모임 */
 	private Meeting oneSeatLeft(Member host, JoinType joinType) {
 		return fixtures.meeting(host, (builder) -> builder.joinType(joinType).capacity(2));
@@ -170,6 +195,10 @@ class ParticipationConcurrencyTest extends IntegrationTestSupport {
 
 	private MockHttpServletRequestBuilder cancelRequest(Meeting meeting, Member member) {
 		return post("/api/meetings/{meetingId}/participations/me/cancel", meeting.getId()).with(auth.as(member));
+	}
+
+	private MockHttpServletRequestBuilder cancelMeetingRequest(Meeting meeting, Member host) {
+		return post("/api/meetings/{meetingId}/cancel", meeting.getId()).with(auth.as(host));
 	}
 
 	private MockHttpServletRequestBuilder applyRequest(Meeting meeting, Member member) {
