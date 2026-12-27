@@ -76,6 +76,18 @@ class MeetingCancelApiTest extends IntegrationTestSupport {
 		assertThat(fixtures.find(Meeting.class, meeting.getId()).getCanceledAt()).isEqualTo(canceledAt);
 	}
 
+	/** 2026-12-27 결정: 화면에 이미 '완료'로 나오므로 자동 종료 작업이 돌기 전이어도 막는다 */
+	@Test
+	void 집합_48시간이_지나_완료로_보이는_모임이면_409_MEETING_NOT_ACTIVE() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		clock.set(meeting.getMeetAt().plusHours(48));
+
+		cancel(host, meeting).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("MEETING_NOT_ACTIVE"));
+		assertThat(statusOf(meeting)).isEqualTo(MeetingStatus.RECRUITING);
+	}
+
 	/** 참가자가 있는 모임은 과반수 동의로 취소한다 (로드맵 15번) */
 	@Test
 	void 승인된_참가자가_있으면_409_CANCEL_REQUIRES_AGREEMENT() throws Exception {

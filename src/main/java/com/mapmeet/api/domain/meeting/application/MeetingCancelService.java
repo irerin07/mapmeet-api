@@ -55,7 +55,7 @@ public class MeetingCancelService {
 			throw new ApiException(ErrorCode.NOT_MEETING_HOST);
 		}
 
-		if (!meeting.isActive()) {
+		if (!meeting.isCancelableAt(now)) {
 			throw new ApiException(ErrorCode.MEETING_NOT_ACTIVE);
 		}
 
