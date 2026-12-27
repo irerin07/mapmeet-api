@@ -46,4 +46,14 @@ public class MeetingEndService {
 		meeting.end(now);
 	}
 
+	/** 자동 종료. 찾은 뒤 잠그기까지 방장이 종료했으면 그 종료 시각을 그대로 둔다 */
+	@Transactional
+	public void endAutomatically(long meetingId, LocalDateTime now) {
+		Meeting meeting = this.meetingLock.lock(meetingId);
+
+		if (meeting.isActive()) {
+			meeting.end(now);
+		}
+	}
+
 }
