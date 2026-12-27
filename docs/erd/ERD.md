@@ -268,6 +268,7 @@ erDiagram
 | 이의 제기 | `report(type = ATTENDANCE_APPEAL)` | 접수하면 `attendance = APPEALING`. 인정하면 `CORRECTED`로 바꾸고 `penalty_event`·`sanction`에 `revoked_at`. 기한(마감 후 48시간)은 애플리케이션에서 검증. 방장 이의가 인정돼도 `HOST_ABSENT` 참가자는 그대로이고, 실제로 온 참가자는 각자 이 이의로 `CORRECTED`가 됨 |
 | 단계 제재 | `penalty_event` → `sanction` | 최근 90일, `revoked_at IS NULL`, 노쇼 + 방장 노쇼 + 취소 이의 인정(`HOST_CANCEL`) + ⌊늦은 취소 ÷ 3⌋ 횟수로 단계를 정함. 제한 종료 시각은 `member.restricted_until`에 캐시. 4회 이상이면 그때마다 30일 제한, 5회째부터는 30일 제한과 함께 영구 정지 후보로 운영자 검토 건을 만듦(2026-12-20 결정, 검토 건의 스키마는 미정: `docs/backlog.md`) |
 | 방장 1명 | `participation.host_meeting_id` UNIQUE, `ck_participation_host` | 모임당 HOST 행 1개. HOST 행은 APPROVED·CANCELED만 가능 |
+| 참가자 없는 모임의 방장 취소 | `meeting(status, cancel_type, canceled_at)`, `participation(status)` | 방장만, RECRUITING·FULL이면 시각과 상관없이 취소(`NO_PARTICIPANTS`). 승인된 참가자가 있거나 승인 대기 신청이 있으면 거부하고, 대기 신청은 방장이 먼저 거절해야 한다(2026-12-27 사용자 결정). 신청 마감이 지난 대기 신청은 먼저 자동 거절하고, 다 거절하지 못했으면 409 `REQUEST_IN_PROGRESS`. 회원 행 → 모임 행 순으로 잠근다(`MeetingCancelService`) |
 | 방장 취소 과반수 동의 | `cancel_request`, `cancel_vote`, `uk_cancel_request_pending` | 모임당 진행 중(PENDING) 요청은 1개, 1인 1표. 동의 = 명시적 동의 + 2시간 무응답. 동의가 `eligible_count`의 과반이 되면 즉시 승인. 반대가 과반이 되면 즉시 거절 |
 | 방장 종료 | `meeting(status, ended_at)`, `meeting.checkin_end_at` | 방장은 체크인 마감 시각부터 종료할 수 있다(`Meeting.isEndableAt`, 2026-12-27 사용자 결정). 종료해도 노쇼 판정 대상에서 빠지면 안 되므로, 판정은 `status`가 아니라 `attendance_judged_at`으로 고른다 |
 | 자동 종료 | `meeting.meet_at`, `idx_meeting_status_meet` | 10분마다 도는 작업이 `meet_at + 48시간`이 된 진행 중 모임을 ENDED로 바꿈(`Meeting.autoEndCutoff`). 모임마다 잠근 뒤 아직 진행 중인지 다시 확인 |
