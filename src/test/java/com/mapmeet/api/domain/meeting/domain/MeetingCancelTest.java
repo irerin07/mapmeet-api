@@ -23,4 +23,25 @@ class MeetingCancelTest {
 		assertThat(meeting.isActive()).isFalse();
 	}
 
+	/** 48시간이 되면 자동 종료 작업이 상태를 바꾸기 전이어도 화면에는 '완료'로 나온다 */
+	@Test
+	void 집합_48시간_직전까지_취소할_수_있고_48시간이_되면_취소할_수_없다() {
+		Meeting meeting = Meeting.builder().meetAt(NOW).capacity(4).build();
+		LocalDateTime completedAt = NOW.plusHours(48);
+
+		assertThat(meeting.isCancelableAt(completedAt.minusSeconds(1))).isTrue();
+		assertThat(meeting.isCancelableAt(completedAt)).isFalse();
+	}
+
+	@Test
+	void 종료되거나_취소된_모임은_취소할_수_없다() {
+		Meeting ended = Meeting.builder().meetAt(NOW).capacity(4).build();
+		ended.end(NOW.plusHours(1));
+		Meeting canceled = Meeting.builder().meetAt(NOW).capacity(4).build();
+		canceled.cancelWithoutParticipants(NOW);
+
+		assertThat(ended.isCancelableAt(NOW.plusHours(2))).isFalse();
+		assertThat(canceled.isCancelableAt(NOW.plusHours(2))).isFalse();
+	}
+
 }
