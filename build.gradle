@@ -6,7 +6,7 @@ plugins {
 }
 
 group = 'com.mapmeet'
-version = '0.0.1-SNAPSHOT'
+version = '0.1.0'
 description = '지도 기반 모임 앱 API'
 
 java {
