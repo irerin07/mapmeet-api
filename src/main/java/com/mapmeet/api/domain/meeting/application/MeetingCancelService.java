@@ -4,6 +4,8 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.RecentCancels;
+import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
 import com.mapmeet.api.domain.meeting.repository.ParticipationRepository;
 import com.mapmeet.api.domain.member.application.MemberLock;
 import com.mapmeet.api.domain.member.domain.Member;
@@ -24,6 +26,8 @@ public class MeetingCancelService {
 	private final MemberLock memberLock;
 
 	private final MeetingLock meetingLock;
+
+	private final MeetingRepository meetingRepository;
 
 	private final ParticipationRepository participationRepository;
 
@@ -66,6 +70,14 @@ public class MeetingCancelService {
 		}
 
 		meeting.cancelWithoutParticipants(now);
+		restrictCreateIfExcessive(member, now);
+	}
+
+	/** 방금 취소한 모임까지 세어, 최근에 너무 자주 취소했으면 모임 개설을 막는다. 회원 행을 잠갔으므로 동시에 취소해도 빠뜨리지 않는다 */
+	private void restrictCreateIfExcessive(Member host, LocalDateTime now) {
+		long count = this.meetingRepository.countRecentCancelsWithoutParticipants(host.getId(), now);
+
+		new RecentCancels(count, now).createRestrictedUntil().ifPresent(host::restrictCreateUntil);
 	}
 
 }
