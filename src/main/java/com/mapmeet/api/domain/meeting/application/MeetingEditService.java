@@ -9,6 +9,7 @@ import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MeetingEdit;
 import com.mapmeet.api.domain.meeting.domain.MeetingSchedule;
 import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
+import com.mapmeet.api.domain.meeting.repository.ParticipationRepository;
 import com.mapmeet.api.domain.member.application.MemberLock;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.place.application.PlaceReader;
@@ -36,6 +37,8 @@ public class MeetingEditService {
 	private final CategoryReader categoryReader;
 
 	private final MeetingRepository meetingRepository;
+
+	private final ParticipationRepository participationRepository;
 
 	private final ApplicationAutoRejectService applicationAutoRejectService;
 
@@ -117,6 +120,11 @@ public class MeetingEditService {
 		if (!meeting.getMeetAt().equals(schedule.meetAt())
 				&& this.meetingRepository.existsActiveHostedMeetingAt(meeting.getHost().getId(), schedule.meetAt())) {
 			throw new ApiException(ErrorCode.HOST_SCHEDULE_CONFLICT);
+		}
+
+		// 자동 거절하지 못했거나, 마감 직전에 보낸 신청이 그 뒤에 저장됐다. 다시 보내면 거절한 뒤 바꾼다
+		if (!this.participationRepository.findOverdueApplicationsOf(meeting.getId(), now).isEmpty()) {
+			throw new ApiException(ErrorCode.REQUEST_IN_PROGRESS);
 		}
 	}
 

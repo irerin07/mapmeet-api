@@ -26,27 +26,35 @@ public class ApplicationAutoRejectService {
 	public void rejectOverdue() {
 		LocalDateTime now = LocalDateTime.now(this.clock);
 
-		rejectAll(this.participationRepository.findOverdueApplications(now), now);
-	}
-
-	/** 한 모임의 신청만 거절한다. 신청마다 회원 행부터 잠그므로, 모임을 잠근 트랜잭션 안에서 부르지 않는다 */
-	public void rejectOverdueOf(long meetingId, LocalDateTime now) {
-		rejectAll(this.participationRepository.findOverdueApplicationsOf(meetingId, now), now);
-	}
-
-	private void rejectAll(List<OverdueApplication> applications, LocalDateTime now) {
-		for (OverdueApplication application : applications) {
+		// 하나가 실패해도 나머지는 거절한다
+		for (OverdueApplication application : this.participationRepository.findOverdueApplications(now)) {
 			rejectOrLeaveForNextRun(application, now);
 		}
 	}
 
-	/** 하나가 실패해도(다른 요청이 회원이나 모임을 잡고 있음) 나머지는 거절한다. 남은 신청은 다음 실행에서 다시 찾는다 */
-	private void rejectOrLeaveForNextRun(OverdueApplication application, LocalDateTime now) {
+	/**
+	 * 한 모임의 신청만 거절한다. 신청마다 회원 행부터 잠그므로, 모임을 잠근 트랜잭션 안에서 부르지 않는다. 사용자가 응답을 기다리는 중이라 하나라도
+	 * 실패하면 그만둔다 (실패마다 잠금을 3초씩 기다린다)
+	 */
+	public void rejectOverdueOf(long meetingId, LocalDateTime now) {
+		List<OverdueApplication> applications = this.participationRepository.findOverdueApplicationsOf(meetingId, now);
+
+		for (OverdueApplication application : applications) {
+			if (!rejectOrLeaveForNextRun(application, now)) {
+				return;
+			}
+		}
+	}
+
+	/** 다른 요청이 회원이나 모임을 잡고 있으면 거절하지 못하고 false. 남은 신청은 다음 실행에서 다시 찾는다 */
+	private boolean rejectOrLeaveForNextRun(OverdueApplication application, LocalDateTime now) {
 		try {
 			this.overdueApplicationRejectService.reject(application, now);
+			return true;
 		}
 		catch (RuntimeException ex) {
 			log.warn("신청 {}을(를) 자동 거절하지 못해 다음 실행으로 미룹니다", application.participationId(), ex);
+			return false;
 		}
 	}
 
