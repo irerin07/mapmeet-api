@@ -491,7 +491,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 401 | `UNAUTHORIZED` | 로그인하지 않았거나, 탈퇴한 회원의 남은 토큰 | 로그인 화면으로 |
 | 403 | `NOT_MEETING_HOST` | 방장이 아님 | 취소 버튼을 방장에게만 보여 준다 |
 | 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
-| 409 | `MEETING_NOT_ACTIVE` | 이미 종료·취소된 모임 (자동 종료 포함), 또는 집합 48시간이 지난 모임 | 모임 상세를 다시 불러온다 |
+| 409 | `MEETING_NOT_ACTIVE` | 이미 종료·취소된 모임 (자동 종료 포함), 또는 집합 48시간이 지난 모임 | 모임 상세를 다시 불러온다. 집합 48시간이 지났으면 `status`가 아직 `RECRUITING`·`FULL`이어도 취소 버튼을 숨긴다 |
 | 409 | `CANCEL_REQUIRES_AGREEMENT` | 승인된 참가자가 있음 | `message`를 보여 주고 모임 상세를 다시 불러온다 |
 | 409 | `PENDING_APPLICATIONS_EXIST` | 승인을 기다리는 신청이 있음 | `message`를 보여 주고 신청자 목록으로 보낸다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음. 또는 신청 마감이 지난 신청을 아직 거절하지 못함 | 잠시 뒤 다시 보낸다 |
