@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 
 import com.mapmeet.api.domain.meeting.application.MeetingCreateService;
 import com.mapmeet.api.domain.meeting.application.MeetingEditService;
+import com.mapmeet.api.domain.meeting.application.MeetingEndService;
 import com.mapmeet.api.domain.meeting.application.MeetingQueryService;
 import com.mapmeet.api.global.error.ApiException;
 import com.mapmeet.api.global.error.ErrorCode;
@@ -41,6 +42,8 @@ public class MeetingController {
 	private final MeetingCreateService meetingCreateService;
 
 	private final MeetingEditService meetingEditService;
+
+	private final MeetingEndService meetingEndService;
 
 	private final MeetingQueryService meetingQueryService;
 
@@ -79,6 +82,13 @@ public class MeetingController {
 	public void edit(@AuthenticationPrincipal Long memberId, @PathVariable long meetingId,
 			@Valid @RequestBody MeetingCreateRequest request) {
 		this.meetingEditService.edit(request.toEditCommand(memberId, meetingId));
+	}
+
+	/** 방장이 모임을 종료한다. 본문은 없다 */
+	@PostMapping("/api/meetings/{meetingId}/end")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void end(@AuthenticationPrincipal Long memberId, @PathVariable long meetingId) {
+		this.meetingEndService.end(memberId, meetingId);
 	}
 
 	/** 화면이 개설 화면마다 만드는 UUID(하이픈 포함 36자). 대소문자만 다른 키는 같은 키로 보도록 소문자로 맞춘다 */

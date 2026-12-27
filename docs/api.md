@@ -20,6 +20,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `GET /api/meetings` | 전체 모임 목록 (지도 대신 보는 목록) | 필요 |
 | `GET /api/meetings/{meetingId}` | 모임 상세 | 필요 |
 | `PUT /api/meetings/{meetingId}` | 모임 수정 (방장만) | 필요 |
+| `POST /api/meetings/{meetingId}/end` | 모임 종료 (방장만) | 필요 |
 | `POST /api/meetings/{meetingId}/participations` | 참가 신청 | 필요 |
 | `POST /api/meetings/{meetingId}/participations/me/cancel` | 참가 취소 (내 신청이나 참가) | 필요 |
 | `GET /api/meetings/{meetingId}/applicants` | 승인을 기다리는 신청자 목록 (방장만) | 필요 |
@@ -435,7 +436,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 
 일시(집합 시각, 신청 마감, 체크인 시간)·장소·카테고리는 바꿀 때만 개설과 같은 검사를 받는다. 신청 마감이 지난 뒤에도 일시를 그대로 두면 다른 칸을 고칠 수 있다.
 
-승인 대기 중인 신청은 수정해도 그대로 남는다.
+승인 대기 중인 신청은 수정해도 그대로 남는다. 다만 신청 마감이 이미 지났다면 남은 신청은 거절된 것이라, 일시를 뒤로 미뤄도 되살아나지 않는다. 그 회원은 다시 신청할 수 있다.
 
 응답 204 (본문 없음). 바뀐 모임은 모임 상세를 다시 불러온다.
 
@@ -453,6 +454,23 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 400 | `MEET_AT_TOO_FAR` | 바꾼 집합 날짜가 오늘에서 2개월 뒤 날짜를 넘음 | 날짜 선택을 2개월 뒤까지로 막는다 |
 | 400 | `HOST_NOT_ELIGIBLE` | 방장 본인이 성별·연령대 조건에 맞지 않음 (나이는 모임 날짜 기준 만 나이) | 방장 성별·나이에 맞는 조건만 고를 수 있게 한다 |
 | 409 | `HOST_SCHEDULE_CONFLICT` | 바꾼 집합 시각에 방장의 다른 모집중·마감 모임이 있음 | 집합 시각을 바꾸게 한다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
+
+### `POST /api/meetings/{meetingId}/end`
+
+방장이 모임을 종료한다. 체크인 마감 시각(`checkinEndAt`)부터 할 수 있다. 요청 본문은 없다.
+
+종료하면 `status`가 `ENDED`가 되고 되돌릴 수 없다. 방장이 종료하지 않은 모임은 집합 시각에서 48시간이 지나면 자동으로 종료된다.
+
+응답 204 (본문 없음). 모임 상세와 내 모임을 다시 불러온다.
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 401 | `UNAUTHORIZED` | 로그인하지 않았거나, 탈퇴한 회원의 남은 토큰 | 로그인 화면으로 |
+| 403 | `NOT_MEETING_HOST` | 방장이 아님 | 종료 버튼을 방장에게만 보여 준다 |
+| 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
+| 409 | `MEETING_NOT_ACTIVE` | 이미 종료·취소된 모임 (자동 종료 포함) | 모임 상세를 다시 불러온다 |
+| 409 | `MEETING_END_TOO_EARLY` | 체크인 마감 시각 전 | 종료 버튼을 `checkinEndAt`부터 보여 준다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
 ### `POST /api/meetings/{meetingId}/participations`
@@ -475,7 +493,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 403 | `BANNED_MEMBER` | 영구 정지된 회원의 남은 토큰 | `message`를 보여 주고 로그아웃한다 |
 | 403 | `MEMBER_RESTRICTED` | 참가 제한(7일·30일) 중 | `message`를 보여 준다 |
 | 409 | `ALREADY_APPLIED` | 이미 승인 대기 중이거나 참가 중 | 모임 상세를 다시 불러온다 |
-| 409 | `REAPPLY_REJECTED` | 이 모임에서 신청이 거절된 적이 있음 | `message`를 보여 준다. 이 모임에는 다시 신청할 수 없다 |
+| 409 | `REAPPLY_REJECTED` | 이 모임에서 방장이 신청을 거절한 적이 있음 (신청 마감까지 승인받지 못해 자동으로 거절된 것은 막지 않는다) | `message`를 보여 준다. 이 모임에는 다시 신청할 수 없다 |
 | 409 | `REAPPLY_CANCEL_LIMIT` | 이 모임 참가를 3번 취소함 | `message`를 보여 준다. 이 모임에는 다시 신청할 수 없다 |
 | 409 | `MEETING_NOT_ACTIVE` | 종료·취소된 모임 | 모임 상세를 다시 불러온다 |
 | 409 | `MEETING_PLACE_HIDDEN` | 모임 장소가 원본 데이터에서 사라져 숨겨짐. 이미 들어온 신청과 참가는 그대로다 | `message`를 보여 준다 |
@@ -501,7 +519,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 404 | `PARTICIPATION_NOT_FOUND` | 신청한 적이 없거나, 이미 취소했거나 거절됨 | 모임 상세를 다시 불러온다 |
 | 409 | `HOST_CANNOT_CANCEL_PARTICIPATION` | 방장 본인 | 방장에게는 참가 취소 버튼을 보여 주지 않는다 |
 | 409 | `MEETING_NOT_ACTIVE` | 종료·취소된 모임 | 모임 상세를 다시 불러온다 |
-| 409 | `APPLICATION_CLOSED` | 승인받지 못한 채 신청 마감 시각이 지남 (자동으로 거절된다) | 취소 버튼을 숨기고 '승인되지 않음'으로 보여 준다 |
+| 409 | `APPLICATION_CLOSED` | 승인받지 못한 채 신청 마감 시각이 지남 (자동으로 거절된다) | 취소 버튼을 숨기고 '승인되지 않음'으로 보여 준다. 내 모임에서도 빠졌으니 목록을 다시 불러온다 |
 | 409 | `PARTICIPATION_CANCEL_CLOSED` | 집합 10분 전이 지남. 이때부터 오지 않으면 노쇼가 된다 | `message`를 보여 주고 취소 버튼을 숨긴다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
@@ -584,7 +602,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 
 ### `GET /api/me/meetings`
 
-내가 개설하거나 참가한 모임을 준다. 승인된 모임과 승인을 기다리는 모임이 모두 나오고, 내가 취소했거나 거절된 신청은 나오지 않는다. 지도에서 사라진 모임(끝난 모임, 취소된 모임, 숨겨진 장소의 모임)도 나온다.
+내가 개설하거나 참가한 모임을 준다. 승인된 모임과 승인을 기다리는 모임이 모두 나오고, 내가 취소했거나 거절된 신청은 나오지 않는다. 승인받지 못한 신청도 신청 마감 시각(`cancelDeadlineAt`)이 되면 바로 빠진다. 지도에서 사라진 모임(끝난 모임, 취소된 모임, 숨겨진 장소의 모임)도 나온다.
 
 순서는 `phase`가 진행중 → 모집중 → 완료 → 취소다. 진행중·모집중은 집합 시각이 가까운 순, 완료·취소는 최근 순이다.
 
