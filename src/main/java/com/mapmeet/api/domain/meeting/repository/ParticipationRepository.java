@@ -1,8 +1,10 @@
 package com.mapmeet.api.domain.meeting.repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import com.mapmeet.api.domain.meeting.domain.OverdueApplication;
 import com.mapmeet.api.domain.meeting.domain.Participation;
 import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
 
@@ -29,5 +31,16 @@ public interface ParticipationRepository
 	/** 한 회원이 한 모임에 낸 모든 신청의 상태. 거절·취소한 신청도 행이 남아 있다 */
 	@Query("select p.status from Participation p where p.meeting.id = :meetingId and p.member.id = :memberId")
 	List<ParticipationStatus> findStatuses(@Param("meetingId") long meetingId, @Param("memberId") long memberId);
+
+	/** 신청 마감 시각이 됐는데 아직 승인 대기인 신청. 먼저 신청한 순. 종료된 모임에 남은 신청도 찾는다 */
+	@Query("""
+			select new com.mapmeet.api.domain.meeting.domain.OverdueApplication(p.id, p.member.id, m.id)
+			from Participation p
+			join p.meeting m
+			where p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED
+			  and m.cancelDeadlineAt <= :now
+			order by p.id
+			""")
+	List<OverdueApplication> findOverdueApplications(@Param("now") LocalDateTime now);
 
 }
