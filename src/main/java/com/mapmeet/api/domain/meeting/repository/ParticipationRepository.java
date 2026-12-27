@@ -49,4 +49,17 @@ public interface ParticipationRepository
 			""")
 	List<OverdueApplication> findOverdueApplications(@Param("now") LocalDateTime now);
 
+	/** {@link #findOverdueApplications}와 같은 신청을 한 모임에서만 찾는다 */
+	@Query("""
+			select new com.mapmeet.api.domain.meeting.domain.OverdueApplication(p.id, p.member.id, m.id)
+			from Participation p
+			join p.meeting m
+			where p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED
+			  and m.cancelDeadlineAt <= :now
+			  and m.id = :meetingId
+			order by p.id
+			""")
+	List<OverdueApplication> findOverdueApplicationsOf(@Param("meetingId") long meetingId,
+			@Param("now") LocalDateTime now);
+
 }

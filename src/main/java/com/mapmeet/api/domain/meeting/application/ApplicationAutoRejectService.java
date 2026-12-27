@@ -2,6 +2,7 @@ package com.mapmeet.api.domain.meeting.application;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import com.mapmeet.api.domain.meeting.domain.OverdueApplication;
 import com.mapmeet.api.domain.meeting.repository.ParticipationRepository;
@@ -25,7 +26,16 @@ public class ApplicationAutoRejectService {
 	public void rejectOverdue() {
 		LocalDateTime now = LocalDateTime.now(this.clock);
 
-		for (OverdueApplication application : this.participationRepository.findOverdueApplications(now)) {
+		rejectAll(this.participationRepository.findOverdueApplications(now), now);
+	}
+
+	/** 한 모임의 신청만 거절한다. 신청마다 회원 행부터 잠그므로, 모임을 잠근 트랜잭션 안에서 부르지 않는다 */
+	public void rejectOverdueOf(long meetingId, LocalDateTime now) {
+		rejectAll(this.participationRepository.findOverdueApplicationsOf(meetingId, now), now);
+	}
+
+	private void rejectAll(List<OverdueApplication> applications, LocalDateTime now) {
+		for (OverdueApplication application : applications) {
 			rejectOrLeaveForNextRun(application, now);
 		}
 	}
