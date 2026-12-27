@@ -33,6 +33,29 @@ class ReapplyTriggerTest extends RepositoryTestSupport {
 		assertThatThrownBy(() -> fixtures.requested(meeting, member)).hasStackTraceContaining("REAPPLY_CANCEL_LIMIT");
 	}
 
+	/** 재신청을 막는 것은 방장이 거절한 경우뿐이다 (2026-12-27 결정) */
+	@Test
+	void 자동_거절된_모임에는_다시_신청할_수_있다() {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+		Member member = fixtures.member();
+		fixtures.requested(meeting, member).rejectAutomatically(clock.now());
+		em.flush();
+
+		assertThat(fixtures.requested(meeting, member).getId()).isNotNull();
+	}
+
+	@Test
+	void 자동_거절된_뒤_방장이_거절한_모임에는_DB가_신청을_거부한다() {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+		Member member = fixtures.member();
+		fixtures.requested(meeting, member).rejectAutomatically(clock.now());
+		em.flush();
+		fixtures.requested(meeting, member).reject(clock.now());
+		em.flush();
+
+		assertThatThrownBy(() -> fixtures.requested(meeting, member)).hasStackTraceContaining("REAPPLY_REJECTED");
+	}
+
 	private void cancelTimes(Meeting meeting, Member member, int times) {
 		for (int i = 0; i < times; i++) {
 			Participation participation = fixtures.requested(meeting, member);

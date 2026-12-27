@@ -271,7 +271,7 @@ erDiagram
 | 방장 취소 과반수 동의 | `cancel_request`, `cancel_vote`, `uk_cancel_request_pending` | 모임당 진행 중(PENDING) 요청은 1개, 1인 1표. 동의 = 명시적 동의 + 2시간 무응답. 동의가 `eligible_count`의 과반이 되면 즉시 승인. 반대가 과반이 되면 즉시 거절 |
 | 자동 종료 | `meeting.meet_at` | 스케줄러가 `meet_at + 48시간`이 지난 진행 중 모임을 ENDED로 바꿈 |
 | 신청 이력 보존 | `participation` 신청 1번 = 1행, `uk_participation_active` | 거절·취소 뒤 재신청하면 새 행(허용 범위는 아래 재신청 제한). 진행 중(REQUESTED·APPROVED) 기록만 회원·모임당 1개. 스팸 판단과 이의 검토 때 지난 신청을 조회 |
-| 재신청 제한 | `trg_participation_reapply` (BEFORE INSERT 트리거) | 거절된 모임에는 재신청 불가(`REAPPLY_REJECTED`). 같은 모임 취소는 3회까지, 3회 취소 뒤 재신청 불가(`REAPPLY_CANCEL_LIMIT`). 애플리케이션도 같은 검사를 해서 안내 문구를 보여 주고, 트리거는 마지막 안전장치. 자동 거절(`auto_rejected = TRUE`)된 회원은 재신청할 수 있어야 한다(2026-12-27 사용자 결정). 트리거와 애플리케이션은 아직 구분하지 않으며 자동 거절 기능에서 고친다 |
+| 재신청 제한 | `trg_participation_reapply` (BEFORE INSERT 트리거) | 거절된 모임에는 재신청 불가(`REAPPLY_REJECTED`). 같은 모임 취소는 3회까지, 3회 취소 뒤 재신청 불가(`REAPPLY_CANCEL_LIMIT`). 애플리케이션도 같은 검사를 해서 안내 문구를 보여 주고, 트리거는 마지막 안전장치. 막는 것은 방장이 거절한 경우뿐이다. 자동 거절(`auto_rejected = TRUE`)된 회원은 재신청할 수 있다(2026-12-27 사용자 결정, Flyway V17) |
 | 제재를 받은 신청자의 승인 | 스키마 제약 없음 | 신청한 뒤 참가 제한(`restricted_until > 지금`)이나 영구 정지에 걸린 회원은 승인하지 못하고 REQUESTED로 남긴다. 마감 전에 제한이 풀리면 승인할 수 있다. 방장에게는 이유를 알리지 않는다(`APPLICANT_NOT_AVAILABLE`). 바로 입장은 신청할 때 검사한다 (2026-12-25 사용자 결정) |
 | 숨긴 장소의 모임 신청 | `place.active` | 새 신청은 거부한다(`MEETING_PLACE_HIDDEN`). 모임은 그대로 진행되고, 이미 들어온 신청의 승인·거절은 막지 않는다 (2026-12-25 사용자 결정) |
 | 신청자 목록에 보이는 정보 | `participation(status, requested_at)`, `member` | 방장만. 닉네임, 운영자 표시, 사진, 소개, 신청 시각만 준다. 성별·나이는 본인인증 정보라 주지 않고, 조건은 서버가 검사한다 (2026-12-25 사용자 결정) |
