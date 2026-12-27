@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.repository.ParticipationRepository;
 import com.mapmeet.api.domain.member.application.MemberLock;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.global.error.ApiException;
@@ -24,6 +25,8 @@ public class MeetingCancelService {
 
 	private final MeetingLock meetingLock;
 
+	private final ParticipationRepository participationRepository;
+
 	@Transactional
 	public void cancel(long memberId, long meetingId) {
 		// 트랜잭션의 첫 DB 읽기여야 한다 (MemberLock 참고). 이 앞에 조회를 넣지 않는다
@@ -40,6 +43,10 @@ public class MeetingCancelService {
 
 		if (meeting.hasApprovedParticipants()) {
 			throw new ApiException(ErrorCode.CANCEL_REQUIRES_AGREEMENT);
+		}
+
+		if (this.participationRepository.existsWaitingApplication(meetingId)) {
+			throw new ApiException(ErrorCode.PENDING_APPLICATIONS_EXIST);
 		}
 
 		meeting.cancelWithoutParticipants(LocalDateTime.now(this.clock));

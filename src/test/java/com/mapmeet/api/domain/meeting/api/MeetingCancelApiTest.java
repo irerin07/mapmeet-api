@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import com.mapmeet.api.domain.meeting.domain.CancelType;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
+import com.mapmeet.api.domain.meeting.domain.Participation;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
@@ -75,6 +76,25 @@ class MeetingCancelApiTest extends IntegrationTestSupport {
 		cancel(host, meeting).andExpect(status().isConflict())
 			.andExpect(jsonPath("$.error.code").value("CANCEL_REQUIRES_AGREEMENT"));
 		assertThat(statusOf(meeting)).isEqualTo(MeetingStatus.RECRUITING);
+	}
+
+	/** 2026-12-27 결정: 기다리는 사람이 있으면 방장이 먼저 거절한다 */
+	@Test
+	void 승인_대기_신청이_있으면_409_PENDING_APPLICATIONS_EXIST이고_방장이_거절하면_취소할_수_있다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Participation waiting = fixtures.requested(meeting, fixtures.member());
+
+		cancel(host, meeting).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("PENDING_APPLICATIONS_EXIST"));
+		assertThat(statusOf(meeting)).isEqualTo(MeetingStatus.RECRUITING);
+
+		this.mockMvc
+			.perform(post("/api/meetings/{meetingId}/participations/{participationId}/reject", meeting.getId(),
+					waiting.getId())
+				.with(auth.as(host)))
+			.andExpect(status().isNoContent());
+		cancel(host, meeting).andExpect(status().isNoContent());
 	}
 
 	private MeetingStatus statusOf(Meeting meeting) {
