@@ -208,6 +208,17 @@ public class Meeting extends BaseTimeEntity {
 		return now.isBefore(this.meetAt.minusMinutes(PARTICIPATION_CANCEL_CLOSE_MINUTES));
 	}
 
+	/** 방장은 체크인 마감 시각부터 종료할 수 있다. 더 이르면 늦게 온 참가자가 체크인하기 전에 모임이 닫힌다 */
+	public boolean isEndableAt(LocalDateTime now) {
+		return !now.isBefore(this.checkinEndAt);
+	}
+
+	/** 모임을 끝낸다. 종료할 수 있는지는 부르는 쪽이 먼저 확인한다 */
+	public void end(LocalDateTime now) {
+		this.status = MeetingStatus.ENDED;
+		this.endedAt = now;
+	}
+
 	/** 방장 말고 승인된 사람이 있는지 (승인 인원은 방장을 포함한다) */
 	public boolean hasApprovedParticipants() {
 		return this.approvedCount > 1;
