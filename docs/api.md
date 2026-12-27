@@ -1,6 +1,6 @@
 # API 문서 (프런트엔드용)
 
-기준일: 2026-12-26. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
+기준일: 2026-12-27. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
 
 API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드포인트마다 메서드와 경로를 코드 표기로 쓴 `###` 제목(예: ### `GET /api/categories`)이 있어야 하고, 빠지거나 없는 API가 적혀 있으면 `ApiDocsCoverageTest`가 빌드를 실패시킨다.
 
@@ -43,7 +43,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 
 ### 응답
 
-성공·실패는 HTTP 상태 코드로 판단한다. 성공 본문은 `data`, 실패 본문은 `error` 아래에 있고 상태 코드와 항상 짝이 맞는다. 본문이 없는 성공은 204다.
+성공·실패는 HTTP 상태 코드로 판단한다. 응답은 `Accept` 헤더와 상관없이 늘 JSON이다. 성공 본문은 `data`, 실패 본문은 `error` 아래에 있고 상태 코드와 항상 짝이 맞는다. 본문이 없는 성공은 204다.
 
 ```json
 {"data": {"accessToken": "...", "refreshToken": "..."}}
@@ -71,12 +71,13 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 
 | 상태 | code | 언제 |
 |---|---|---|
-| 400 | `INVALID_REQUEST` | 본문·파라미터를 읽을 수 없음 (JSON 문법 오류, 없는 enum 값, 숫자 자리에 문자, UTF-8이 아닌 글자) |
+| 400 | `INVALID_REQUEST` | 본문·파라미터를 읽을 수 없음 (JSON 문법 오류, 없는 enum 값, 숫자 자리에 문자, UTF-8이 아닌 글자). 주소에 `//`나 `;`가 있음 |
 | 400 | `VALIDATION_FAILED` | 입력값 규칙 위반 (`fieldErrors` 참고) |
 | 401 | `UNAUTHORIZED` | 로그인이 필요한 API에 토큰이 없거나 잘못됨·만료됨 |
 | 403 | `ACCESS_DENIED` | 권한 없음 (운영자 전용 API 등) |
 | 404 | `NOT_FOUND` | 없는 주소 |
 | 405 | `METHOD_NOT_ALLOWED` | 받지 않는 HTTP 메서드 |
+| 409 | `REQUEST_IN_PROGRESS` | 동시에 들어온 다른 요청에 밀려 처리하지 못함. 저장된 것이 없으니 잠시 뒤 그대로 다시 보낸다 |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | JSON이 아닌 본문 |
 | 500 | `INTERNAL_ERROR` | 서버 오류. 잠시 후 다시 시도 |
 

@@ -6,10 +6,12 @@ import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.tomcat.util.http.InvalidParameterException;
 
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterErrors;
 import org.springframework.validation.method.ParameterValidationResult;
@@ -23,7 +25,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
- * 예외를 ErrorResponse 형식으로 바꾼다. Spring Security의 401·403도 SecurityErrorHandler를 거쳐 여기로 온다
+ * 예외를 ErrorResponse 형식으로 바꾼다. Spring Security의 401·403과 방화벽 거절도 SecurityErrorHandler를 거쳐
+ * 여기로 온다
  */
 @Slf4j
 @RestControllerAdvice
@@ -99,6 +102,12 @@ public class GlobalExceptionHandler {
 		return respond(ErrorResponse.of(ErrorCode.INVALID_REQUEST), ErrorCode.INVALID_REQUEST);
 	}
 
+	/** Spring Security 방화벽이 위험하다고 본 요청 (예: 주소의 //, ;) */
+	@ExceptionHandler(RequestRejectedException.class)
+	ResponseEntity<ErrorResponse> handleRequestRejected(RequestRejectedException ex) {
+		return respond(ErrorResponse.of(ErrorCode.INVALID_REQUEST), ErrorCode.INVALID_REQUEST);
+	}
+
 	/** 토큰이 없거나 잘못된 요청 */
 	@ExceptionHandler(AuthenticationException.class)
 	ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex) {
@@ -127,6 +136,17 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(HttpMediaTypeNotSupportedException.class)
 	ResponseEntity<ErrorResponse> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex) {
 		return respond(ErrorResponse.of(ErrorCode.UNSUPPORTED_MEDIA_TYPE), ErrorCode.UNSUPPORTED_MEDIA_TYPE);
+	}
+
+	/**
+	 * 다른 요청과 잠금이 얽혀 DB가 되돌린 요청 (교착, 대기 시간 초과). 저장된 것이 없으므로 그대로 다시 보내면 된다. 예상한 3초 대기는
+	 * MemberLock·MeetingLock이 먼저 바꾸므로, 여기까지 온 것은 잠금 순서를 살펴볼 일이라 로그에 남긴다
+	 */
+	@ExceptionHandler(PessimisticLockingFailureException.class)
+	ResponseEntity<ErrorResponse> handleLockFailure(PessimisticLockingFailureException ex) {
+		log.warn("잠금 실패로 되돌린 요청", ex);
+
+		return respond(ErrorResponse.of(ErrorCode.REQUEST_IN_PROGRESS), ErrorCode.REQUEST_IN_PROGRESS);
 	}
 
 	/** 예상 못 한 오류. 내부 메시지는 로그에만 남기고 응답에는 드러내지 않는다 */
