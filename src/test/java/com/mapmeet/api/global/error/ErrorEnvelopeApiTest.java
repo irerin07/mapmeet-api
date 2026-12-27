@@ -8,10 +8,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /**
  * 모든 오류는 {"error": {"code", "message"}} 모양이다. Spring Security와 Spring MVC가 내는 오류도 같다.
@@ -60,6 +64,25 @@ class ErrorEnvelopeApiTest extends IntegrationTestSupport {
 		this.mockMvc.perform(post("/api/auth/signup").contentType(MediaType.TEXT_PLAIN).content("hello"))
 			.andExpect(status().isUnsupportedMediaType())
 			.andExpect(jsonPath("$.error.code").value("UNSUPPORTED_MEDIA_TYPE"));
+	}
+
+	/** 응답을 만들지 못하면 이미 저장된 신청이 실패로 보인다 */
+	@ParameterizedTest
+	@ValueSource(strings = { "application/xml", "garbage" })
+	void JSON이_아닌_응답을_원해도_성공과_오류_모두_JSON으로_답한다(String accept) throws Exception {
+		Meeting meeting = this.fixtures.meeting(this.fixtures.member());
+		RequestPostProcessor applicant = this.auth.as(this.fixtures.member());
+
+		this.mockMvc
+			.perform(post("/api/meetings/{meetingId}/participations", meeting.getId()).with(applicant)
+				.header("Accept", accept))
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.data.status").value("REQUESTED"));
+		this.mockMvc
+			.perform(post("/api/meetings/{meetingId}/participations", meeting.getId()).with(applicant)
+				.header("Accept", accept))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("ALREADY_APPLIED"));
 	}
 
 	@Test
