@@ -38,6 +38,10 @@ public class MeetingCancelService {
 			throw new ApiException(ErrorCode.MEETING_NOT_ACTIVE);
 		}
 
+		if (meeting.hasApprovedParticipants()) {
+			throw new ApiException(ErrorCode.CANCEL_REQUIRES_AGREEMENT);
+		}
+
 		meeting.cancelWithoutParticipants(LocalDateTime.now(this.clock));
 	}
 

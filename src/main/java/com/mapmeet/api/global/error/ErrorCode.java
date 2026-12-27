@@ -52,6 +52,9 @@ public enum ErrorCode {
 	// 모임 종료
 	MEETING_END_TOO_EARLY(HttpStatus.CONFLICT, "체크인이 마감된 뒤에 종료할 수 있습니다."),
 
+	// 모임 취소
+	CANCEL_REQUIRES_AGREEMENT(HttpStatus.CONFLICT, "승인된 참가자가 있는 모임은 바로 취소할 수 없습니다."),
+
 	// 참가 신청
 	HOST_CANNOT_APPLY(HttpStatus.CONFLICT, "방장은 이미 참가 중이라 신청할 수 없습니다."),
 	MEETING_NOT_ACTIVE(HttpStatus.CONFLICT, "종료되거나 취소된 모임입니다."),

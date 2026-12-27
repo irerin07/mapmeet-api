@@ -65,6 +65,18 @@ class MeetingCancelApiTest extends IntegrationTestSupport {
 		assertThat(fixtures.find(Meeting.class, meeting.getId()).getCanceledAt()).isEqualTo(canceledAt);
 	}
 
+	/** 참가자가 있는 모임은 과반수 동의로 취소한다 (로드맵 15번) */
+	@Test
+	void 승인된_참가자가_있으면_409_CANCEL_REQUIRES_AGREEMENT() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		fixtures.approved(meeting, fixtures.member());
+
+		cancel(host, meeting).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("CANCEL_REQUIRES_AGREEMENT"));
+		assertThat(statusOf(meeting)).isEqualTo(MeetingStatus.RECRUITING);
+	}
+
 	private MeetingStatus statusOf(Meeting meeting) {
 		return fixtures.find(Meeting.class, meeting.getId()).getStatus();
 	}
