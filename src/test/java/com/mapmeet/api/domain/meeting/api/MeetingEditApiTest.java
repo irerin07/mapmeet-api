@@ -1,6 +1,7 @@
 package com.mapmeet.api.domain.meeting.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -313,6 +314,22 @@ class MeetingEditApiTest extends IntegrationTestSupport {
 			.isEqualTo(meeting.getMeetAt().plusDays(1));
 		assertThat(fixtures.find(Participation.class, ofOtherMeeting.getId()).getStatus())
 			.isEqualTo(ParticipationStatus.REQUESTED);
+	}
+
+	@Test
+	void 신청_마감_뒤_일정을_미루면_자동_거절된_회원이_다시_신청할_수_있다() throws Exception {
+		Member host = fixtures.member();
+		Member applicant = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		fixtures.requested(meeting, applicant);
+		clock.set(meeting.getCancelDeadlineAt());
+		Map<String, Object> body = bodyOf(meeting);
+		body.put("meetAt", meeting.getMeetAt().plusDays(1).toString());
+
+		edit(host, meeting.getId(), body).andExpect(status().isNoContent());
+
+		this.mockMvc.perform(post("/api/meetings/{meetingId}/participations", meeting.getId()).with(auth.as(applicant)))
+			.andExpect(status().isCreated());
 	}
 
 	private ResultActions edit(Member member, long meetingId, Map<String, Object> body) throws Exception {

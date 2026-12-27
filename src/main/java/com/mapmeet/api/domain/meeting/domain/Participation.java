@@ -21,7 +21,7 @@ import org.hibernate.annotations.CreationTimestamp;
 
 /**
  * 참가 신청 1번 = 1행. 거절·취소 뒤 다시 신청하면 새 행으로 이력을 남긴다. DB가 막는 것: 모임당 방장 1명, 진행 중 신청은 회원·모임당 1개,
- * 거절된 모임 재신청과 같은 모임 4번째 신청(trg_participation_reapply).
+ * 방장이 거절한 모임 재신청과 같은 모임 4번째 신청(trg_participation_reapply).
  */
 @Entity
 @Table(name = "participation")
