@@ -9,6 +9,7 @@ import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MeetingEdit;
 import com.mapmeet.api.domain.meeting.domain.MeetingSchedule;
 import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
+import com.mapmeet.api.domain.meeting.repository.ParticipationRepository;
 import com.mapmeet.api.domain.member.application.MemberLock;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.place.application.PlaceReader;
@@ -18,7 +19,7 @@ import com.mapmeet.api.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 /** 모임 수정. 방장만, 집합 시각 전까지 고칠 수 있다. 승인된 참가자가 있으면 설명과 정원만 바꿀 수 있다 */
 @Service
@@ -37,9 +38,24 @@ public class MeetingEditService {
 
 	private final MeetingRepository meetingRepository;
 
-	@Transactional
+	private final ParticipationRepository participationRepository;
+
+	private final ApplicationAutoRejectService applicationAutoRejectService;
+
+	private final TransactionOperations transactionOperations;
+
+	/**
+	 * 신청 마감이 지났으면 남은 승인 대기 신청부터 자동 거절한다. 일정을 미루면 이미 거절됐어야 할 신청이 되살아나기 때문이다. 자동 거절은 신청자의
+	 * 회원 행부터 잠그므로 모임을 잠그기 전에 따로 끝낸다. 수정이 거부돼도 거절은 남는다 (마감이 지난 신청은 어차피 거절된다)
+	 */
 	public void edit(MeetingEditCommand command) {
 		LocalDateTime now = LocalDateTime.now(this.clock);
+
+		this.applicationAutoRejectService.rejectOverdueOf(command.meetingId(), now);
+		this.transactionOperations.executeWithoutResult((status) -> edit(command, now));
+	}
+
+	private void edit(MeetingEditCommand command, LocalDateTime now) {
 		// 트랜잭션의 첫 DB 읽기여야 한다 (MemberLock 참고). 이 앞에 조회를 넣지 않는다
 		Member member = this.memberLock.lockActive(command.memberId());
 		Meeting meeting = this.meetingLock.lock(command.meetingId());
@@ -104,6 +120,13 @@ public class MeetingEditService {
 		if (!meeting.getMeetAt().equals(schedule.meetAt())
 				&& this.meetingRepository.existsActiveHostedMeetingAt(meeting.getHost().getId(), schedule.meetAt())) {
 			throw new ApiException(ErrorCode.HOST_SCHEDULE_CONFLICT);
+		}
+
+		// 자동 거절하지 못했거나, 마감 직전에 보낸 신청이 그 뒤에 저장됐다. 다시 보내면 거절한 뒤 바꾼다.
+		// 잠금을 기다리는 사이 마감이 지났을 수 있어 요청을 받은 시각이 아니라 지금 시각으로 본다
+		LocalDateTime lockedAt = LocalDateTime.now(this.clock);
+		if (!this.participationRepository.findOverdueApplicationsOf(meeting.getId(), lockedAt).isEmpty()) {
+			throw new ApiException(ErrorCode.REQUEST_IN_PROGRESS);
 		}
 	}
 

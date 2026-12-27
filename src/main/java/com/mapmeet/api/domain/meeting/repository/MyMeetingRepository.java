@@ -10,8 +10,8 @@ import com.mapmeet.api.global.paging.PagedResult;
 public interface MyMeetingRepository {
 
 	/**
-	 * 내 모임: 개설했거나, 승인됐거나, 승인을 기다리는 모임. 내가 취소했거나 거절된 신청은 빠진다. 진행중·모집중·완료·취소 순이고, 앞의 둘은 집합
-	 * 시각이 가까운 순, 뒤의 둘은 최근 순
+	 * 내 모임: 개설했거나, 승인됐거나, 승인을 기다리는 모임. 내가 취소했거나 거절된 신청과, 승인받지 못한 채 신청 마감이 지난 신청은 빠진다.
+	 * 진행중·모집중·완료·취소 순이고, 앞의 둘은 집합 시각이 가까운 순, 뒤의 둘은 최근 순
 	 */
 	PagedResult<MyMeetingRow> findMyMeetings(long memberId, LocalDateTime now, MyMeetingFilter filter, int page,
 			int size);

@@ -39,6 +39,9 @@ public class Meeting extends BaseTimeEntity {
 	/** 참가자는 집합 몇 분 전까지 참가를 취소할 수 있는지 */
 	private static final int PARTICIPATION_CANCEL_CLOSE_MINUTES = 10;
 
+	/** 방장이 종료하지 않은 모임은 집합 시각에서 몇 시간 뒤에 자동 종료하는지 */
+	private static final int AUTO_END_HOURS = 48;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -206,6 +209,22 @@ public class Meeting extends BaseTimeEntity {
 	/** 참가 취소는 집합 10분 전까지. 그 시각이 되면 취소할 수 없고, 오지 않으면 노쇼로 판정한다 */
 	public boolean isParticipationCancelableAt(LocalDateTime now) {
 		return now.isBefore(this.meetAt.minusMinutes(PARTICIPATION_CANCEL_CLOSE_MINUTES));
+	}
+
+	/** 방장은 체크인 마감 시각부터 종료할 수 있다. 더 이르면 늦게 온 참가자가 체크인하기 전에 모임이 닫힌다 */
+	public boolean isEndableAt(LocalDateTime now) {
+		return !now.isBefore(this.checkinEndAt);
+	}
+
+	/** 집합 시각이 이 시각이거나 더 이르면 자동 종료할 때가 된 모임이다. 내 모임의 '완료'도 같은 기준을 쓴다 */
+	public static LocalDateTime autoEndCutoff(LocalDateTime now) {
+		return now.minusHours(AUTO_END_HOURS);
+	}
+
+	/** 모임을 끝낸다. 종료할 수 있는지는 부르는 쪽이 먼저 확인한다 */
+	public void end(LocalDateTime now) {
+		this.status = MeetingStatus.ENDED;
+		this.endedAt = now;
 	}
 
 	/** 방장 말고 승인된 사람이 있는지 (승인 인원은 방장을 포함한다) */

@@ -1,6 +1,7 @@
 package com.mapmeet.api.domain.meeting.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -291,6 +292,44 @@ class MeetingEditApiTest extends IntegrationTestSupport {
 		}
 
 		assertThat(fixtures.find(Meeting.class, meeting.getId()).getDescription()).isEqualTo("2층에서 만나요");
+	}
+
+	/** 일정을 미루면 신청 마감도 미뤄져, 거절됐어야 할 신청이 되살아난다. 자동 거절 작업이 돌기 전이어도 결과가 같아야 한다 */
+	@Test
+	void 신청_마감이_지난_모임의_일정을_바꾸면_남은_승인_대기_신청은_자동_거절된다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Participation overdue = fixtures.requested(meeting, fixtures.member());
+		Participation ofOtherMeeting = fixtures.requested(fixtures.meeting(fixtures.member()), fixtures.member());
+		clock.set(meeting.getCancelDeadlineAt());
+		Map<String, Object> body = bodyOf(meeting);
+		body.put("meetAt", meeting.getMeetAt().plusDays(1).toString());
+
+		edit(host, meeting.getId(), body).andExpect(status().isNoContent());
+
+		Participation rejected = fixtures.find(Participation.class, overdue.getId());
+		assertThat(rejected.getStatus()).isEqualTo(ParticipationStatus.REJECTED);
+		assertThat(rejected.isAutoRejected()).isTrue();
+		assertThat(fixtures.find(Meeting.class, meeting.getId()).getMeetAt())
+			.isEqualTo(meeting.getMeetAt().plusDays(1));
+		assertThat(fixtures.find(Participation.class, ofOtherMeeting.getId()).getStatus())
+			.isEqualTo(ParticipationStatus.REQUESTED);
+	}
+
+	@Test
+	void 신청_마감_뒤_일정을_미루면_자동_거절된_회원이_다시_신청할_수_있다() throws Exception {
+		Member host = fixtures.member();
+		Member applicant = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		fixtures.requested(meeting, applicant);
+		clock.set(meeting.getCancelDeadlineAt());
+		Map<String, Object> body = bodyOf(meeting);
+		body.put("meetAt", meeting.getMeetAt().plusDays(1).toString());
+
+		edit(host, meeting.getId(), body).andExpect(status().isNoContent());
+
+		this.mockMvc.perform(post("/api/meetings/{meetingId}/participations", meeting.getId()).with(auth.as(applicant)))
+			.andExpect(status().isCreated());
 	}
 
 	private ResultActions edit(Member member, long meetingId, Map<String, Object> body) throws Exception {

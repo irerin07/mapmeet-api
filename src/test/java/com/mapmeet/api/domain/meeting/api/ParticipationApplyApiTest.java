@@ -172,6 +172,18 @@ class ParticipationApplyApiTest extends IntegrationTestSupport {
 		assertThat(statusesOf(meeting, member)).containsExactly("REQUESTED");
 	}
 
+	/** 자동 거절 작업이 돌기 전이어도 이미 거절된 신청이다. 내 모임과 참가 취소도 그렇게 답한다 */
+	@Test
+	void 승인받지_못한_채_신청_마감이_지난_뒤_다시_신청하면_409_APPLICATION_CLOSED() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+		Member member = fixtures.member();
+		fixtures.requested(meeting, member);
+		clock.set(meeting.getCancelDeadlineAt());
+
+		apply(member, meeting.getId()).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("APPLICATION_CLOSED"));
+	}
+
 	@Test
 	void 승인된_참가자가_정원이_찬_뒤_다시_신청하면_정원이_아니라_이미_신청했다고_알린다() throws Exception {
 		Meeting meeting = fixtures.meeting(fixtures.member(), (builder) -> builder.capacity(2));

@@ -21,7 +21,7 @@ import org.hibernate.annotations.CreationTimestamp;
 
 /**
  * 참가 신청 1번 = 1행. 거절·취소 뒤 다시 신청하면 새 행으로 이력을 남긴다. DB가 막는 것: 모임당 방장 1명, 진행 중 신청은 회원·모임당 1개,
- * 거절된 모임 재신청과 같은 모임 4번째 신청(trg_participation_reapply).
+ * 방장이 거절한 모임 재신청과 같은 모임 4번째 신청(trg_participation_reapply).
  */
 @Entity
 @Table(name = "participation")
@@ -102,6 +102,11 @@ public class Participation {
 		return this.status == ParticipationStatus.REQUESTED;
 	}
 
+	/** 신청 마감 시각이 됐는데 아직 승인 대기인지. 자동 거절 작업이 돌기 전이어도 이미 거절된 것으로 본다 */
+	public boolean isOverdueAt(LocalDateTime now) {
+		return isPending() && this.meeting.isApplicationClosed(now);
+	}
+
 	/** 승인 대기인지는 부르는 쪽이 먼저 확인하고, 모임의 승인 인원도 함께 올린다 */
 	public void approve(LocalDateTime now) {
 		this.status = ParticipationStatus.APPROVED;
@@ -112,6 +117,12 @@ public class Participation {
 	public void reject(LocalDateTime now) {
 		this.status = ParticipationStatus.REJECTED;
 		this.decidedAt = now;
+	}
+
+	/** 신청 마감 때까지 승인받지 못한 신청을 거절한다. 방장의 거절과 달리 다시 신청할 수 있다. 승인 대기인지는 부르는 쪽이 먼저 확인한다 */
+	public void rejectAutomatically(LocalDateTime now) {
+		reject(now);
+		this.autoRejected = true;
 	}
 
 	/**

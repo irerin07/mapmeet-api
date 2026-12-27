@@ -1,6 +1,7 @@
 package com.mapmeet.api.domain.meeting.repository;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
@@ -35,6 +36,21 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long>, Meeting
 			                   com.mapmeet.api.domain.meeting.domain.MeetingStatus.FULL)
 			""")
 	boolean existsActiveHostedMeetingAt(@Param("hostId") Long hostId, @Param("meetAt") LocalDateTime meetAt);
+
+	/** 방장이 종료하지 않아 자동 종료할 모임의 ID */
+	default List<Long> findIdsToEndAutomatically(LocalDateTime now) {
+		return findActiveIdsMetBy(Meeting.autoEndCutoff(now));
+	}
+
+	/** 이 시각까지 집합한 모임 중 아직 모집중·마감인 것 */
+	@Query("""
+			select m.id from Meeting m
+			where m.status in (com.mapmeet.api.domain.meeting.domain.MeetingStatus.RECRUITING,
+			                   com.mapmeet.api.domain.meeting.domain.MeetingStatus.FULL)
+			  and m.meetAt <= :cutoff
+			order by m.id
+			""")
+	List<Long> findActiveIdsMetBy(@Param("cutoff") LocalDateTime cutoff);
 
 	/** 상세 화면용. 방장·장소·카테고리를 함께 읽는다 (open-in-view를 끄므로 트랜잭션 밖에서 지연 로딩할 수 없다) */
 	@Query("""
