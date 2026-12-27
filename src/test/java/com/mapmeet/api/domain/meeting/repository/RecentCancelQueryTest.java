@@ -45,6 +45,19 @@ class RecentCancelQueryTest extends RepositoryTestSupport {
 		assertThat(this.meetingRepository.countRecentCancelsWithoutParticipants(host.getId(), now)).isZero();
 	}
 
+	@Test
+	void 운영자가_취소한_모임은_세지_않는다() {
+		Member host = fixtures.member();
+		LocalDateTime now = clock.now();
+		Meeting canceledByAdmin = canceledAt(host, now);
+		flushAndClear();
+		em.createNativeQuery("update meeting set cancel_type = 'ADMIN' where id = :id")
+			.setParameter("id", canceledByAdmin.getId())
+			.executeUpdate();
+
+		assertThat(this.meetingRepository.countRecentCancelsWithoutParticipants(host.getId(), now)).isZero();
+	}
+
 	private Meeting canceledAt(Member host, LocalDateTime canceledAt) {
 		Meeting meeting = fixtures.meeting(host);
 		meeting.cancelWithoutParticipants(canceledAt);
