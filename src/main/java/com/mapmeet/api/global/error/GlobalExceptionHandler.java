@@ -25,7 +25,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
- * 예외를 ErrorResponse 형식으로 바꾼다. Spring Security의 401·403도 SecurityErrorHandler를 거쳐 여기로 온다
+ * 예외를 ErrorResponse 형식으로 바꾼다. Spring Security의 401·403과 방화벽 거절도 SecurityErrorHandler를 거쳐
+ * 여기로 온다
  */
 @Slf4j
 @RestControllerAdvice
@@ -137,9 +138,14 @@ public class GlobalExceptionHandler {
 		return respond(ErrorResponse.of(ErrorCode.UNSUPPORTED_MEDIA_TYPE), ErrorCode.UNSUPPORTED_MEDIA_TYPE);
 	}
 
-	/** 다른 요청과 잠금이 얽혀 DB가 되돌린 요청 (교착, 대기 시간 초과). 저장된 것이 없으므로 그대로 다시 보내면 된다 */
+	/**
+	 * 다른 요청과 잠금이 얽혀 DB가 되돌린 요청 (교착, 대기 시간 초과). 저장된 것이 없으므로 그대로 다시 보내면 된다. 예상한 3초 대기는
+	 * MemberLock·MeetingLock이 먼저 바꾸므로, 여기까지 온 것은 잠금 순서를 살펴볼 일이라 로그에 남긴다
+	 */
 	@ExceptionHandler(PessimisticLockingFailureException.class)
 	ResponseEntity<ErrorResponse> handleLockFailure(PessimisticLockingFailureException ex) {
+		log.warn("잠금 실패로 되돌린 요청", ex);
+
 		return respond(ErrorResponse.of(ErrorCode.REQUEST_IN_PROGRESS), ErrorCode.REQUEST_IN_PROGRESS);
 	}
 
