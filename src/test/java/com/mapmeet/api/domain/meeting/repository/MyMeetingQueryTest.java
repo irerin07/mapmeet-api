@@ -68,6 +68,23 @@ class MyMeetingQueryTest extends RepositoryTestSupport {
 			.containsExactly(reapplied.getId());
 	}
 
+	/** 자동 거절 작업이 돌기 전이어도 거절된 신청과 똑같이 뺀다 (2026-12-27 결정). 승인된 참가와 방장은 마감 뒤에도 나온다 */
+	@Test
+	void 승인받지_못한_신청은_신청_마감_시각이_되면_내_모임에서_빠진다() {
+		Member me = fixtures.member();
+		LocalDateTime meetAtOfClosed = clock.now().plusHours(2);
+		Meeting hosted = meetingAt(me, meetAtOfClosed);
+		Meeting approved = meetingAt(fixtures.member(), meetAtOfClosed);
+		fixtures.approved(approved, me);
+		fixtures.requested(meetingAt(fixtures.member(), meetAtOfClosed), me);
+		Meeting stillOpen = meetingAt(fixtures.member(), meetAtOfClosed.plusSeconds(1));
+		fixtures.requested(stillOpen, me);
+
+		assertThat(this.participationRepository.findMyMeetings(me.getId(), clock.now(), ALL, 1, 20).items())
+			.extracting(MyMeetingQueryTest::id)
+			.containsExactlyInAnyOrder(hosted.getId(), approved.getId(), stillOpen.getId());
+	}
+
 	/** 지도에서는 숨기지만, 이미 만든 모임은 장소가 숨겨져도 내 기록에서 사라지지 않는다 */
 	@Test
 	void 장소가_숨겨진_모임도_나온다() {

@@ -39,7 +39,7 @@ class MyMeetingRepositoryImpl implements MyMeetingRepository {
 	public PagedResult<MyMeetingRow> findMyMeetings(long memberId, LocalDateTime now, MyMeetingFilter filter, int page,
 			int size) {
 		List<MyMeetingRow> rows = meetingsOf(memberId, now, filter, page, size)
-			.where(hostedOr(PARTICIPATION.status.in(ParticipationStatus.APPROVED, ParticipationStatus.REQUESTED)))
+			.where(hostedOr(PARTICIPATION.status.eq(ParticipationStatus.APPROVED).or(waitingAt(now))))
 			.orderBy(MyMeetingConditions.phaseThenDate(MEETING, now))
 			.fetch();
 
@@ -76,6 +76,11 @@ class MyMeetingRepositoryImpl implements MyMeetingRepository {
 					MyMeetingConditions.matches(PARTICIPATION, MEETING, now, filter))
 			.offset(Paging.offset(page, size))
 			.limit(Paging.fetchSize(size));
+	}
+
+	/** 아직 승인을 기다리는 신청. 신청 마감 시각이 되면 자동 거절 작업이 돌기 전이어도 거절된 것으로 본다 */
+	private static BooleanExpression waitingAt(LocalDateTime now) {
+		return PARTICIPATION.status.eq(ParticipationStatus.REQUESTED).and(MEETING.cancelDeadlineAt.gt(now));
 	}
 
 	/** 개설한 모임은 방장 참가 행의 상태와 상관없이 넣는다 */
