@@ -8,7 +8,14 @@ public record RecentCancels(long count, LocalDateTime lastCanceledAt) {
 
 	private static final int RESTRICTING_COUNT = 3;
 
+	private static final int WINDOW_HOURS = 24;
+
 	private static final int RESTRICTION_HOURS = 24;
+
+	/** 이 시각보다 뒤에 취소한 모임만 센다 */
+	public static LocalDateTime windowStart(LocalDateTime now) {
+		return now.minusHours(WINDOW_HOURS);
+	}
 
 	/** 개설을 막을 종료 시각. 막지 않으면 비어 있다 */
 	public Optional<LocalDateTime> createRestrictedUntil() {
