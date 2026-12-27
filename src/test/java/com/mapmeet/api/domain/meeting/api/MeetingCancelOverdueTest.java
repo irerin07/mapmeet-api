@@ -1,0 +1,94 @@
+package com.mapmeet.api.domain.meeting.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+
+import com.jayway.jsonpath.JsonPath;
+import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
+import com.mapmeet.api.domain.meeting.domain.Participation;
+import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
+import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.support.IntegrationTestSupport;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** 신청 마감이 지났는데 자동 거절 작업이 아직 돌지 않은 모임의 취소. 마감 뒤에는 방장이 거절할 수 없으므로 취소를 막으면 안 된다 */
+class MeetingCancelOverdueTest extends IntegrationTestSupport {
+
+	@Autowired
+	JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	PlatformTransactionManager transactionManager;
+
+	private Member host;
+
+	private Meeting meeting;
+
+	private Member applicant;
+
+	private Participation overdue;
+
+	@BeforeEach
+	void closeApplicationsWithOneLeft() {
+		this.host = fixtures.member();
+		this.meeting = fixtures.meeting(this.host);
+		this.applicant = fixtures.member();
+		this.overdue = fixtures.requested(this.meeting, this.applicant);
+		clock.set(this.meeting.getCancelDeadlineAt());
+	}
+
+	@Test
+	void 마감이_지난_대기_신청은_자동_거절하고_취소한다() {
+		MockHttpServletResponse response = cancel();
+
+		assertThat(response.getStatus()).isEqualTo(204);
+		assertThat(statusOfMeeting()).isEqualTo(MeetingStatus.CANCELED);
+		Participation rejected = fixtures.find(Participation.class, this.overdue.getId());
+		assertThat(rejected.getStatus()).isEqualTo(ParticipationStatus.REJECTED);
+		assertThat(rejected.isAutoRejected()).isTrue();
+	}
+
+	/** 신청이 대기로 남은 채 취소되면 그 회원이 탈퇴할 수 있고, 자동 거절 작업이 1분마다 실패한다 */
+	@Test
+	void 신청자의_다른_요청_때문에_거절하지_못했으면_취소하지_않고_409_REQUEST_IN_PROGRESS() throws Exception {
+		MockHttpServletResponse response = new TransactionTemplate(this.transactionManager).execute((status) -> {
+			this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
+					this.applicant.getId());
+
+			return CompletableFuture.supplyAsync(this::cancel).orTimeout(60, TimeUnit.SECONDS).join();
+		});
+
+		assertThat(response.getStatus()).isEqualTo(409);
+		assertThat(JsonPath.<String>read(response.getContentAsString(), "$.error.code"))
+			.isEqualTo("REQUEST_IN_PROGRESS");
+		assertThat(statusOfMeeting()).isEqualTo(MeetingStatus.RECRUITING);
+	}
+
+	private MockHttpServletResponse cancel() {
+		try {
+			return this.mockMvc
+				.perform(post("/api/meetings/{meetingId}/cancel", this.meeting.getId()).with(auth.as(this.host)))
+				.andReturn()
+				.getResponse();
+		}
+		catch (Exception ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
+	private MeetingStatus statusOfMeeting() {
+		return fixtures.find(Meeting.class, this.meeting.getId()).getStatus();
+	}
+
+}
