@@ -6,6 +6,7 @@ import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.tomcat.util.http.InvalidParameterException;
 
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -127,6 +128,12 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(HttpMediaTypeNotSupportedException.class)
 	ResponseEntity<ErrorResponse> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex) {
 		return respond(ErrorResponse.of(ErrorCode.UNSUPPORTED_MEDIA_TYPE), ErrorCode.UNSUPPORTED_MEDIA_TYPE);
+	}
+
+	/** 다른 요청과 잠금이 얽혀 DB가 되돌린 요청 (교착, 대기 시간 초과). 저장된 것이 없으므로 그대로 다시 보내면 된다 */
+	@ExceptionHandler(PessimisticLockingFailureException.class)
+	ResponseEntity<ErrorResponse> handleLockFailure(PessimisticLockingFailureException ex) {
+		return respond(ErrorResponse.of(ErrorCode.REQUEST_IN_PROGRESS), ErrorCode.REQUEST_IN_PROGRESS);
 	}
 
 	/** 예상 못 한 오류. 내부 메시지는 로그에만 남기고 응답에는 드러내지 않는다 */

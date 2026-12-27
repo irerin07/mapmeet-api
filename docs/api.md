@@ -77,6 +77,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | 403 | `ACCESS_DENIED` | 권한 없음 (운영자 전용 API 등) |
 | 404 | `NOT_FOUND` | 없는 주소 |
 | 405 | `METHOD_NOT_ALLOWED` | 받지 않는 HTTP 메서드 |
+| 409 | `REQUEST_IN_PROGRESS` | 동시에 들어온 다른 요청에 밀려 처리하지 못함. 저장된 것이 없으니 잠시 뒤 그대로 다시 보낸다 |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | JSON이 아닌 본문 |
 | 500 | `INTERNAL_ERROR` | 서버 오류. 잠시 후 다시 시도 |
 
