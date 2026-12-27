@@ -122,8 +122,10 @@ public class MeetingEditService {
 			throw new ApiException(ErrorCode.HOST_SCHEDULE_CONFLICT);
 		}
 
-		// 자동 거절하지 못했거나, 마감 직전에 보낸 신청이 그 뒤에 저장됐다. 다시 보내면 거절한 뒤 바꾼다
-		if (!this.participationRepository.findOverdueApplicationsOf(meeting.getId(), now).isEmpty()) {
+		// 자동 거절하지 못했거나, 마감 직전에 보낸 신청이 그 뒤에 저장됐다. 다시 보내면 거절한 뒤 바꾼다.
+		// 잠금을 기다리는 사이 마감이 지났을 수 있어 요청을 받은 시각이 아니라 지금 시각으로 본다
+		LocalDateTime lockedAt = LocalDateTime.now(this.clock);
+		if (!this.participationRepository.findOverdueApplicationsOf(meeting.getId(), lockedAt).isEmpty()) {
 			throw new ApiException(ErrorCode.REQUEST_IN_PROGRESS);
 		}
 	}
