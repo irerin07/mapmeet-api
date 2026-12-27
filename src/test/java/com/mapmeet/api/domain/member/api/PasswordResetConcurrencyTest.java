@@ -71,7 +71,7 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
 		assertThat(changed.getCreateRestrictedUntil()).isEqualTo(restrictedUntil);
 	}
 
-	/** 재설정이 회원을 읽고 저장하려다 잠금 앞에서 멈출 때까지 기다린다. 잠금 대기 한도(3초)보다 짧아야 한다 */
+	/** 재설정이 회원을 읽고 저장하려다 잠금 앞에서 멈출 때까지 기다린다 */
 	private static void settle() {
 		try {
 			Thread.sleep(1000);

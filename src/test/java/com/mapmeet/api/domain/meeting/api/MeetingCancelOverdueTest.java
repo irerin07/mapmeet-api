@@ -98,7 +98,7 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 		assertThat(statusOfMeeting()).isEqualTo(MeetingStatus.RECRUITING);
 	}
 
-	/** 회원 → 모임 순서가 뒤집히면 같은 방장의 다른 요청과 서로 기다리고, 앞 취소를 보지 못해 취소 횟수를 덜 센다 */
+	/** 회원 → 모임 순서가 뒤집히면 같은 방장의 다른 요청과 서로 기다린다 */
 	@Test
 	void 방장의_회원_행을_기다리는_동안_모임을_잠그지_않는다() throws Exception {
 		CompletableFuture<MockHttpServletResponse> response = new TransactionTemplate(this.transactionManager)
