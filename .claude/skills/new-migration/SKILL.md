@@ -15,6 +15,7 @@ description: mapmeet-api의 DB 스키마를 바꿀 때(테이블·컬럼·인덱
    - 제약 이름 규칙: `fk_테이블_대상`, `uk_테이블_내용`, `ck_테이블_내용`, `idx_테이블_컬럼`.
    - 트리거·프로시저는 `DELIMITER $$ ... $$ DELIMITER ;` 형식 (Flyway가 지원한다).
    - 문자셋은 `utf8mb4`, 엔진은 InnoDB.
+   - 한도(최대 인원, 길이)나 상태 값을 바꾸면 같은 값을 담는 칸을 다른 테이블까지 모두 찾는다. 확인한 칸과 그대로 둔 이유를 맨 위 주석에 적는다 (V8이 정원을 넓히며 `cancel_request.eligible_count`를 빠뜨렸다).
 3. **엔티티 맞추기**: 바뀐 컬럼을 엔티티에 반영한다. `columnDefinition`을 스키마와 똑같이 쓴다 (`ddl-auto: validate`).
 4. **테스트 추가**: 새 제약·트리거마다 허용되는 경우와 막히는 경우를 `RepositoryTestSupport` 테스트로 검증한다.
 5. **문서 갱신**: `docs/erd/ERD.md`의 다이어그램과 "기획 규칙이 스키마에 들어간 곳" 표, `docs/erd/erd.mmd`를 같이 고친다.
