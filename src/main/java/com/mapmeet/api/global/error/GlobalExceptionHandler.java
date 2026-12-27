@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterErrors;
 import org.springframework.validation.method.ParameterValidationResult;
@@ -97,6 +98,12 @@ public class GlobalExceptionHandler {
 	/** 톰캣이 읽을 수 없는 파라미터 (예: UTF-8이 아닌 방식으로 인코딩한 글자) */
 	@ExceptionHandler(InvalidParameterException.class)
 	ResponseEntity<ErrorResponse> handleInvalidParameter(InvalidParameterException ex) {
+		return respond(ErrorResponse.of(ErrorCode.INVALID_REQUEST), ErrorCode.INVALID_REQUEST);
+	}
+
+	/** Spring Security 방화벽이 위험하다고 본 요청 (예: 주소의 //, ;) */
+	@ExceptionHandler(RequestRejectedException.class)
+	ResponseEntity<ErrorResponse> handleRequestRejected(RequestRejectedException ex) {
 		return respond(ErrorResponse.of(ErrorCode.INVALID_REQUEST), ErrorCode.INVALID_REQUEST);
 	}
 

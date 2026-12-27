@@ -71,7 +71,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 
 | 상태 | code | 언제 |
 |---|---|---|
-| 400 | `INVALID_REQUEST` | 본문·파라미터를 읽을 수 없음 (JSON 문법 오류, 없는 enum 값, 숫자 자리에 문자, UTF-8이 아닌 글자) |
+| 400 | `INVALID_REQUEST` | 본문·파라미터를 읽을 수 없음 (JSON 문법 오류, 없는 enum 값, 숫자 자리에 문자, UTF-8이 아닌 글자). 주소에 `//`나 `;`가 있음 |
 | 400 | `VALIDATION_FAILED` | 입력값 규칙 위반 (`fieldErrors` 참고) |
 | 401 | `UNAUTHORIZED` | 로그인이 필요한 API에 토큰이 없거나 잘못됨·만료됨 |
 | 403 | `ACCESS_DENIED` | 권한 없음 (운영자 전용 API 등) |

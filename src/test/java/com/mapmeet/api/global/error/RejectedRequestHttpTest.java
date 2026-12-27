@@ -10,6 +10,7 @@ import java.net.http.HttpResponse;
 import com.mapmeet.api.support.IntegrationTestSupport;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -32,6 +33,14 @@ class RejectedRequestHttpTest extends IntegrationTestSupport {
 	void 깨진_파일이나_폼_본문도_415_UNSUPPORTED_MEDIA_TYPE(String method, String path, String contentType, String body)
 			throws Exception {
 		assertError(send(method, path, contentType, body), 415, "UNSUPPORTED_MEDIA_TYPE");
+	}
+
+	/** 401이면 화면이 토큰을 재발급받아 같은 요청을 되풀이한다. '//'는 모임 번호를 빠뜨린 주소다 */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "/api/meetings//participations/me/cancel", "/api/meetings/1;x=1/participations/me/cancel" })
+	void 방화벽이_거절한_주소는_로그인했으면_400_INVALID_REQUEST(String path) throws Exception {
+		assertError(send("POST", path, "application/json", ""), 400, "INVALID_REQUEST");
 	}
 
 	private static void assertError(HttpResponse<String> response, int status, String code) {
