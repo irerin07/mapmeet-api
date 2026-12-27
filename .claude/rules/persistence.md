@@ -26,13 +26,16 @@ paths:
   - 입구 클래스는 미리 만들지 않는다. 같은 도메인의 서비스 두 곳 이상에서 같은 판단·조회 조건이 반복될 때 엔티티·리포지토리 메서드로 모은다
 - 같은 회원의 요청을 한 줄로 세워야 하면(개수를 세고 저장, 멱등키 확인) `MemberLock.lockActive(memberId)`를 **트랜잭션의 첫 DB 읽기**로 부른다. 앞에 일반 조회가 있으면 그 시점 스냅샷을 계속 보게 되어 잠금이 검사를 지켜 주지 못한다. 잠금은 3초까지만 기다리고, 넘으면 409 `REQUEST_IN_PROGRESS`, 탈퇴 회원은 401 `UNAUTHORIZED` (`MemberLock`이 바꾼다)
 - 모임 행을 고치거나 모임 값으로 참가를 판단하면 `MeetingLock.lock(meetingId)`으로 모임 행을 잠근다. 순서는 항상 회원 → 모임이고(반대면 서로 기다린다), 잠그기 전에 모임·참가 행을 일반 조회로 읽지 않는다
+- 회원 행을 바꾸는 서비스는 모두 `MemberLock`으로 먼저 잠근다. 외래 키가 있는 행을 넣거나 그 키를 바꾸면 MySQL이 부모 행(회원·모임)도 잠그므로, 잠금 순서를 정할 때 함께 센다
+- 권한은 무엇이든 저장하기 전에 확인한다. 본 작업 앞에 따로 커밋하는 준비 작업도 마찬가지다
 - 유니크 중복은 미리 조회하지 말고 제약 위반을 잡아 `ErrorCode`로 바꾼다 (동시에 들어오면 조회는 둘 다 통과한다)
-- 외부 연동은 `application`에 인터페이스를 두고 `infra`가 구현한다 (예: `IdentityVerificationClient`)
+- 외부 연동은 `application`에 인터페이스를 두고 `infra`가 구현한다 (예: `IdentityVerificationClient`). 외부 호출은 트랜잭션 밖에서 끝낸다. 안에서 부르면 응답을 기다리는 동안 DB 연결을 쥔다
 - CI 원문은 저장하지 않는다. `CiHasher`(HMAC-SHA256) 결과만 저장·비교한다
 
 ## 주기 작업
 - `domain/<도메인>/scheduler`의 `@Component`에 `@Scheduled(zone = "Asia/Seoul")`와 `@SchedulerLock(name, lockAtMostFor, lockAtLeastFor)`을 함께 붙인다. 서버가 여러 대일 수 있다. 스케줄러는 언제 도는지만 알고, 할 일은 서비스에 둔다
 - 잠금은 `lockAtMostFor`가 지나면 풀리므로, 서비스는 두 번 돌아도 결과가 같게 만든다
+- 실패를 다음 실행으로 미루는 것은 다시 하면 풀리는 실패(잠금 대기 등)만이다. `RuntimeException`을 통째로 잡아 미루지 않는다. 다시 해도 같은 실패는 구분해서 `error`로 남기고, 그 때문에 사용자 요청이 계속 막히지 않게 한다
 - 테스트에서는 꺼져 있다(`mapmeet.scheduling.enabled=false`). 스케줄러 메서드를 직접 불러 검사한다. 예시: `ExpiredRefreshTokenCleanupScheduler`
 
 ## 페이징 쿼리

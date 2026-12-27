@@ -7,7 +7,7 @@
 > mapmeet-api(Spring Boot, MySQL)의 공격 검토다. 저장소는 `<경로>`이고, 저장소 주인이 허락한 검토다.
 > **읽기 전용이다.** 파일을 만들거나 고치거나 지우지 않고, 상태를 바꾸는 git 명령, Gradle, Docker를 실행하지 않는다. 떠 있는 서버를 공격하지 않는다. 재현은 메인이 한곳에서 한다.
 >
-> 대상은 `git diff <base> <head>`와, 그 코드가 직접 부르거나 함께 쓰는 코드다. 먼저 `CLAUDE.md`, `.claude/rules/*.md`, `docs/api.md`, `docs/erd/ERD.md`의 "기획 규칙이 스키마에 들어간 곳", 관련 테스트를 읽는다. 이미 테스트하는 동작이나 문서에 의도로 적힌 동작, `docs/backlog.md`·`docs/roadmap.md`에 있는 일은 지적하지 않는다.
+> 대상은 `git diff <base> <head>`와, 그 코드가 직접 부르거나 함께 쓰는 코드다. 먼저 `CLAUDE.md`, `.claude/rules/*.md`, `docs/api.md`, `docs/erd/ERD.md`의 "기획 규칙이 스키마에 들어간 곳", 관련 테스트를 읽는다. 이미 테스트하는 동작이나 문서에 의도로 적힌 동작, `docs/backlog.md`·`docs/roadmap.md`에 있는 일은 지적하지 않는다. 다만 백로그에 적힌 미룬 근거가 코드와 맞지 않으면 그 점은 지적한다.
 >
 > 지적마다 적는다:
 > - 제목, 심각도(치명·높음·중간·낮음)와 사용자가 겪는 일
