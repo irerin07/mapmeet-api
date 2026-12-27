@@ -5,6 +5,9 @@ import java.time.LocalDateTime;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.member.application.MemberLock;
+import com.mapmeet.api.domain.member.domain.Member;
+import com.mapmeet.api.global.error.ApiException;
+import com.mapmeet.api.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Service;
@@ -24,8 +27,16 @@ public class MeetingCancelService {
 	@Transactional
 	public void cancel(long memberId, long meetingId) {
 		// 트랜잭션의 첫 DB 읽기여야 한다 (MemberLock 참고). 이 앞에 조회를 넣지 않는다
-		this.memberLock.lockActive(memberId);
+		Member member = this.memberLock.lockActive(memberId);
 		Meeting meeting = this.meetingLock.lock(meetingId);
+
+		if (!meeting.isHostedBy(member)) {
+			throw new ApiException(ErrorCode.NOT_MEETING_HOST);
+		}
+
+		if (!meeting.isActive()) {
+			throw new ApiException(ErrorCode.MEETING_NOT_ACTIVE);
+		}
 
 		meeting.cancelWithoutParticipants(LocalDateTime.now(this.clock));
 	}

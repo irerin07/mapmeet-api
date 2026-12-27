@@ -2,6 +2,7 @@ package com.mapmeet.api.domain.meeting.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDateTime;
@@ -31,6 +32,41 @@ class MeetingCancelApiTest extends IntegrationTestSupport {
 		assertThat(canceled.getStatus()).isEqualTo(MeetingStatus.CANCELED);
 		assertThat(canceled.getCanceledAt()).isEqualTo(now);
 		assertThat(canceled.getCancelType()).isEqualTo(CancelType.NO_PARTICIPANTS);
+	}
+
+	@Test
+	void 로그인하지_않으면_401() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+
+		this.mockMvc.perform(post("/api/meetings/{meetingId}/cancel", meeting.getId()))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+	}
+
+	@Test
+	void 방장이_아니면_403_NOT_MEETING_HOST() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+
+		cancel(fixtures.member(), meeting).andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("NOT_MEETING_HOST"));
+		assertThat(statusOf(meeting)).isEqualTo(MeetingStatus.RECRUITING);
+	}
+
+	@Test
+	void 이미_취소한_모임이면_409_MEETING_NOT_ACTIVE이고_취소_시각은_그대로다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		LocalDateTime canceledAt = clock.now();
+		cancel(host, meeting).andExpect(status().isNoContent());
+		clock.set(canceledAt.plusHours(1));
+
+		cancel(host, meeting).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("MEETING_NOT_ACTIVE"));
+		assertThat(fixtures.find(Meeting.class, meeting.getId()).getCanceledAt()).isEqualTo(canceledAt);
+	}
+
+	private MeetingStatus statusOf(Meeting meeting) {
+		return fixtures.find(Meeting.class, meeting.getId()).getStatus();
 	}
 
 	private ResultActions cancel(Member member, Meeting meeting) throws Exception {
