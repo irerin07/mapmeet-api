@@ -32,6 +32,8 @@ public class MeetingEditService {
 
 	private final MeetingLock meetingLock;
 
+	private final HostCheck hostCheck;
+
 	private final PlaceReader placeReader;
 
 	private final CategoryReader categoryReader;
@@ -46,12 +48,16 @@ public class MeetingEditService {
 
 	/**
 	 * 신청 마감이 지났으면 남은 승인 대기 신청부터 자동 거절한다. 일정을 미루면 이미 거절됐어야 할 신청이 되살아나기 때문이다. 자동 거절은 신청자의
-	 * 회원 행부터 잠그므로 모임을 잠그기 전에 따로 끝낸다. 수정이 거부돼도 거절은 남는다 (마감이 지난 신청은 어차피 거절된다)
+	 * 회원 행부터 잠그므로 모임을 잠그기 전에 따로 끝낸다. 수정이 거부돼도 거절은 남으므로 방장의 요청일 때만 한다. 방장이 아니면 수정하면서 403으로
+	 * 거부한다
 	 */
 	public void edit(MeetingEditCommand command) {
 		LocalDateTime now = LocalDateTime.now(this.clock);
 
-		this.applicationAutoRejectService.rejectOverdueOf(command.meetingId(), now);
+		if (this.hostCheck.isActiveHost(command.memberId(), command.meetingId())) {
+			this.applicationAutoRejectService.rejectOverdueOf(command.meetingId(), now);
+		}
+
 		this.transactionOperations.executeWithoutResult((status) -> edit(command, now));
 	}
 

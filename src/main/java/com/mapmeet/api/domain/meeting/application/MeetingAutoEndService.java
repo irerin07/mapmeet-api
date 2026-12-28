@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 
 import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
+import com.mapmeet.api.global.error.LockFailure;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -29,13 +30,18 @@ public class MeetingAutoEndService {
 		}
 	}
 
-	/** 하나가 실패해도(다른 요청이 모임을 잡고 있음) 나머지는 종료한다. 남은 모임은 다음 실행에서 다시 찾는다 */
+	/** 하나가 실패해도 나머지는 종료한다. 남은 모임은 다음 실행에서 다시 찾는다 */
 	private void endOrLeaveForNextRun(long meetingId, LocalDateTime now) {
 		try {
 			this.meetingEndService.endAutomatically(meetingId, now);
 		}
 		catch (RuntimeException ex) {
-			log.warn("모임 {}을(를) 자동 종료하지 못해 다음 실행으로 미룹니다", meetingId, ex);
+			if (LockFailure.isCauseOf(ex)) {
+				log.warn("모임 {}을(를) 자동 종료하지 못해 다음 실행으로 미룹니다", meetingId, ex);
+			}
+			else {
+				log.error("모임 {}을(를) 자동 종료하지 못했습니다. 다시 해도 풀리지 않을 수 있습니다", meetingId, ex);
+			}
 		}
 	}
 

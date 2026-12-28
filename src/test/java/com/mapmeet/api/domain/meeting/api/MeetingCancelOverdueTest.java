@@ -60,7 +60,43 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 		assertThat(rejected.isAutoRejected()).isTrue();
 	}
 
-	/** 신청이 대기로 남은 채 취소되면 그 회원이 탈퇴할 수 있고, 자동 거절 작업이 1분마다 실패한다 */
+	@Test
+	void 방장이_아니면_403이고_남은_신청을_거절하지_않는다() {
+		MockHttpServletResponse response = cancelAs(fixtures.member());
+
+		assertThat(response.getStatus()).isEqualTo(403);
+		assertThat(fixtures.find(Participation.class, this.overdue.getId()).getStatus())
+			.isEqualTo(ParticipationStatus.REQUESTED);
+	}
+
+	/** 종료된 모임에는 대기 신청이 남을 수 있고, 그 방장은 탈퇴할 수 있다. 액세스 토큰은 탈퇴한 뒤에도 만료까지 남는다 */
+	@Test
+	void 탈퇴한_방장의_남은_토큰이면_401이고_남은_신청을_거절하지_않는다() {
+		this.jdbcTemplate.update("update meeting set status = 'ENDED', ended_at = ? where id = ?",
+				LocalDateTime.now(clock), this.meeting.getId());
+		this.jdbcTemplate.update("call withdraw_member(?, ?)", this.host.getId(), LocalDateTime.now(clock));
+
+		MockHttpServletResponse response = cancel();
+
+		assertThat(response.getStatus()).isEqualTo(401);
+		assertThat(fixtures.find(Participation.class, this.overdue.getId()).getStatus())
+			.isEqualTo(ParticipationStatus.REQUESTED);
+	}
+
+	/** 탈퇴와 신청이 겹쳐 남은 신청이다 (V18부터는 새로 생기지 않는다). 거절하지 못하면 방장이 모임을 영영 취소할 수 없다 */
+	@Test
+	void 탈퇴한_회원의_대기_신청도_자동_거절하고_취소한다() {
+		Member withdrawn = fixtures.member();
+		this.jdbcTemplate.update("call withdraw_member(?, ?)", withdrawn.getId(), LocalDateTime.now(clock));
+		Participation left = fixtures.requested(this.meeting, withdrawn);
+
+		MockHttpServletResponse response = cancel();
+
+		assertThat(response.getStatus()).isEqualTo(204);
+		assertThat(fixtures.find(Participation.class, left.getId()).isAutoRejected()).isTrue();
+	}
+
+	/** 거절하지 못한 신청이 대기로 남은 채 모임만 취소되면 안 된다 */
 	@Test
 	void 신청자의_다른_요청_때문에_거절하지_못했으면_취소하지_않고_409_REQUEST_IN_PROGRESS() throws Exception {
 		MockHttpServletResponse response = new TransactionTemplate(this.transactionManager).execute((status) -> {
@@ -127,9 +163,13 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 	}
 
 	private MockHttpServletResponse cancel() {
+		return cancelAs(this.host);
+	}
+
+	private MockHttpServletResponse cancelAs(Member member) {
 		try {
 			return this.mockMvc
-				.perform(post("/api/meetings/{meetingId}/cancel", this.meeting.getId()).with(auth.as(this.host)))
+				.perform(post("/api/meetings/{meetingId}/cancel", this.meeting.getId()).with(auth.as(member)))
 				.andReturn()
 				.getResponse();
 		}

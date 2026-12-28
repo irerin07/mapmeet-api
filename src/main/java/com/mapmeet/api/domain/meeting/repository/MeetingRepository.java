@@ -38,6 +38,9 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long>, Meeting
 			""")
 	boolean existsActiveHostedMeetingAt(@Param("hostId") Long hostId, @Param("meetAt") LocalDateTime meetAt);
 
+	/** 이 회원이 이 모임의 방장인지. 방장은 바뀌지 않으므로 모임을 잠그지 않고 봐도 된다. 없는 모임이면 false */
+	boolean existsByIdAndHostId(long id, long hostId);
+
 	/** 이 방장이 최근 24시간 안에 취소한 참가자 없는 모임의 수. 과도한 취소로 개설을 막을지 정할 때 쓴다 */
 	default long countRecentCancelsWithoutParticipants(Long hostId, LocalDateTime now) {
 		return countCancelsWithoutParticipantsAfter(hostId, RecentCancels.windowStart(now));

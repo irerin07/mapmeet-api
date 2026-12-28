@@ -27,6 +27,8 @@ public class MeetingCancelService {
 
 	private final MeetingLock meetingLock;
 
+	private final HostCheck hostCheck;
+
 	private final MeetingRepository meetingRepository;
 
 	private final ParticipationRepository participationRepository;
@@ -37,10 +39,14 @@ public class MeetingCancelService {
 
 	/**
 	 * 신청 마감이 지났으면 남은 승인 대기 신청부터 자동 거절한다. 마감 뒤에는 방장이 거절할 수 없어 취소가 막히기 때문이다. 자동 거절은 신청자의 회원
-	 * 행부터 잠그므로 모임을 잠그기 전에 따로 끝낸다. 취소가 거부돼도 거절은 남는다 (마감이 지난 신청은 어차피 거절된다)
+	 * 행부터 잠그므로 모임을 잠그기 전에 따로 끝낸다. 취소가 거부돼도 거절은 남으므로 방장의 요청일 때만 한다. 방장이 아니면 취소하면서 403으로
+	 * 거부한다
 	 */
 	public void cancel(long memberId, long meetingId) {
-		this.applicationAutoRejectService.rejectOverdueOf(meetingId, LocalDateTime.now(this.clock));
+		if (this.hostCheck.isActiveHost(memberId, meetingId)) {
+			this.applicationAutoRejectService.rejectOverdueOf(meetingId, LocalDateTime.now(this.clock));
+		}
+
 		this.transactionOperations.executeWithoutResult((status) -> cancelLocked(memberId, meetingId));
 	}
 
