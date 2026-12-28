@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.sql.DataSource;
@@ -13,7 +14,9 @@ import javax.sql.DataSource;
 import com.mapmeet.api.domain.identity.application.CiHasher;
 import com.mapmeet.api.domain.identity.application.MockIdentity;
 import com.mapmeet.api.domain.identity.infra.MockIdentityVerificationClient;
+import com.mapmeet.api.domain.member.application.PasswordResetService;
 import com.mapmeet.api.domain.member.application.SignupService;
+import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.global.common.Gender;
 import com.mapmeet.api.support.IntegrationTestSupport;
 import com.zaxxer.hikari.HikariDataSource;
@@ -28,13 +31,16 @@ import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** 가입이 비밀번호 해시를 계산하는 동안 일어나는 일. 해시는 일부러 느린 계산(bcrypt)이라 그사이 다른 요청이 끼어든다 */
+/** 가입과 비밀번호 재설정이 비밀번호 해시를 계산하는 동안 일어나는 일. 해시는 일부러 느린 계산(bcrypt)이라 그사이 다른 요청이 끼어든다 */
 class PasswordHashingTest extends IntegrationTestSupport {
 
 	private static final String PHONE = "01012345678";
 
 	@Autowired
 	SignupService signupService;
+
+	@Autowired
+	PasswordResetService passwordResetService;
 
 	@Autowired
 	MockIdentityVerificationClient identityVerifications;
@@ -77,6 +83,26 @@ class PasswordHashingTest extends IntegrationTestSupport {
 		signup().andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("REJOIN_RESTRICTED"));
 
 		assertThat(this.jdbcTemplate.queryForObject("select count(*) from member", Integer.class)).isZero();
+	}
+
+	@Test
+	void 재설정할_때_비밀번호_해시를_계산하는_동안_DB_연결을_쥐지_않는다() throws Exception {
+		memberVerifiedByPhone();
+		AtomicInteger connectionsInUse = countConnectionsWhileHashing();
+
+		reset().andExpect(status().isNoContent());
+
+		assertThat(connectionsInUse).hasValue(0);
+	}
+
+	private Member memberVerifiedByPhone() {
+		String ciHash = this.ciHasher.hash("MOCK-CI-" + PHONE);
+		return this.fixtures.member((builder) -> builder.ciHash(ciHash));
+	}
+
+	private ResultActions reset() throws Exception {
+		return this.mockMvc.perform(post("/api/auth/password-reset").contentType(MediaType.APPLICATION_JSON).content("""
+				{"identityVerificationId": "%s", "newPassword": "newpassword9"}""".formatted(verification())));
 	}
 
 	private ResultActions signup() throws Exception {
@@ -123,8 +149,9 @@ class PasswordHashingTest extends IntegrationTestSupport {
 
 	/** 빈을 바꾸면(@MockitoSpyBean) 컨텍스트가 새로 떠서 느리므로, 서비스가 쓰는 것만 잠시 바꾼다 */
 	private void usePasswordEncoder(PasswordEncoder encoder) {
-		ReflectionTestUtils.setField(AopTestUtils.<SignupService>getTargetObject(this.signupService), "passwordEncoder",
-				encoder);
+		for (Object service : List.of(this.signupService, this.passwordResetService)) {
+			ReflectionTestUtils.setField(AopTestUtils.<Object>getTargetObject(service), "passwordEncoder", encoder);
+		}
 	}
 
 }
