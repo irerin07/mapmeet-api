@@ -60,6 +60,15 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 		assertThat(rejected.isAutoRejected()).isTrue();
 	}
 
+	@Test
+	void 방장이_아니면_403이고_남은_신청을_거절하지_않는다() {
+		MockHttpServletResponse response = cancelAs(fixtures.member());
+
+		assertThat(response.getStatus()).isEqualTo(403);
+		assertThat(fixtures.find(Participation.class, this.overdue.getId()).getStatus())
+			.isEqualTo(ParticipationStatus.REQUESTED);
+	}
+
 	/** 탈퇴와 신청이 겹쳐 남은 신청이다 (V18부터는 새로 생기지 않는다). 거절하지 못하면 방장이 모임을 영영 취소할 수 없다 */
 	@Test
 	void 탈퇴한_회원의_대기_신청도_자동_거절하고_취소한다() {
@@ -140,9 +149,13 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 	}
 
 	private MockHttpServletResponse cancel() {
+		return cancelAs(this.host);
+	}
+
+	private MockHttpServletResponse cancelAs(Member member) {
 		try {
 			return this.mockMvc
-				.perform(post("/api/meetings/{meetingId}/cancel", this.meeting.getId()).with(auth.as(this.host)))
+				.perform(post("/api/meetings/{meetingId}/cancel", this.meeting.getId()).with(auth.as(member)))
 				.andReturn()
 				.getResponse();
 		}

@@ -317,6 +317,18 @@ class MeetingEditApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 방장이_아니면_신청_마감이_지났어도_남은_신청을_거절하지_않는다() throws Exception {
+		Meeting meeting = fixtures.meeting(fixtures.member());
+		Participation overdue = fixtures.requested(meeting, fixtures.member());
+		clock.set(meeting.getCancelDeadlineAt());
+
+		edit(fixtures.member(), meeting.getId(), bodyOf(meeting)).andExpect(status().isForbidden());
+
+		assertThat(fixtures.find(Participation.class, overdue.getId()).getStatus())
+			.isEqualTo(ParticipationStatus.REQUESTED);
+	}
+
+	@Test
 	void 신청_마감_뒤_일정을_미루면_자동_거절된_회원이_다시_신청할_수_있다() throws Exception {
 		Member host = fixtures.member();
 		Member applicant = fixtures.member();
