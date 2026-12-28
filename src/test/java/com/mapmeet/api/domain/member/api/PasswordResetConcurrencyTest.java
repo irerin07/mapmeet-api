@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -127,6 +128,39 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
 		});
 
 		assertThat(response.get(60, TimeUnit.SECONDS)).isEqualTo(401);
+		assertThat(this.jdbcTemplate.queryForObject("select count(*) from refresh_token where member_id = ?",
+				Integer.class, member.getId()))
+			.isZero();
+	}
+
+	/** 이미 쓴 토큰이 다시 오면 묶음을 지운다. 이때도 회원 → 토큰 순으로 잠가야 같은 토큰을 지우는 재설정과 교착이 나지 않는다 */
+	@Test
+	void 재사용_감지와_겹쳐도_교착_없이_재설정되고_재발급은_401이다() throws Exception {
+		String ciHash = this.ciHasher.hash("MOCK-CI-" + PHONE);
+		String oldPasswordHash = this.passwordEncoder.encode(OLD_PASSWORD);
+		Member member = this.fixtures.member((builder) -> builder.ciHash(ciHash).passwordHash(oldPasswordHash));
+		String usedToken = this.loginService.login(member.getEmail(), OLD_PASSWORD).refreshToken();
+		assertThat(refresh(usedToken)).isEqualTo(200);
+		List<Long> tokenIds = this.jdbcTemplate.queryForList("select id from refresh_token where member_id = ?",
+				Long.class, member.getId());
+		String verificationId = this.identityVerifications
+			.create(new MockIdentity("홍길동", Gender.MALE, LocalDate.of(1995, 1, 1), PHONE));
+
+		List<CompletableFuture<Integer>> responses = new TransactionTemplate(this.transactionManager)
+			.execute((status) -> {
+				// 두 요청이 모두 토큰을 지우려는 자리에서 만나도록 토큰 행을 잡아 둔다
+				tokenIds.forEach((id) -> this.jdbcTemplate
+					.queryForObject("select id from refresh_token where id = ? for update", Long.class, id));
+				CompletableFuture<Integer> reset = CompletableFuture.supplyAsync(() -> reset(verificationId));
+				settle();
+				CompletableFuture<Integer> reused = CompletableFuture.supplyAsync(() -> refresh(usedToken));
+				settle();
+
+				return List.of(reset, reused);
+			});
+
+		assertThat(responses.get(0).get(60, TimeUnit.SECONDS)).isEqualTo(204);
+		assertThat(responses.get(1).get(60, TimeUnit.SECONDS)).isEqualTo(401);
 		assertThat(this.jdbcTemplate.queryForObject("select count(*) from refresh_token where member_id = ?",
 				Integer.class, member.getId()))
 			.isZero();
