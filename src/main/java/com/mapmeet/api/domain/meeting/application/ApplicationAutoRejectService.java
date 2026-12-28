@@ -6,12 +6,10 @@ import java.util.List;
 
 import com.mapmeet.api.domain.meeting.domain.OverdueApplication;
 import com.mapmeet.api.domain.meeting.repository.ParticipationRepository;
-import com.mapmeet.api.global.error.ApiException;
-import com.mapmeet.api.global.error.ErrorCode;
+import com.mapmeet.api.global.error.LockFailure;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 /** 신청 마감까지 승인받지 못한 신청을 모두 자동으로 거절한다. 여러 번 돌거나 두 서버에서 함께 돌아도 결과가 같다 */
@@ -56,7 +54,7 @@ public class ApplicationAutoRejectService {
 			return true;
 		}
 		catch (RuntimeException ex) {
-			if (isLockFailure(ex)) {
+			if (LockFailure.isCauseOf(ex)) {
 				log.warn("신청 {}을(를) 자동 거절하지 못해 다음 실행으로 미룹니다", application.participationId(), ex);
 			}
 			else {
@@ -65,12 +63,6 @@ public class ApplicationAutoRejectService {
 
 			return false;
 		}
-	}
-
-	/** 잠금 대기 3초 초과(MemberLock·MeetingLock이 바꾼 것)나 교착. 앞 요청이 끝나면 풀린다 */
-	private static boolean isLockFailure(RuntimeException ex) {
-		return ex instanceof PessimisticLockingFailureException || (ex instanceof ApiException apiException
-				&& apiException.errorCode() == ErrorCode.REQUEST_IN_PROGRESS);
 	}
 
 }
