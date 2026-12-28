@@ -69,6 +69,20 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 			.isEqualTo(ParticipationStatus.REQUESTED);
 	}
 
+	/** 종료된 모임에는 대기 신청이 남을 수 있고, 그 방장은 탈퇴할 수 있다. 액세스 토큰은 탈퇴한 뒤에도 만료까지 남는다 */
+	@Test
+	void 탈퇴한_방장의_남은_토큰이면_401이고_남은_신청을_거절하지_않는다() {
+		this.jdbcTemplate.update("update meeting set status = 'ENDED', ended_at = ? where id = ?",
+				LocalDateTime.now(clock), this.meeting.getId());
+		this.jdbcTemplate.update("call withdraw_member(?, ?)", this.host.getId(), LocalDateTime.now(clock));
+
+		MockHttpServletResponse response = cancel();
+
+		assertThat(response.getStatus()).isEqualTo(401);
+		assertThat(fixtures.find(Participation.class, this.overdue.getId()).getStatus())
+			.isEqualTo(ParticipationStatus.REQUESTED);
+	}
+
 	/** 탈퇴와 신청이 겹쳐 남은 신청이다 (V18부터는 새로 생기지 않는다). 거절하지 못하면 방장이 모임을 영영 취소할 수 없다 */
 	@Test
 	void 탈퇴한_회원의_대기_신청도_자동_거절하고_취소한다() {

@@ -32,6 +32,8 @@ public class MeetingEditService {
 
 	private final MeetingLock meetingLock;
 
+	private final HostCheck hostCheck;
+
 	private final PlaceReader placeReader;
 
 	private final CategoryReader categoryReader;
@@ -52,7 +54,7 @@ public class MeetingEditService {
 	public void edit(MeetingEditCommand command) {
 		LocalDateTime now = LocalDateTime.now(this.clock);
 
-		if (this.meetingRepository.existsByIdAndHostId(command.meetingId(), command.memberId())) {
+		if (this.hostCheck.isActiveHost(command.memberId(), command.meetingId())) {
 			this.applicationAutoRejectService.rejectOverdueOf(command.meetingId(), now);
 		}
 

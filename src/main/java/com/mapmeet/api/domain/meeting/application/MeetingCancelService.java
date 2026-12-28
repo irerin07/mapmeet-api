@@ -27,6 +27,8 @@ public class MeetingCancelService {
 
 	private final MeetingLock meetingLock;
 
+	private final HostCheck hostCheck;
+
 	private final MeetingRepository meetingRepository;
 
 	private final ParticipationRepository participationRepository;
@@ -41,7 +43,7 @@ public class MeetingCancelService {
 	 * 거부한다
 	 */
 	public void cancel(long memberId, long meetingId) {
-		if (this.meetingRepository.existsByIdAndHostId(meetingId, memberId)) {
+		if (this.hostCheck.isActiveHost(memberId, meetingId)) {
 			this.applicationAutoRejectService.rejectOverdueOf(meetingId, LocalDateTime.now(this.clock));
 		}
 
