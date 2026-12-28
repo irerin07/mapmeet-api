@@ -1,6 +1,7 @@
 package com.mapmeet.api.domain.meeting.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -64,6 +65,19 @@ class ApplicationAutoRejectServiceTest {
 
 		assertThat(output).containsPattern("WARN.*신청 11").doesNotContainPattern("ERROR.*신청 11");
 		then(this.rejectService).should().reject(eq(NEXT), any(LocalDateTime.class));
+	}
+
+	/**
+	 * 삼키면 모임 취소·수정이 409 "처리 중"으로 답해 버그가 드러나지 않는다. 그대로 나가면 GlobalExceptionHandler가 500으로
+	 * 바꾼다
+	 */
+	@Test
+	void 모임_취소와_수정_앞에서_난_예상하지_못한_오류는_그대로_나간다() {
+		IllegalStateException bug = new IllegalStateException("버그");
+		given(this.participationRepository.findOverdueApplicationsOf(eq(5L), any())).willReturn(List.of(FAILING, NEXT));
+		willThrow(bug).given(this.rejectService).reject(eq(FAILING), any(LocalDateTime.class));
+
+		assertThatThrownBy(() -> this.service.rejectOverdueOf(5, LocalDateTime.of(2027, 1, 4, 10, 0))).isSameAs(bug);
 	}
 
 	/** 잠금 대기 3초 초과(MemberLock·MeetingLock이 바꾼 것)와, 저장하다 난 교착 */
