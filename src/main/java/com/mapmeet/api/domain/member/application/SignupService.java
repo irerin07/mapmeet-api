@@ -3,16 +3,12 @@ package com.mapmeet.api.domain.member.application;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 import com.mapmeet.api.domain.identity.application.CiHasher;
 import com.mapmeet.api.domain.identity.application.IdentityVerificationClient;
 import com.mapmeet.api.domain.identity.application.VerifiedIdentity;
 import com.mapmeet.api.domain.member.domain.AgreementType;
 import com.mapmeet.api.domain.member.domain.Member;
-import com.mapmeet.api.domain.member.domain.MemberAgreement;
-import com.mapmeet.api.domain.member.repository.MemberAgreementRepository;
-import com.mapmeet.api.domain.member.repository.MemberRepository;
 import com.mapmeet.api.domain.member.repository.RejoinRestrictionRepository;
 import com.mapmeet.api.global.error.ApiException;
 import com.mapmeet.api.global.error.ErrorCode;
@@ -22,7 +18,6 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /** 회원가입. 실명·성별·생년월일은 본인인증 결과만 믿는다. 가입하면 바로 로그인된 상태가 되도록 새 로그인 묶음의 토큰을 발급한다 */
 @Service
@@ -40,15 +35,11 @@ public class SignupService {
 
 	private final PasswordEncoder passwordEncoder;
 
-	private final MemberRepository memberRepository;
-
 	private final RejoinRestrictionRepository rejoinRestrictionRepository;
 
-	private final MemberAgreementRepository memberAgreementRepository;
+	private final MemberRegisterService memberRegisterService;
 
-	private final TokenIssuer tokenIssuer;
-
-	@Transactional
+	/** 여기에는 트랜잭션을 걸지 않는다. 느린 비밀번호 해시 계산 동안 DB 연결을 쥐면 가입이 몰릴 때 다른 요청이 연결을 얻지 못한다 */
 	public SignupResult signup(SignupCommand command) {
 		if (command.password().equalsIgnoreCase(command.email())) {
 			throw new ApiException(ErrorCode.PASSWORD_SAME_AS_EMAIL);
@@ -84,19 +75,11 @@ public class SignupService {
 			.build();
 
 		try {
-			this.memberRepository.saveAndFlush(member);
+			return this.memberRegisterService.register(member, command.agreements());
 		}
 		catch (DataIntegrityViolationException ex) {
 			throw duplicateError(ex);
 		}
-
-		LocalDateTime now = LocalDateTime.now(this.clock);
-		this.memberAgreementRepository
-			.saveAll(command.agreements().stream().map((type) -> MemberAgreement.agree(member, type, now)).toList());
-
-		IssuedTokens tokens = this.tokenIssuer.issue(member, UUID.randomUUID().toString());
-
-		return new SignupResult(member.getId(), tokens);
 	}
 
 	/**
