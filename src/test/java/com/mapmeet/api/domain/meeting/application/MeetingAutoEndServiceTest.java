@@ -21,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.CannotAcquireLockException;
 
 /** 모임 하나를 종료하지 못했을 때. 실제 잠금 대기로 실패하고 다음 실행에서 처리되는 흐름은 MeetingAutoEndSchedulerTest가 맡는다 */
 @ExtendWith(OutputCaptureExtension.class)
@@ -55,6 +56,25 @@ class MeetingAutoEndServiceTest {
 
 		assertThat(output).containsPattern("WARN.*모임 21").doesNotContainPattern("ERROR.*모임 21");
 		then(this.endService).should().endAutomatically(eq(NEXT), any(LocalDateTime.class));
+	}
+
+	/** 저장하다 난 교착은 ApiException으로 바뀌지 않고 그대로 온다 */
+	@Test
+	void 교착으로_실패하면_warn으로_남긴다(CapturedOutput output) {
+		failWith(new CannotAcquireLockException("Deadlock"));
+
+		this.service.endOverdue();
+
+		assertThat(output).containsPattern("WARN.*모임 21").doesNotContainPattern("ERROR.*모임 21");
+	}
+
+	@Test
+	void 잠금_실패가_아닌_ApiException은_error로_남긴다(CapturedOutput output) {
+		failWith(new ApiException(ErrorCode.MEETING_NOT_FOUND));
+
+		this.service.endOverdue();
+
+		assertThat(output).containsPattern("ERROR.*모임 21");
 	}
 
 	private void failWith(RuntimeException failure) {
