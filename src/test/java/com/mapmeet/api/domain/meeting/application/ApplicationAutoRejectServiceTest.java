@@ -56,6 +56,16 @@ class ApplicationAutoRejectServiceTest {
 		then(this.rejectService).should().reject(eq(NEXT), any(LocalDateTime.class));
 	}
 
+	/** 규칙 위반도 잠금 실패가 아니면 다시 해도 풀리지 않는다. 탈퇴한 신청자의 401이 warn으로 계속 미뤄진 적이 있다 */
+	@Test
+	void 잠금_실패가_아닌_ApiException도_error로_남긴다(CapturedOutput output) {
+		failWith(new ApiException(ErrorCode.UNAUTHORIZED));
+
+		this.service.rejectOverdue();
+
+		assertThat(output).containsPattern("ERROR.*신청 11");
+	}
+
 	@ParameterizedTest
 	@MethodSource("retryableFailures")
 	void 잠금_때문에_실패하면_warn으로_남기고_다음_신청을_거절한다(RuntimeException failure, CapturedOutput output) {
