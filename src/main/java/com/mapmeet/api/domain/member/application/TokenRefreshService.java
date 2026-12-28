@@ -31,6 +31,8 @@ public class TokenRefreshService {
 
 	private final RefreshTokenRepository refreshTokenRepository;
 
+	private final MemberLock memberLock;
+
 	private final TokenIssuer tokenIssuer;
 
 	@Transactional(noRollbackFor = ApiException.class)
@@ -40,6 +42,8 @@ public class TokenRefreshService {
 		RefreshToken stored = this.refreshTokenRepository.findByTokenHash(this.refreshTokenGenerator.hash(refreshToken))
 			.orElseThrow(() -> new ApiException(ErrorCode.INVALID_REFRESH_TOKEN));
 
+		// 토큰을 바꾸거나 지우기 전에 회원부터 잠근다. 비밀번호 재설정·탈퇴와 같은 회원 → 토큰 순이어야 교착이 나지 않는다
+		this.memberLock.lockLatest(stored.getMember());
 		if (stored.getUsedAt() != null) {
 			throw revokeFamily(stored);
 		}

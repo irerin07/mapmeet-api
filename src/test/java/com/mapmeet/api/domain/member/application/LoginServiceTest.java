@@ -28,7 +28,8 @@ class LoginServiceTest {
 		PasswordEncoder passwordEncoder = spy(PasswordEncoderFactories.createDelegatingPasswordEncoder());
 		MemberRepository memberRepository = mock(MemberRepository.class);
 		when(memberRepository.findByEmail("nobody@test.dev")).thenReturn(Optional.empty());
-		LoginService loginService = new LoginService(passwordEncoder, memberRepository, mock(TokenIssuer.class));
+		LoginService loginService = new LoginService(passwordEncoder, memberRepository, mock(MemberLock.class),
+				mock(TokenIssuer.class));
 
 		assertThatThrownBy(() -> loginService.login("nobody@test.dev", "password1!")).isInstanceOf(ApiException.class);
 		verify(passwordEncoder, times(1)).matches(eq("password1!"), anyString());

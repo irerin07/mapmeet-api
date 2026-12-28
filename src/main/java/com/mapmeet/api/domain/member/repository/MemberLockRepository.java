@@ -16,4 +16,10 @@ public interface MemberLockRepository {
 	 */
 	Optional<Member> findByIdForUpdate(Long id);
 
+	/**
+	 * 이미 읽은 회원의 행을 잠그고, 다른 요청이 그사이 커밋한 최신 값으로 다시 채운다. 잠금 대기는 {@code findByIdForUpdate}와
+	 * 같다.
+	 */
+	void refreshForUpdate(Member member);
+
 }

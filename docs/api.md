@@ -1,6 +1,6 @@
 # API 문서 (프런트엔드용)
 
-기준일: 2026-12-27. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
+기준일: 2026-12-28. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
 
 API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드포인트마다 메서드와 경로를 코드 표기로 쓴 `###` 제목(예: ### `GET /api/categories`)이 있어야 하고, 빠지거나 없는 API가 적혀 있으면 `ApiDocsCoverageTest`가 빌드를 실패시킨다.
 
@@ -182,7 +182,7 @@ API별 오류는 아래 각 절에 있다.
 
 | 상태 | code | 언제 |
 |---|---|---|
-| 401 | `INVALID_CREDENTIALS` | 이메일이 없거나 비밀번호가 틀림 (둘을 구분하지 않는다) |
+| 401 | `INVALID_CREDENTIALS` | 이메일이 없거나 비밀번호가 틀림 (둘을 구분하지 않는다). 로그인을 처리하는 사이 비밀번호가 재설정된 경우도 같다 |
 | 403 | `BANNED_MEMBER` | 영구 정지된 계정 |
 
 기간 제한(7일·30일)을 받은 회원도 로그인할 수 있다.

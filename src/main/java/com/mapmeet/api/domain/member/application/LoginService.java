@@ -23,14 +23,18 @@ public class LoginService {
 
 	private final MemberRepository memberRepository;
 
+	private final MemberLock memberLock;
+
 	private final TokenIssuer tokenIssuer;
 
 	/** 없는 이메일일 때 비교할 해시. 응답 시간으로 가입 여부를 알아내지 못하게 실제 회원과 같은 비용을 들인다 */
 	private final String dummyPasswordHash;
 
-	public LoginService(PasswordEncoder passwordEncoder, MemberRepository memberRepository, TokenIssuer tokenIssuer) {
+	public LoginService(PasswordEncoder passwordEncoder, MemberRepository memberRepository, MemberLock memberLock,
+			TokenIssuer tokenIssuer) {
 		this.passwordEncoder = passwordEncoder;
 		this.memberRepository = memberRepository;
+		this.memberLock = memberLock;
 		this.tokenIssuer = tokenIssuer;
 		this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
 	}
@@ -44,7 +48,13 @@ public class LoginService {
 			throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
 		}
 
+		// 비밀번호를 비교하는 사이 재설정이 끝났으면 옛 비밀번호로 한 로그인이다. 토큰을 저장하면 모든 기기 로그아웃 뒤에도 남는다
 		Member member = found.get();
+		this.memberLock.lockLatest(member);
+		if (!passwordHash.equals(member.getPasswordHash())) {
+			throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
+		}
+
 		if (member.isBanned()) {
 			throw new ApiException(ErrorCode.BANNED_MEMBER);
 		}
