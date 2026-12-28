@@ -58,7 +58,8 @@ public class PasswordResetService {
 			throw new ApiException(ErrorCode.PASSWORD_SAME_AS_CURRENT);
 		}
 
-		this.passwordChangeService.change(member.getId(), this.passwordEncoder.encode(newPassword));
+		this.passwordChangeService.change(member.getId(), member.getPasswordHash(),
+				this.passwordEncoder.encode(newPassword));
 	}
 
 }

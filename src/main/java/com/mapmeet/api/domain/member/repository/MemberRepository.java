@@ -15,9 +15,13 @@ public interface MemberRepository extends JpaRepository<Member, Long>, MemberLoc
 
 	Optional<Member> findByCiHash(String ciHash);
 
-	/** 비밀번호만 바꾼다. 회원을 읽은 뒤 다른 요청이 쓴 컬럼은 건드리지 않는다 */
+	/**
+	 * 비밀번호가 확인한 값 그대로일 때만 비밀번호를 바꾼다. 0이면 그사이 탈퇴했다(탈퇴하면 비운다). 다른 요청이 쓴 컬럼은 건드리지 않는다
+	 */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
-	@Query("update Member m set m.passwordHash = :newPasswordHash where m.id = :id")
-	int changePassword(@Param("id") long id, @Param("newPasswordHash") String newPasswordHash);
+	@Query("update Member m set m.passwordHash = :newPasswordHash "
+			+ "where m.id = :id and m.passwordHash = :checkedPasswordHash")
+	int changePasswordIfUnchanged(@Param("id") long id, @Param("checkedPasswordHash") String checkedPasswordHash,
+			@Param("newPasswordHash") String newPasswordHash);
 
 }

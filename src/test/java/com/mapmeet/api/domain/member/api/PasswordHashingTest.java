@@ -95,6 +95,17 @@ class PasswordHashingTest extends IntegrationTestSupport {
 		assertThat(connectionsInUse).hasValue(0);
 	}
 
+	/** 탈퇴할 때 비운 비밀번호를 다시 저장하면 지우기로 한 정보가 남는다 */
+	@Test
+	void 재설정할_때_비밀번호_해시를_계산하는_사이_탈퇴하면_404이고_비밀번호가_다시_저장되지_않는다() throws Exception {
+		Member member = memberVerifiedByPhone();
+		whileEncoding(() -> this.jdbcTemplate.update("call withdraw_member(?, ?)", member.getId(), this.clock.now()));
+
+		reset().andExpect(status().isNotFound()).andExpect(jsonPath("$.error.code").value("MEMBER_NOT_FOUND"));
+
+		assertThat(this.fixtures.find(Member.class, member.getId()).getPasswordHash()).isNull();
+	}
+
 	private Member memberVerifiedByPhone() {
 		String ciHash = this.ciHasher.hash("MOCK-CI-" + PHONE);
 		return this.fixtures.member((builder) -> builder.ciHash(ciHash));
@@ -129,22 +140,13 @@ class PasswordHashingTest extends IntegrationTestSupport {
 	}
 
 	private void whileHashing(Runnable task) {
-		PasswordEncoder real = this.passwordEncoder;
-		usePasswordEncoder(new PasswordEncoder() {
-			@Override
-			public String encode(CharSequence rawPassword) {
-				task.run();
+		usePasswordEncoder(new InterruptedPasswordEncoder(this.passwordEncoder, task, task));
+	}
 
-				return real.encode(rawPassword);
-			}
-
-			@Override
-			public boolean matches(CharSequence rawPassword, String encodedPassword) {
-				task.run();
-
-				return real.matches(rawPassword, encodedPassword);
-			}
-		});
+	/** 비교가 끝난 뒤 새 비밀번호의 해시를 계산할 때만 끼어든다 */
+	private void whileEncoding(Runnable task) {
+		usePasswordEncoder(new InterruptedPasswordEncoder(this.passwordEncoder, () -> {
+		}, task));
 	}
 
 	/** 빈을 바꾸면(@MockitoSpyBean) 컨텍스트가 새로 떠서 느리므로, 서비스가 쓰는 것만 잠시 바꾼다 */

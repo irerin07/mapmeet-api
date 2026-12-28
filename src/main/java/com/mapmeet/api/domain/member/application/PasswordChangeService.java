@@ -2,6 +2,8 @@ package com.mapmeet.api.domain.member.application;
 
 import com.mapmeet.api.domain.member.repository.MemberRepository;
 import com.mapmeet.api.domain.member.repository.RefreshTokenRepository;
+import com.mapmeet.api.global.error.ApiException;
+import com.mapmeet.api.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Service;
@@ -19,9 +21,14 @@ public class PasswordChangeService {
 
 	private final RefreshTokenRepository refreshTokenRepository;
 
+	/** checkedPasswordHash는 재설정이 비교한 해시다. 그사이 탈퇴했으면 404 */
 	@Transactional
-	public void change(long memberId, String newPasswordHash) {
-		this.memberRepository.changePassword(memberId, newPasswordHash);
+	public void change(long memberId, String checkedPasswordHash, String newPasswordHash) {
+		int changed = this.memberRepository.changePasswordIfUnchanged(memberId, checkedPasswordHash, newPasswordHash);
+		if (changed == 0) {
+			throw new ApiException(ErrorCode.MEMBER_NOT_FOUND);
+		}
+
 		this.refreshTokenRepository.deleteByMemberId(memberId);
 	}
 
