@@ -328,6 +328,23 @@ class MeetingEditApiTest extends IntegrationTestSupport {
 			.isEqualTo(ParticipationStatus.REQUESTED);
 	}
 
+	/** 종료된 모임의 방장은 탈퇴할 수 있고, 액세스 토큰은 탈퇴한 뒤에도 만료까지 남는다 */
+	@Test
+	void 탈퇴한_방장의_남은_토큰이면_401이고_남은_신청을_거절하지_않는다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Participation overdue = fixtures.requested(meeting, fixtures.member());
+		clock.set(meeting.getCancelDeadlineAt());
+		this.jdbcTemplate.update("update meeting set status = 'ENDED', ended_at = ? where id = ?",
+				LocalDateTime.now(clock), meeting.getId());
+		this.jdbcTemplate.update("call withdraw_member(?, ?)", host.getId(), LocalDateTime.now(clock));
+
+		edit(host, meeting.getId(), bodyOf(meeting)).andExpect(status().isUnauthorized());
+
+		assertThat(fixtures.find(Participation.class, overdue.getId()).getStatus())
+			.isEqualTo(ParticipationStatus.REQUESTED);
+	}
+
 	@Test
 	void 신청_마감_뒤_일정을_미루면_자동_거절된_회원이_다시_신청할_수_있다() throws Exception {
 		Member host = fixtures.member();
