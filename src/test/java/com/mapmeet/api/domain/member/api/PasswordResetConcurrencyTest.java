@@ -26,7 +26,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** 비밀번호를 재설정하는 사이 다른 요청이 같은 회원의 다른 값을 바꾼 경우 */
+/** 비밀번호 재설정·로그인·토큰 재발급이 같은 회원의 다른 요청과 겹친 경우 */
 class PasswordResetConcurrencyTest extends IntegrationTestSupport {
 
 	private static final String PHONE = "01012345678";
@@ -164,6 +164,52 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
 		assertThat(this.jdbcTemplate.queryForObject("select count(*) from refresh_token where member_id = ?",
 				Integer.class, member.getId()))
 			.isZero();
+	}
+
+	/** 409로 답해도 커밋하는 트랜잭션(noRollbackFor)이라, 잠금 대기 실패가 500이 되지 않고 토큰도 그대로여야 한다 */
+	@Test
+	void 회원_행을_3초_넘게_기다린_재발급은_409이고_같은_토큰으로_다시_보내면_200이다() {
+		String oldPasswordHash = this.passwordEncoder.encode(OLD_PASSWORD);
+		Member member = this.fixtures.member((builder) -> builder.passwordHash(oldPasswordHash));
+		String refreshToken = this.loginService.login(member.getEmail(), OLD_PASSWORD).refreshToken();
+
+		new TransactionTemplate(this.transactionManager).executeWithoutResult((status) -> {
+			this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
+					member.getId());
+			long startedAt = System.nanoTime();
+			int response = CompletableFuture.supplyAsync(() -> refresh(refreshToken)).join();
+			long elapsedSeconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startedAt);
+
+			assertThat(response).isEqualTo(409);
+			assertThat(elapsedSeconds).isBetween(2L, 10L);
+		});
+
+		assertThat(refresh(refreshToken)).isEqualTo(200);
+	}
+
+	@Test
+	void 로그인과_재발급을_처리하는_사이_영구_정지되면_403이고_새_토큰이_생기지_않는다() throws Exception {
+		String oldPasswordHash = this.passwordEncoder.encode(OLD_PASSWORD);
+		Member member = this.fixtures.member((builder) -> builder.passwordHash(oldPasswordHash));
+		String refreshToken = this.loginService.login(member.getEmail(), OLD_PASSWORD).refreshToken();
+
+		List<CompletableFuture<Integer>> responses = new TransactionTemplate(this.transactionManager)
+			.execute((status) -> {
+				this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
+						member.getId());
+				CompletableFuture<Integer> login = CompletableFuture.supplyAsync(() -> login(member.getEmail()));
+				CompletableFuture<Integer> refreshed = CompletableFuture.supplyAsync(() -> refresh(refreshToken));
+				settle();
+				this.jdbcTemplate.update("update member set status = 'BANNED' where id = ?", member.getId());
+
+				return List.of(login, refreshed);
+			});
+
+		assertThat(responses.get(0).get(60, TimeUnit.SECONDS)).isEqualTo(403);
+		assertThat(responses.get(1).get(60, TimeUnit.SECONDS)).isEqualTo(403);
+		assertThat(this.jdbcTemplate.queryForObject("select count(*) from refresh_token where member_id = ?",
+				Integer.class, member.getId()))
+			.isEqualTo(1);
 	}
 
 	private int login(String email) {
