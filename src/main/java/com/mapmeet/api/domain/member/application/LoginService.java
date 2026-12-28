@@ -10,7 +10,6 @@ import com.mapmeet.api.global.error.ErrorCode;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 이메일·비밀번호 로그인. 로그인할 때마다 새 로그인 묶음(familyId)을 시작한다. 영구 정지 회원은 비밀번호가 맞을 때만 정지 사실을 알려 준다
@@ -23,23 +22,20 @@ public class LoginService {
 
 	private final MemberRepository memberRepository;
 
-	private final MemberLock memberLock;
-
-	private final TokenIssuer tokenIssuer;
+	private final LoginTokenService loginTokenService;
 
 	/** 없는 이메일일 때 비교할 해시. 응답 시간으로 가입 여부를 알아내지 못하게 실제 회원과 같은 비용을 들인다 */
 	private final String dummyPasswordHash;
 
-	public LoginService(PasswordEncoder passwordEncoder, MemberRepository memberRepository, MemberLock memberLock,
-			TokenIssuer tokenIssuer) {
+	public LoginService(PasswordEncoder passwordEncoder, MemberRepository memberRepository,
+			LoginTokenService loginTokenService) {
 		this.passwordEncoder = passwordEncoder;
 		this.memberRepository = memberRepository;
-		this.memberLock = memberLock;
-		this.tokenIssuer = tokenIssuer;
+		this.loginTokenService = loginTokenService;
 		this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
 	}
 
-	@Transactional
+	/** 여기에는 트랜잭션을 걸지 않는다. 느린 비밀번호 비교 동안 DB 연결을 쥐면 로그인이 몰릴 때 다른 요청이 연결을 얻지 못한다 */
 	public IssuedTokens login(String email, String password) {
 		Optional<Member> found = this.memberRepository.findByEmail(email);
 		String passwordHash = found.map(Member::getPasswordHash).orElse(this.dummyPasswordHash);
@@ -48,18 +44,7 @@ public class LoginService {
 			throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
 		}
 
-		// 비밀번호를 비교하는 사이 재설정이 끝났으면 옛 비밀번호로 한 로그인이다. 토큰을 저장하면 모든 기기 로그아웃 뒤에도 남는다
-		Member member = found.get();
-		this.memberLock.lockLatest(member);
-		if (!passwordHash.equals(member.getPasswordHash())) {
-			throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
-		}
-
-		if (member.isBanned()) {
-			throw new ApiException(ErrorCode.BANNED_MEMBER);
-		}
-
-		return this.tokenIssuer.issue(member, UUID.randomUUID().toString());
+		return this.loginTokenService.issue(found.get().getId(), passwordHash);
 	}
 
 }
