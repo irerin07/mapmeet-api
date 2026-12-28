@@ -12,8 +12,8 @@ import org.springframework.stereotype.Component;
 /**
  * 같은 회원의 요청을 한 줄로 세운다 (개수를 세고 저장, 멱등키 확인). 다른 도메인의 서비스도 회원 잠금은 이것으로만 한다.
  * <p>
- * 부르는 쪽 트랜잭션 안에서 <b>첫 DB 읽기</b>로 불러야 한다. 앞에 일반 조회가 있으면 그 시점의 스냅샷을 계속 보게 되어, 잠금을 얻은 뒤에도 앞
- * 요청이 커밋한 행이 보이지 않는다.
+ * {@code lockActive}는 부르는 쪽 트랜잭션 안에서 <b>첫 DB 읽기</b>로 불러야 한다. 앞에 일반 조회가 있으면 그 시점의 스냅샷을 계속
+ * 보게 되어, 잠금을 얻은 뒤에도 앞 요청이 커밋한 행이 보이지 않는다.
  */
 @Component
 @RequiredArgsConstructor
@@ -31,6 +31,20 @@ public class MemberLock {
 			return this.memberRepository.findByIdForUpdate(memberId)
 				.filter((member) -> !member.isWithdrawn())
 				.orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+		}
+		catch (PessimisticLockingFailureException ex) {
+			throw new ApiException(ErrorCode.REQUEST_IN_PROGRESS);
+		}
+	}
+
+	/**
+	 * 이미 읽은 회원을 잠그고 최신 값으로 다시 채운다. 비밀번호 비교처럼 오래 걸리는 일을 잠그지 않고 먼저 한 뒤, 저장하기 직전에 회원이 그대로인지
+	 * 확인할 때 쓴다. 첫 DB 읽기가 아니어도 되지만 <b>이 회원 행만</b> 최신이다. 뒤이은 다른 일반 조회는 여전히 옛 스냅샷을 본다. 3초 넘게
+	 * 기다리면 409 {@code REQUEST_IN_PROGRESS}
+	 */
+	public void lockLatest(Member member) {
+		try {
+			this.memberRepository.refreshForUpdate(member);
 		}
 		catch (PessimisticLockingFailureException ex) {
 			throw new ApiException(ErrorCode.REQUEST_IN_PROGRESS);

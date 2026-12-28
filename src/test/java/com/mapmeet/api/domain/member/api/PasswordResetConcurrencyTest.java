@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 import com.mapmeet.api.domain.identity.application.CiHasher;
 import com.mapmeet.api.domain.identity.application.MockIdentity;
 import com.mapmeet.api.domain.identity.infra.MockIdentityVerificationClient;
+import com.mapmeet.api.domain.member.application.PasswordResetService;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.global.common.Gender;
 import com.mapmeet.api.support.IntegrationTestSupport;
@@ -28,7 +29,12 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
 
 	private static final String PHONE = "01012345678";
 
+	private static final String OLD_PASSWORD = "oldpassword1";
+
 	private static final String NEW_PASSWORD = "newpassword9";
+
+	@Autowired
+	PasswordResetService passwordResetService;
 
 	@Autowired
 	MockIdentityVerificationClient identityVerifications;
@@ -71,7 +77,45 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
 		assertThat(changed.getCreateRestrictedUntil()).isEqualTo(restrictedUntil);
 	}
 
-	/** 재설정이 회원을 읽고 저장하려다 잠금 앞에서 멈출 때까지 기다린다 */
+	/** 로그인이 옛 비밀번호를 확인하고 토큰을 저장하기 전에 재설정이 끝난다. 그 로그인이 성공하면 모든 기기 로그아웃이 깨진다 */
+	@Test
+	void 옛_비밀번호를_확인한_로그인이_끝나기_전에_재설정되면_401이고_토큰이_남지_않는다() throws Exception {
+		String ciHash = this.ciHasher.hash("MOCK-CI-" + PHONE);
+		String oldPasswordHash = this.passwordEncoder.encode(OLD_PASSWORD);
+		Member member = this.fixtures.member((builder) -> builder.ciHash(ciHash).passwordHash(oldPasswordHash));
+		String verificationId = this.identityVerifications
+			.create(new MockIdentity("홍길동", Gender.MALE, LocalDate.of(1995, 1, 1), PHONE));
+
+		CompletableFuture<Integer> response = new TransactionTemplate(this.transactionManager).execute((status) -> {
+			this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
+					member.getId());
+			CompletableFuture<Integer> sent = CompletableFuture.supplyAsync(() -> login(member.getEmail()));
+			settle();
+			this.passwordResetService.reset(verificationId, NEW_PASSWORD);
+
+			return sent;
+		});
+
+		assertThat(response.get(60, TimeUnit.SECONDS)).isEqualTo(401);
+		assertThat(this.jdbcTemplate.queryForObject("select count(*) from refresh_token where member_id = ?",
+				Integer.class, member.getId()))
+			.isZero();
+	}
+
+	private int login(String email) {
+		try {
+			return this.mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
+					{"email": "%s", "password": "%s"}""".formatted(email, OLD_PASSWORD)))
+				.andReturn()
+				.getResponse()
+				.getStatus();
+		}
+		catch (Exception ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
+	/** 먼저 보낸 요청이 회원을 읽고 저장하려다 잠금 앞에서 멈출 때까지 기다린다 */
 	private static void settle() {
 		try {
 			Thread.sleep(1000);

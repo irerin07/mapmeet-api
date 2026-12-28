@@ -19,4 +19,13 @@ class MemberLockRepositoryImpl implements MemberLockRepository {
 				() -> Optional.ofNullable(this.em.find(Member.class, id, LockModeType.PESSIMISTIC_WRITE)));
 	}
 
+	@Override
+	public void refreshForUpdate(Member member) {
+		ShortLockWait.run(this.em, () -> {
+			this.em.refresh(member, LockModeType.PESSIMISTIC_WRITE);
+
+			return member;
+		});
+	}
+
 }
