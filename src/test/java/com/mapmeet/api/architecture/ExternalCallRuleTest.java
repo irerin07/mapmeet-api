@@ -10,8 +10,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 외부 호출은 트랜잭션 밖에서 끝낸다. 안에서 부르면 응답을 기다리는 동안 DB 연결을 쥐어, 상관없는 API까지 연결을 기다린다. 트랜잭션을 건 메서드가
- * 직접 부르는 것만 찾는다. 다른 메서드를 거쳐 부르는 것은 리뷰로 지킨다.
+ * 외부 호출은 트랜잭션 밖에서 끝낸다. 안에서 부르면 응답을 기다리는 동안 DB 연결을 쥐어, 상관없는 API까지 연결을 기다린다.
+ * {@code @Transactional} 메서드가 직접 부르는 것만 찾는다. 다른 메서드를 거치거나 {@code TransactionOperations}로
+ * 연 트랜잭션 안에서 부르는 것은 리뷰로 지킨다.
  */
 class ExternalCallRuleTest {
 
