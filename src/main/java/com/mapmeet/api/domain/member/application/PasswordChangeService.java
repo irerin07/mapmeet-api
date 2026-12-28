@@ -1,5 +1,8 @@
 package com.mapmeet.api.domain.member.application;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
+
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.member.repository.MemberRepository;
 import com.mapmeet.api.domain.member.repository.RefreshTokenRepository;
@@ -18,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PasswordChangeService {
 
+	private final Clock clock;
+
 	private final MemberRepository memberRepository;
 
 	private final RefreshTokenRepository refreshTokenRepository;
@@ -27,7 +32,8 @@ public class PasswordChangeService {
 	 */
 	@Transactional
 	public void change(long memberId, String checkedPasswordHash, String newPasswordHash) {
-		int changed = this.memberRepository.changePasswordIfUnchanged(memberId, checkedPasswordHash, newPasswordHash);
+		int changed = this.memberRepository.changePasswordIfUnchanged(memberId, checkedPasswordHash, newPasswordHash,
+				LocalDateTime.now(this.clock));
 		if (changed == 0) {
 			throw changedMeanwhile(memberId);
 		}
