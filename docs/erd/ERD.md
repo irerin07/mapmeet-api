@@ -280,7 +280,7 @@ erDiagram
 | 과도한 생성·취소 | `meeting.cancel_type`, `ck_meeting_cancel`, `member.create_restricted_until`, `sanction(CREATE_RESTRICT_7D)` | 취소 유형(참가자 없음·동의·운영자)을 반드시 기록. 참가자 없는 취소가 최근 24시간 3회면 마지막 취소 + 24시간까지 개설 불가(`sanction` 행은 만들지 않고, 종료 시각을 `create_restricted_until`에 씀. 이미 더 늦은 값이 있으면 유지: `Member.restrictCreateUntil`). 동의 취소가 최근 30일 3회면 개설만 7일 제한(단계 제재와 별도). 취소 이의가 인정되면 방장 참가 행에 `HOST_CANCEL` 1건(한 모임 1회) |
 | 탈퇴 처리 | `withdraw_member` 프로시저, `withdrawn_member_archive`, `ck_member_profile` | 이메일·실명·성별·생년월일·닉네임·프로필 사진은 보관 테이블로 옮겨 1년 보관(운영자만 조회, 사진 파일도 파기 때 함께 삭제). 회원 행은 비우고 화면에는 '탈퇴한 회원'. 소개·비밀번호·CI·리프레시 토큰은 즉시 삭제(CI는 제재 이력이 있으면 재가입 제한 테이블로). 참가·출석·모임·채팅 기록은 유지 |
 | 탈퇴 1년 뒤 파기 | `purge_withdrawn_member` 프로시저 | 배치가 `purge_at`이 지난 회원마다 호출. 보관 개인정보, 위반·제재 기록, 처리가 끝난 관련 신고를 삭제. 처리 중인 신고는 남기고 다음 실행 때 지움. 지워지는 신고를 근거로 한 다른 회원의 제재는 근거 링크만 끊고 유지 |
-| 탈퇴 조건 | `participation(member_id, status)` | 참가한 모임 중 RECRUITING·FULL 상태에서 REQUESTED·APPROVED인 것이 하나라도 있으면 거부 |
+| 탈퇴 조건 | `participation(member_id, status)` | 참가한 모임 중 RECRUITING·FULL 상태에서 REQUESTED·APPROVED인 것이 하나라도 있으면 거부. 회원 행부터 잠근 뒤 확인해, 겹친 신청이 끝나길 기다렸다가 판단한다(`withdraw_member`, Flyway V18). 잠금이 유지되도록 트랜잭션 안에서 부른다 |
 | 신고 대상 1개 | `ck_report_one_target` | 대상 FK 4개 중 정확히 하나만 채움 |
 | 이의 종류별 대상 | `ck_report_type_target` | 출석 이의는 참가 행, 취소 이의는 모임이 대상 |
 | 이의 1회 | `uk_report_attendance_appeal`, `uk_report_cancel_appeal` | 참가 1건당 출석 이의 1번, 참가자 1명당 모임 취소 이의 1번 |
