@@ -31,6 +31,8 @@ public class TokenRefreshService {
 
 	private final RefreshTokenRepository refreshTokenRepository;
 
+	private final MemberLock memberLock;
+
 	private final TokenIssuer tokenIssuer;
 
 	@Transactional(noRollbackFor = ApiException.class)
@@ -48,6 +50,8 @@ public class TokenRefreshService {
 			throw new ApiException(ErrorCode.INVALID_REFRESH_TOKEN);
 		}
 
+		// 새 토큰을 넣을 때 외래 키 때문에 회원 행도 잠긴다. 비밀번호 재설정·탈퇴와 같은 회원 → 토큰 순으로 잠가야 교착이 나지 않는다
+		this.memberLock.lockLatest(stored.getMember());
 		if (stored.getMember().isBanned()) {
 			throw new ApiException(ErrorCode.BANNED_MEMBER);
 		}

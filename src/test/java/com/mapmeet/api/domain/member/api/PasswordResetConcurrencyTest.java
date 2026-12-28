@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 import com.mapmeet.api.domain.identity.application.CiHasher;
 import com.mapmeet.api.domain.identity.application.MockIdentity;
 import com.mapmeet.api.domain.identity.infra.MockIdentityVerificationClient;
+import com.mapmeet.api.domain.member.application.LoginService;
 import com.mapmeet.api.domain.member.application.PasswordResetService;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.global.common.Gender;
@@ -32,6 +33,9 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
 	private static final String OLD_PASSWORD = "oldpassword1";
 
 	private static final String NEW_PASSWORD = "newpassword9";
+
+	@Autowired
+	LoginService loginService;
 
 	@Autowired
 	PasswordResetService passwordResetService;
@@ -102,10 +106,45 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
 			.isZero();
 	}
 
+	/** 재설정은 회원 → 토큰 순으로 잠근다. 재발급이 토큰을 먼저 잠그고 회원을 기다리면 서로 기다리다 한쪽이 실패한다 */
+	@Test
+	void 재발급과_겹쳐도_교착_없이_재설정되고_토큰이_남지_않는다() throws Exception {
+		String ciHash = this.ciHasher.hash("MOCK-CI-" + PHONE);
+		String oldPasswordHash = this.passwordEncoder.encode(OLD_PASSWORD);
+		Member member = this.fixtures.member((builder) -> builder.ciHash(ciHash).passwordHash(oldPasswordHash));
+		String refreshToken = this.loginService.login(member.getEmail(), OLD_PASSWORD).refreshToken();
+		String verificationId = this.identityVerifications
+			.create(new MockIdentity("홍길동", Gender.MALE, LocalDate.of(1995, 1, 1), PHONE));
+
+		CompletableFuture<Integer> response = new TransactionTemplate(this.transactionManager).execute((status) -> {
+			this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
+					member.getId());
+			CompletableFuture<Integer> sent = CompletableFuture.supplyAsync(() -> refresh(refreshToken));
+			settle();
+			this.passwordResetService.reset(verificationId, NEW_PASSWORD);
+
+			return sent;
+		});
+
+		assertThat(response.get(60, TimeUnit.SECONDS)).isEqualTo(401);
+		assertThat(this.jdbcTemplate.queryForObject("select count(*) from refresh_token where member_id = ?",
+				Integer.class, member.getId()))
+			.isZero();
+	}
+
 	private int login(String email) {
+		return send("/api/auth/login", """
+				{"email": "%s", "password": "%s"}""".formatted(email, OLD_PASSWORD));
+	}
+
+	private int refresh(String refreshToken) {
+		return send("/api/auth/refresh", """
+				{"refreshToken": "%s"}""".formatted(refreshToken));
+	}
+
+	private int send(String path, String body) {
 		try {
-			return this.mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
-					{"email": "%s", "password": "%s"}""".formatted(email, OLD_PASSWORD)))
+			return this.mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body))
 				.andReturn()
 				.getResponse()
 				.getStatus();
