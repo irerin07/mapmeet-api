@@ -118,6 +118,19 @@ class PasswordHashingTest extends IntegrationTestSupport {
 			.isEqualTo(member.getPasswordHash());
 	}
 
+	/** 나중에 끝난 쪽이 덮어쓰면, 먼저 204를 받은 사람이 새 비밀번호로 로그인하지 못한다 */
+	@Test
+	void 재설정할_때_비밀번호_해시를_계산하는_사이_다른_재설정이_끝나면_409이고_먼저_바꾼_비밀번호가_남는다() throws Exception {
+		Member member = memberVerifiedByPhone();
+		String firstPasswordHash = this.passwordEncoder.encode("firstpassword9");
+		whileEncoding(() -> this.jdbcTemplate.update("update member set password_hash = ? where id = ?",
+				firstPasswordHash, member.getId()));
+
+		reset().andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("REQUEST_IN_PROGRESS"));
+
+		assertThat(this.fixtures.find(Member.class, member.getId()).getPasswordHash()).isEqualTo(firstPasswordHash);
+	}
+
 	private Member memberVerifiedByPhone() {
 		String ciHash = this.ciHasher.hash("MOCK-CI-" + PHONE);
 		return this.fixtures.member((builder) -> builder.ciHash(ciHash));

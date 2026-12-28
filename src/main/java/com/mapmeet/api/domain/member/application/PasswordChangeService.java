@@ -22,7 +22,9 @@ public class PasswordChangeService {
 
 	private final RefreshTokenRepository refreshTokenRepository;
 
-	/** checkedPasswordHash는 재설정이 비교한 해시다. 그사이 탈퇴했으면 404, 영구 정지됐으면 403 */
+	/**
+	 * checkedPasswordHash는 재설정이 비교한 해시다. 그사이 탈퇴했으면 404, 영구 정지됐으면 403, 다른 재설정이 끝났으면 409
+	 */
 	@Transactional
 	public void change(long memberId, String checkedPasswordHash, String newPasswordHash) {
 		int changed = this.memberRepository.changePasswordIfUnchanged(memberId, checkedPasswordHash, newPasswordHash);
@@ -34,9 +36,12 @@ public class PasswordChangeService {
 	}
 
 	private ApiException changedMeanwhile(long memberId) {
-		boolean banned = this.memberRepository.findById(memberId).filter(Member::isBanned).isPresent();
+		Member member = this.memberRepository.findById(memberId).orElseThrow();
+		if (member.isWithdrawn()) {
+			return new ApiException(ErrorCode.MEMBER_NOT_FOUND);
+		}
 
-		return new ApiException(banned ? ErrorCode.BANNED_MEMBER : ErrorCode.MEMBER_NOT_FOUND);
+		return new ApiException(member.isBanned() ? ErrorCode.BANNED_MEMBER : ErrorCode.REQUEST_IN_PROGRESS);
 	}
 
 }
