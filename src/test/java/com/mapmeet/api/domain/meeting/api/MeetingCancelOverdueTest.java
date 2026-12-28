@@ -60,6 +60,19 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 		assertThat(rejected.isAutoRejected()).isTrue();
 	}
 
+	/** 탈퇴와 신청이 겹쳐 남은 신청이다 (V18부터는 새로 생기지 않는다). 거절하지 못하면 방장이 모임을 영영 취소할 수 없다 */
+	@Test
+	void 탈퇴한_회원의_대기_신청도_자동_거절하고_취소한다() {
+		Member withdrawn = fixtures.member();
+		this.jdbcTemplate.update("call withdraw_member(?, ?)", withdrawn.getId(), LocalDateTime.now(clock));
+		Participation left = fixtures.requested(this.meeting, withdrawn);
+
+		MockHttpServletResponse response = cancel();
+
+		assertThat(response.getStatus()).isEqualTo(204);
+		assertThat(fixtures.find(Participation.class, left.getId()).isAutoRejected()).isTrue();
+	}
+
 	/** 신청이 대기로 남은 채 취소되면 그 회원이 탈퇴할 수 있고, 자동 거절 작업이 1분마다 실패한다 */
 	@Test
 	void 신청자의_다른_요청_때문에_거절하지_못했으면_취소하지_않고_409_REQUEST_IN_PROGRESS() throws Exception {
