@@ -96,7 +96,7 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 		assertThat(fixtures.find(Participation.class, left.getId()).isAutoRejected()).isTrue();
 	}
 
-	/** 신청이 대기로 남은 채 취소되면 그 회원이 탈퇴할 수 있고, 자동 거절 작업이 1분마다 실패한다 */
+	/** 거절하지 못한 신청이 대기로 남은 채 모임만 취소되면 안 된다 */
 	@Test
 	void 신청자의_다른_요청_때문에_거절하지_못했으면_취소하지_않고_409_REQUEST_IN_PROGRESS() throws Exception {
 		MockHttpServletResponse response = new TransactionTemplate(this.transactionManager).execute((status) -> {
