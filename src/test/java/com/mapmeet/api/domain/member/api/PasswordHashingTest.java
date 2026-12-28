@@ -106,6 +106,18 @@ class PasswordHashingTest extends IntegrationTestSupport {
 		assertThat(this.fixtures.find(Member.class, member.getId()).getPasswordHash()).isNull();
 	}
 
+	@Test
+	void 재설정할_때_비밀번호_해시를_계산하는_사이_영구_정지되면_403이고_비밀번호가_바뀌지_않는다() throws Exception {
+		Member member = memberVerifiedByPhone();
+		whileEncoding(
+				() -> this.jdbcTemplate.update("update member set status = 'BANNED' where id = ?", member.getId()));
+
+		reset().andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("BANNED_MEMBER"));
+
+		assertThat(this.fixtures.find(Member.class, member.getId()).getPasswordHash())
+			.isEqualTo(member.getPasswordHash());
+	}
+
 	private Member memberVerifiedByPhone() {
 		String ciHash = this.ciHasher.hash("MOCK-CI-" + PHONE);
 		return this.fixtures.member((builder) -> builder.ciHash(ciHash));
