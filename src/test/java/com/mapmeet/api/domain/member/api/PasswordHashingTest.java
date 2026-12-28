@@ -2,6 +2,7 @@ package com.mapmeet.api.domain.member.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
@@ -9,6 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.sql.DataSource;
 
+import com.mapmeet.api.domain.identity.application.CiHasher;
 import com.mapmeet.api.domain.identity.application.MockIdentity;
 import com.mapmeet.api.domain.identity.infra.MockIdentityVerificationClient;
 import com.mapmeet.api.domain.member.application.SignupService;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -40,7 +43,13 @@ class PasswordHashingTest extends IntegrationTestSupport {
 	PasswordEncoder passwordEncoder;
 
 	@Autowired
+	CiHasher ciHasher;
+
+	@Autowired
 	DataSource dataSource;
+
+	@Autowired
+	JdbcTemplate jdbcTemplate;
 
 	@AfterEach
 	void restorePasswordEncoder() {
@@ -55,6 +64,19 @@ class PasswordHashingTest extends IntegrationTestSupport {
 		signup().andExpect(status().isCreated());
 
 		assertThat(connectionsInUse).hasValue(0);
+	}
+
+	/** 같은 사람이 탈퇴하면서 재가입 제한이 걸린다. 해시를 계산하기 전에만 확인하면 제한된 사람이 가입된다 */
+	@Test
+	void 가입할_때_비밀번호_해시를_계산하는_사이_재가입이_제한되면_403이고_회원이_생기지_않는다() throws Exception {
+		String ciHash = this.ciHasher.hash("MOCK-CI-" + PHONE);
+		whileHashing(() -> this.jdbcTemplate.update(
+				"insert into rejoin_restriction (ci_hash, reason, expires_at) values (?, 'SANCTIONED', ?)", ciHash,
+				this.clock.now().plusYears(1)));
+
+		signup().andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("REJOIN_RESTRICTED"));
+
+		assertThat(this.jdbcTemplate.queryForObject("select count(*) from member", Integer.class)).isZero();
 	}
 
 	private ResultActions signup() throws Exception {

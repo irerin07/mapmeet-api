@@ -9,7 +9,6 @@ import com.mapmeet.api.domain.identity.application.IdentityVerificationClient;
 import com.mapmeet.api.domain.identity.application.VerifiedIdentity;
 import com.mapmeet.api.domain.member.domain.AgreementType;
 import com.mapmeet.api.domain.member.domain.Member;
-import com.mapmeet.api.domain.member.repository.RejoinRestrictionRepository;
 import com.mapmeet.api.global.error.ApiException;
 import com.mapmeet.api.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -35,8 +34,6 @@ public class SignupService {
 
 	private final PasswordEncoder passwordEncoder;
 
-	private final RejoinRestrictionRepository rejoinRestrictionRepository;
-
 	private final MemberRegisterService memberRegisterService;
 
 	/** 여기에는 트랜잭션을 걸지 않는다. 느린 비밀번호 해시 계산 동안 DB 연결을 쥐면 가입이 몰릴 때 다른 요청이 연결을 얻지 못한다 */
@@ -59,18 +56,13 @@ public class SignupService {
 			throw new ApiException(ErrorCode.UNDERAGE);
 		}
 
-		String ciHash = this.ciHasher.hash(identity.ci());
-		if (this.rejoinRestrictionRepository.existsByCiHashAndExpiresAtAfter(ciHash, LocalDateTime.now(this.clock))) {
-			throw new ApiException(ErrorCode.REJOIN_RESTRICTED);
-		}
-
 		Member member = Member.builder()
 			.email(command.email())
 			.passwordHash(this.passwordEncoder.encode(command.password()))
 			.realName(identity.realName())
 			.gender(identity.gender())
 			.birthDate(identity.birthDate())
-			.ciHash(ciHash)
+			.ciHash(this.ciHasher.hash(identity.ci()))
 			.nickname(command.nickname())
 			.build();
 
