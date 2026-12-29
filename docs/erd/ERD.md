@@ -273,7 +273,7 @@ erDiagram
 | 방장 종료 | `meeting(status, ended_at)`, `meeting.checkin_end_at` | 방장은 체크인 마감 시각부터 종료할 수 있다(`Meeting.isEndableAt`, 2026-12-27 사용자 결정). 종료해도 노쇼 판정 대상에서 빠지면 안 되므로, 판정은 `status`가 아니라 `attendance_judged_at`으로 고른다 |
 | 자동 종료 | `meeting.meet_at`, `idx_meeting_status_meet` | 10분마다 도는 작업이 `meet_at + 48시간`이 된 진행 중 모임을 ENDED로 바꿈(`Meeting.autoEndCutoff`). 모임마다 잠근 뒤 아직 진행 중인지 다시 확인 |
 | 신청 이력 보존 | `participation` 신청 1번 = 1행, `uk_participation_active` | 거절·취소 뒤 재신청하면 새 행(허용 범위는 아래 재신청 제한). 진행 중(REQUESTED·APPROVED) 기록만 회원·모임당 1개. 스팸 판단과 이의 검토 때 지난 신청을 조회 |
-| 재신청 제한 | `trg_participation_reapply` (BEFORE INSERT 트리거) | 거절된 모임에는 재신청 불가(`REAPPLY_REJECTED`). 같은 모임 취소는 3회까지, 3회 취소 뒤 재신청 불가(`REAPPLY_CANCEL_LIMIT`). 애플리케이션도 같은 검사를 해서 안내 문구를 보여 주고, 트리거는 마지막 안전장치. 막는 것은 방장이 거절한 경우뿐이다. 자동 거절(`auto_rejected = TRUE`)된 회원은 재신청할 수 있다(2026-12-27 사용자 결정, Flyway V17) |
+| 재신청 제한 | 스키마 제약 없음 | 거절된 모임에는 재신청 불가(`REAPPLY_REJECTED`). 같은 모임 취소는 3회까지, 3회 취소 뒤 재신청 불가(`REAPPLY_CANCEL_LIMIT`). 신청 서비스가 회원 행을 잠근 뒤 검사한다(`ParticipationApplyService`, `ApplicationHistory`). DB는 막지 않으니 신청을 저장하는 코드는 이 서비스를 거친다. 같은 규칙을 지키던 트리거는 서로 다른 모임의 동시 신청에 교착을 일으켜 없앴다(2026-12-29 사용자 결정, Flyway V19). 막는 것은 방장이 거절한 경우뿐이다. 자동 거절(`auto_rejected = TRUE`)된 회원은 재신청할 수 있다(2026-12-27 사용자 결정, Flyway V17) |
 | 제재를 받은 신청자의 승인 | 스키마 제약 없음 | 신청한 뒤 참가 제한(`restricted_until > 지금`)이나 영구 정지에 걸린 회원은 승인하지 못하고 REQUESTED로 남긴다. 마감 전에 제한이 풀리면 승인할 수 있다. 방장에게는 이유를 알리지 않는다(`APPLICANT_NOT_AVAILABLE`). 바로 입장은 신청할 때 검사한다 (2026-12-25 사용자 결정) |
 | 숨긴 장소의 모임 신청 | `place.active` | 새 신청은 거부한다(`MEETING_PLACE_HIDDEN`). 모임은 그대로 진행되고, 이미 들어온 신청의 승인·거절은 막지 않는다 (2026-12-25 사용자 결정) |
 | 신청자 목록에 보이는 정보 | `participation(status, requested_at)`, `member` | 방장만. 닉네임, 운영자 표시, 사진, 소개, 신청 시각만 준다. 성별·나이는 본인인증 정보라 주지 않고, 조건은 서버가 검사한다 (2026-12-25 사용자 결정) |
@@ -293,16 +293,16 @@ erDiagram
 
 ## 실행 검증 (MySQL 8.4.8, 2026-12-17)
 
-Docker의 MySQL 8 컨테이너에 [schema.sql](schema.sql)을 적용했습니다. 테이블 14개, FK 25개, CHECK 9개, 트리거 1개, 프로시저 2개가 오류 없이 생성됐고, 한글 초기 데이터도 정상 저장됐습니다. 이후 추가한 `member_agreement`(Flyway V2)와 `refresh_token`의 `family_id`·`used_at`(Flyway V3)은 이 스크립트가 아니라 통합 테스트(`MapmeetApiApplicationTests` 테이블 15개, `EntityMappingTest` 컬럼 매핑)로 확인합니다.
+Docker의 MySQL 8 컨테이너에 [schema.sql](schema.sql)을 적용했습니다. 테이블 14개, FK 25개, CHECK 9개, 프로시저 2개가 오류 없이 생성됐고, 한글 초기 데이터도 정상 저장됐습니다. 이후 추가한 `member_agreement`(Flyway V2)와 `refresh_token`의 `family_id`·`used_at`(Flyway V3)은 이 스크립트가 아니라 통합 테스트(`MapmeetApiApplicationTests` 테이블 15개, `EntityMappingTest` 컬럼 매핑)로 확인합니다.
 
-[verify_schema.py](verify_schema.py)로 데이터를 넣어 규칙 75개를 검사했고 **75개 모두 통과**했습니다. 거부 테스트 28개는 모두 의도한 제약·트리거에 막힌 것을 오류 메시지로 확인했습니다. 매번 빈 DB에서 다시 시작합니다.
+[verify_schema.py](verify_schema.py)로 데이터를 넣어 규칙 74개를 검사했고 **74개 모두 통과**했습니다. 거부 테스트 26개는 모두 의도한 제약에 막힌 것을 오류 메시지로 확인했습니다. 매번 빈 DB에서 다시 시작합니다.
 
 | 영역 | 확인한 것 |
 |---|---|
 | 회원 | CI 중복 가입 거부, 탈퇴 회원(CI NULL)은 여러 명 허용 |
 | 장소 | 위도·경도 순서로 적재, 순서를 뒤집으면 거부, 원본 레코드 중복 거부, 반경 3km 검색, ngram 한글 검색 |
 | 모임 | 체크인 10분 단위·집합 시간 포함 검사, 정원 2 미만 거부, 없는 연령대 값 거부, 진행 중 모임 수 집계 |
-| 참가·정원 | 방장 행 1개, 진행 중 신청이 있으면 중복 신청 거부, 거절된 모임 재신청 거부, 같은 모임 취소 3회 뒤 재신청 거부, 다른 모임 신청은 영향 없음, 같은 모임 늦은 취소 2번 모두 기록, FK 검사, 조건부 UPDATE로 정원 3/3 이후 승인 0건, 정원 초과 직접 갱신 거부 |
+| 참가·정원 | 방장 행 1개, 진행 중 신청이 있으면 중복 신청 거부, 다른 모임 신청은 영향 없음, 같은 모임 늦은 취소 2번 모두 기록, FK 검사, 조건부 UPDATE로 정원 3/3 이후 승인 0건, 정원 초과 직접 갱신 거부 |
 | 방장 취소 | 진행 중 요청 1개, 재투표 거부, 부결 후 새 요청 가능 |
 | 제재 | 노쇼 중복 기록 거부, 90일 환산(노쇼 + ⌊늦은 취소 ÷ 3⌋), 이의 인정 후 환산 0, 제재 기간 규칙 |
 | 과도한 생성·취소 | 취소 유형 없는 취소 거부, 24시간 참가자 없는 취소 3회와 개설 가능 시각 계산, 30일 동의 취소 3회 집계, 개설 제한 7일(참가 제한과 별도), 취소 이의 인정 1회 환산과 중복 거부 |
