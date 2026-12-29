@@ -8,14 +8,12 @@ import com.mapmeet.api.domain.identity.application.IdentityVerificationClient;
 import com.mapmeet.api.domain.identity.application.VerifiedIdentity;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.member.repository.MemberRepository;
-import com.mapmeet.api.domain.member.repository.RefreshTokenRepository;
 import com.mapmeet.api.global.error.ApiException;
 import com.mapmeet.api.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 비밀번호 재설정. 본인인증 결과의 CI 해시로 회원을 찾는다 (CI 해시는 회원마다 하나뿐이다). 새 비밀번호를 설정하면 그 회원의 리프레시 토큰을 모두
@@ -36,9 +34,9 @@ public class PasswordResetService {
 
 	private final MemberRepository memberRepository;
 
-	private final RefreshTokenRepository refreshTokenRepository;
+	private final PasswordChangeService passwordChangeService;
 
-	@Transactional
+	/** 여기에는 트랜잭션을 걸지 않는다. 느린 비밀번호 비교와 해시 계산 동안 DB 연결을 쥐면 재설정이 몰릴 때 다른 요청이 연결을 얻지 못한다 */
 	public void reset(String identityVerificationId, String newPassword) {
 		VerifiedIdentity identity = this.identityVerificationClient.find(identityVerificationId)
 			.orElseThrow(() -> new ApiException(ErrorCode.IDENTITY_VERIFICATION_NOT_FOUND));
@@ -60,8 +58,8 @@ public class PasswordResetService {
 			throw new ApiException(ErrorCode.PASSWORD_SAME_AS_CURRENT);
 		}
 
-		member.changePassword(this.passwordEncoder.encode(newPassword));
-		this.refreshTokenRepository.deleteByMemberId(member.getId());
+		this.passwordChangeService.change(member.getId(), member.getPasswordHash(),
+				this.passwordEncoder.encode(newPassword));
 	}
 
 }

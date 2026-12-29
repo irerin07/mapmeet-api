@@ -71,6 +71,16 @@ class PasswordResetApiTest extends IntegrationTestSupport {
 			.andExpect(jsonPath("$.error.code").value("INVALID_REFRESH_TOKEN"));
 	}
 
+	/** 시각은 앱이 한국 시각으로 넣는다. DB에 맡기면 DB 시간대(UTC 등)로 남는다 */
+	@Test
+	void 비밀번호를_재설정하면_회원의_수정_시각이_앱_시계로_남는다() throws Exception {
+		Member member = memberVerifiedBy(PHONE);
+
+		reset(verification(PHONE), NEW_PASSWORD).andExpect(status().isNoContent());
+
+		assertThat(this.fixtures.find(Member.class, member.getId()).getUpdatedAt()).isEqualTo(this.clock.now());
+	}
+
 	@Test
 	void 없는_본인인증_ID면_400_IDENTITY_VERIFICATION_NOT_FOUND() throws Exception {
 		memberVerifiedBy(PHONE);
