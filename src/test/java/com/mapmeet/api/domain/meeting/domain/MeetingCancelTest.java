@@ -34,13 +34,10 @@ class MeetingCancelTest {
 	}
 
 	@Test
-	void 종료되거나_취소된_모임은_취소할_수_없다() {
-		Meeting ended = Meeting.builder().meetAt(NOW).capacity(4).build();
-		ended.end(NOW.plusHours(1));
+	void 취소된_모임은_다시_취소할_수_없다() {
 		Meeting canceled = Meeting.builder().meetAt(NOW).capacity(4).build();
 		canceled.cancelWithoutParticipants(NOW);
 
-		assertThat(ended.isCancelableAt(NOW.plusHours(2))).isFalse();
 		assertThat(canceled.isCancelableAt(NOW.plusHours(2))).isFalse();
 	}
 

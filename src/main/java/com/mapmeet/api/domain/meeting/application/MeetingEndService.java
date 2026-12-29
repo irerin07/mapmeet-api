@@ -4,7 +4,8 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
-import com.mapmeet.api.domain.member.application.MemberLock;
+import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
+import com.mapmeet.api.domain.member.application.MemberReader;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.global.error.ApiException;
 import com.mapmeet.api.global.error.ErrorCode;
@@ -20,16 +21,17 @@ public class MeetingEndService {
 
 	private final Clock clock;
 
-	private final MemberLock memberLock;
+	private final MemberReader memberReader;
 
-	private final MeetingLock meetingLock;
+	private final MeetingRepository meetingRepository;
 
+	/** 종료할 수 있는 때(체크인 마감 뒤)에는 일정을 고칠 수 없으므로, 모임을 잠그지 않고 확인해도 그사이 달라지지 않는다 */
 	@Transactional
 	public void end(long memberId, long meetingId) {
 		LocalDateTime now = LocalDateTime.now(this.clock);
-		// 트랜잭션의 첫 DB 읽기여야 한다 (MemberLock 참고). 이 앞에 조회를 넣지 않는다
-		Member member = this.memberLock.lockActive(memberId);
-		Meeting meeting = this.meetingLock.lock(meetingId);
+		Meeting meeting = this.meetingRepository.findById(meetingId)
+			.orElseThrow(() -> new ApiException(ErrorCode.MEETING_NOT_FOUND));
+		Member member = this.memberReader.getActive(memberId);
 
 		if (!meeting.isHostedBy(member)) {
 			throw new ApiException(ErrorCode.NOT_MEETING_HOST);
@@ -43,17 +45,16 @@ public class MeetingEndService {
 			throw new ApiException(ErrorCode.MEETING_END_TOO_EARLY);
 		}
 
-		meeting.end(now);
+		// 확인한 뒤 자동 종료됐거나 방장의 다른 요청이 먼저 끝냈다
+		if (this.meetingRepository.endActive(meetingId, now) == 0) {
+			throw new ApiException(ErrorCode.MEETING_NOT_ACTIVE);
+		}
 	}
 
-	/** 자동 종료. 찾은 뒤 잠그기까지 방장이 종료했으면 그 종료 시각을 그대로 둔다 */
+	/** 자동 종료. 찾은 뒤 종료하기까지 방장이 종료했으면 그 종료 시각을 그대로 둔다 */
 	@Transactional
 	public void endAutomatically(long meetingId, LocalDateTime now) {
-		Meeting meeting = this.meetingLock.lock(meetingId);
-
-		if (meeting.isActive()) {
-			meeting.end(now);
-		}
+		this.meetingRepository.endActive(meetingId, now);
 	}
 
 }
