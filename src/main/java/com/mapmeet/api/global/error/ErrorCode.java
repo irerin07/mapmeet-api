@@ -11,6 +11,7 @@ public enum ErrorCode {
 	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
 	UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 본문 형식입니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."),
+	SERVER_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "지금 이용자가 많아 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요."),
 	REQUIRED_AGREEMENT_MISSING(HttpStatus.BAD_REQUEST, "필수 약관에 모두 동의해 주세요."),
 	PASSWORD_SAME_AS_EMAIL(HttpStatus.BAD_REQUEST, "비밀번호는 이메일과 다르게 정해 주세요."),
 	PASSWORD_SAME_AS_CURRENT(HttpStatus.BAD_REQUEST, "지금 쓰는 비밀번호와 다른 비밀번호로 정해 주세요."),
