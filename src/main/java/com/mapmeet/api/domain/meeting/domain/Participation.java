@@ -106,21 +106,10 @@ public class Participation {
 		return isPending() && this.meeting.isApplicationClosed(now);
 	}
 
-	/** 승인 대기인지는 부르는 쪽이 먼저 확인하고, 모임의 승인 인원도 함께 올린다 */
-	public void approve(LocalDateTime now) {
-		this.status = ParticipationStatus.APPROVED;
-		this.decidedAt = now;
-	}
-
-	/** 방장이 거절한다. 승인 대기인지는 부르는 쪽이 먼저 확인한다 */
-	public void reject(LocalDateTime now) {
-		this.status = ParticipationStatus.REJECTED;
-		this.decidedAt = now;
-	}
-
 	/**
-	 * 참가자가 신청이나 참가를 취소한다. 취소 기한(= 신청 마감)이 지났으면 늦은 취소다. 취소할 수 있는지는 부르는 쪽이 먼저 확인하고, 승인된
-	 * 참가였으면 모임의 승인 인원도 함께 내린다
+	 * 승인된 참가자가 취소한다. 취소 기한(= 신청 마감)이 지났으면 늦은 취소다. 취소할 수 있는지는 부르는 쪽이 모임을 잠그고 먼저 확인하며, 모임의
+	 * 승인 인원도 함께 내린다. 승인 대기 신청의 승인·거절·취소는 서로 겹칠 수 있어 엔티티로 바꾸지 않는다
+	 * ({@code ParticipationDecisionRepository})
 	 */
 	public void cancel(LocalDateTime now) {
 		this.status = ParticipationStatus.CANCELED;

@@ -41,7 +41,7 @@ class OverdueApplicationQueryTest extends RepositoryTestSupport {
 		LocalDateTime now = clock.now();
 		Meeting closed = meetingClosingAt(now);
 		fixtures.approved(closed, fixtures.member());
-		fixtures.requested(closed, fixtures.member()).reject(now);
+		this.participationRepository.rejectPending(fixtures.requested(closed, fixtures.member()).getId(), now);
 		fixtures.requested(closed, fixtures.member()).cancel(now);
 		flushAndClear();
 

@@ -45,12 +45,16 @@ class MeetingLockWaitTest extends IntegrationTestSupport {
 
 	private Participation waiting;
 
+	private Member participant;
+
 	/** 다른 트랜잭션이 모임 행을 잡고 놓지 않는다 */
 	@BeforeEach
 	void holdMeetingRow() throws Exception {
 		this.host = fixtures.member();
 		this.meeting = fixtures.meeting(this.host);
 		this.waiting = fixtures.requested(this.meeting, fixtures.member());
+		this.participant = fixtures.member();
+		fixtures.approved(this.meeting, this.participant);
 		CountDownLatch locked = new CountDownLatch(1);
 		this.holder.submit(() -> new TransactionTemplate(this.transactionManager).executeWithoutResult((status) -> {
 			this.jdbcTemplate.queryForObject("select id from meeting where id = ? for update", Long.class,
@@ -82,17 +86,25 @@ class MeetingLockWaitTest extends IntegrationTestSupport {
 			.with(auth.as(this.host)));
 	}
 
+	/** 거절은 신청 하나의 상태만 바꾸고 모임의 자리를 건드리지 않는다 */
 	@Test
-	void 거절도_3초까지만_기다리고_409_REQUEST_IN_PROGRESS() throws Exception {
-		assertGivesUpSoon(post("/api/meetings/{meetingId}/participations/{participationId}/reject",
-				this.meeting.getId(), this.waiting.getId())
+	void 거절은_모임이_잠겨_있어도_기다리지_않는다() throws Exception {
+		assertSucceeds(post("/api/meetings/{meetingId}/participations/{participationId}/reject", this.meeting.getId(),
+				this.waiting.getId())
 			.with(auth.as(this.host)));
 	}
 
 	@Test
-	void 취소도_3초까지만_기다리고_409_REQUEST_IN_PROGRESS() throws Exception {
-		assertGivesUpSoon(post("/api/meetings/{meetingId}/participations/me/cancel", this.meeting.getId())
+	void 승인_대기_신청의_취소는_모임이_잠겨_있어도_기다리지_않는다() throws Exception {
+		assertSucceeds(post("/api/meetings/{meetingId}/participations/me/cancel", this.meeting.getId())
 			.with(auth.as(this.waiting.getMember())));
+	}
+
+	/** 승인된 참가를 취소하면 모임의 자리를 비우므로 모임을 기다린다 */
+	@Test
+	void 승인된_참가의_취소도_3초까지만_기다리고_409_REQUEST_IN_PROGRESS() throws Exception {
+		assertGivesUpSoon(post("/api/meetings/{meetingId}/participations/me/cancel", this.meeting.getId())
+			.with(auth.as(this.participant)));
 	}
 
 	@Test
@@ -106,6 +118,10 @@ class MeetingLockWaitTest extends IntegrationTestSupport {
 							 "ageBands": [], "deadlineHoursBefore": 2, "checkinStartMinutesBefore": 20, "checkinEndMinutesAfter": 40}"""
 						.formatted(this.meeting.getPlace().getId(), this.meeting.getCategory().getId(),
 								this.meeting.getMeetAt())));
+	}
+
+	private void assertSucceeds(MockHttpServletRequestBuilder request) throws Exception {
+		assertThat(this.mockMvc.perform(request).andReturn().getResponse().getStatus()).isEqualTo(204);
 	}
 
 	private void assertGivesUpSoon(MockHttpServletRequestBuilder request) throws Exception {

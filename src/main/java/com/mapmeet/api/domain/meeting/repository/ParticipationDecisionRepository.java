@@ -12,6 +12,15 @@ import com.mapmeet.api.domain.meeting.domain.OverdueApplication;
  */
 public interface ParticipationDecisionRepository {
 
+	/** 승인 대기 신청을 승인한다. 이미 결정·취소됐으면 0. 모임의 승인 인원은 부르는 쪽이 함께 올린다 */
+	int approvePending(long participationId, LocalDateTime now);
+
+	/** 방장이 승인 대기 신청을 거절한다. 이미 결정·취소됐으면 0 */
+	int rejectPending(long participationId, LocalDateTime now);
+
+	/** 신청자가 승인 대기 신청을 취소한다. 이미 결정·취소됐으면 0. 승인된 참가는 자리도 비워야 하므로 바꾸지 않는다 */
+	int cancelPending(long participationId, LocalDateTime now);
+
 	/**
 	 * 신청 마감이 지난 승인 대기 신청을 자동 거절한다. 방장의 거절과 달리 다시 신청할 수 있게 표시를 남긴다. 그사이 신청이 결정·취소됐거나 마감이
 	 * 미뤄졌으면 0

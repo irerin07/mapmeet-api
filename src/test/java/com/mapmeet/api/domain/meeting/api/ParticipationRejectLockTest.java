@@ -55,6 +55,28 @@ class ParticipationRejectLockTest extends IntegrationTestSupport {
 		assertThat(statusOf(oneToOther)).isEqualTo(ParticipationStatus.REJECTED);
 	}
 
+	/** 어느 쪽이 먼저일지는 DB가 정한다. 교착으로 실패(REQUEST_IN_PROGRESS)하지 않고, 진 쪽은 이미 바뀐 신청이라고 알아야 한다 */
+	@Test
+	void 방장의_거절과_신청자의_취소가_겹치면_하나만_되고_교착이_나지_않는다() throws Exception {
+		Member host = fixtures.member();
+		Member applicant = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Participation pending = fixtures.requested(meeting, applicant);
+
+		List<MockHttpServletResponse> responses = sendWhileHolding(List.of(pending), List.of(
+				rejectRequest(meeting, host, pending),
+				post("/api/meetings/{meetingId}/participations/me/cancel", meeting.getId()).with(auth.as(applicant))));
+
+		if (statusOf(pending) == ParticipationStatus.REJECTED) {
+			assertThat(responses).extracting(MockHttpServletResponse::getStatus).containsExactly(204, 404);
+		}
+		else {
+			assertThat(statusOf(pending)).isEqualTo(ParticipationStatus.CANCELED);
+			assertThat(responses).extracting(MockHttpServletResponse::getStatus).containsExactly(409, 204);
+			assertThat(responses.get(0).getContentAsString()).contains("PARTICIPATION_NOT_PENDING");
+		}
+	}
+
 	/** 참가 행을 잡은 채 요청을 차례로 보내고, 모두 잠금을 쥐고 멈춘 뒤 놓는다 */
 	private List<MockHttpServletResponse> sendWhileHolding(List<Participation> held,
 			List<MockHttpServletRequestBuilder> requests) throws Exception {
