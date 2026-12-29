@@ -202,9 +202,11 @@ CREATE TABLE participation (
     active_meeting_id   BIGINT GENERATED ALWAYS AS (IF(status IN ('REQUESTED','APPROVED'), meeting_id, NULL)) STORED
                         COMMENT '한 모임에 진행 중(신청·승인) 기록은 회원당 1개',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_participation_active (member_id, active_meeting_id),
+    UNIQUE KEY uk_participation_active (active_meeting_id, member_id),
     KEY idx_participation_history (meeting_id, member_id, requested_at),
     UNIQUE KEY uk_participation_host (host_meeting_id),
+    -- 회원 외래 키가 쓴다. 값이 바뀌지 않는 칸만 둬야 참가 상태를 바꿀 때 회원 행을 잠그지 않는다 (Flyway V20)
+    KEY idx_participation_member_fk (member_id),
     KEY idx_participation_member (member_id, status),
     KEY idx_participation_meeting (meeting_id, status),
     KEY idx_participation_status_meeting (status, meeting_id),
