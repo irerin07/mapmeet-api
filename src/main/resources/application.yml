@@ -6,6 +6,8 @@ spring:
     url: ${DB_URL:jdbc:mysql://localhost:3306/mapmeet?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
     username: ${DB_USERNAME:mapmeet}
     password: ${DB_PASSWORD:mapmeet}
+    hikari:
+      connection-timeout: 5000   # 연결이 모자랄 때 기다리는 한도(ms). 넘으면 503 SERVER_BUSY. 행 잠금 대기 3초(ShortLockWait)보다 길게 둔다
   jpa:
     open-in-view: false
     hibernate:

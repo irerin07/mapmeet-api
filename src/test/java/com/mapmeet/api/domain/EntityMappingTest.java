@@ -153,20 +153,6 @@ class EntityMappingTest extends RepositoryTestSupport {
 	}
 
 	@Test
-	void 거절된_모임_재신청은_DB_트리거가_막는다() {
-		Meeting meeting = em.merge(meeting(null));
-		em.persist(Participation.request(meeting, guest));
-		em.flush();
-		em.createNativeQuery("update participation set status = 'REJECTED' where member_id = :m")
-			.setParameter("m", guest.getId())
-			.executeUpdate();
-
-		// IDENTITY 전략이라 persist 시점에 INSERT가 바로 나간다
-		assertThatThrownBy(() -> em.persist(Participation.request(meeting, guest)))
-			.hasStackTraceContaining("REAPPLY_REJECTED");
-	}
-
-	@Test
 	void 취소_요청_투표_채팅_제재_신고가_저장된다() {
 		Meeting meeting = em.merge(meeting(null));
 		Participation hostRow = em.merge(Participation.host(meeting));

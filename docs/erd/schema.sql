@@ -213,26 +213,6 @@ CREATE TABLE participation (
     CONSTRAINT ck_participation_host CHECK (role = 'PARTICIPANT' OR status IN ('APPROVED','CANCELED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 재신청 제한: 방장이 거절한 모임에는 다시 신청할 수 없고(신청 마감 때 자동 거절된 것은 막지 않음, Flyway V17), 같은 모임 취소는 3회까지 (3회 취소 뒤에는 재신청 불가)
--- 애플리케이션도 같은 검사를 해서 사용자에게 알맞은 안내를 보여 준다. 트리거는 마지막 안전장치
-DELIMITER //
-CREATE TRIGGER trg_participation_reapply BEFORE INSERT ON participation
-FOR EACH ROW
-BEGIN
-    IF NEW.role = 'PARTICIPANT' THEN
-        IF EXISTS (SELECT 1 FROM participation
-                   WHERE meeting_id = NEW.meeting_id AND member_id = NEW.member_id
-                     AND status = 'REJECTED' AND auto_rejected = FALSE) THEN
-            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'REAPPLY_REJECTED';
-        END IF;
-        IF (SELECT COUNT(*) FROM participation
-            WHERE meeting_id = NEW.meeting_id AND member_id = NEW.member_id AND status = 'CANCELED') >= 3 THEN
-            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'REAPPLY_CANCEL_LIMIT';
-        END IF;
-    END IF;
-END//
-DELIMITER ;
-
 -- 참가자가 있는 모임의 방장 취소 요청 (과반수 동의, 2시간 무응답 = 동의)
 CREATE TABLE cancel_request (
     id              BIGINT        NOT NULL AUTO_INCREMENT,

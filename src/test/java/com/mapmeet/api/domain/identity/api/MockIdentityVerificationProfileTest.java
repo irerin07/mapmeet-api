@@ -9,10 +9,8 @@ import com.mapmeet.api.domain.identity.application.CiHasher;
 import com.mapmeet.api.domain.identity.application.IdentityVerificationClient;
 import com.mapmeet.api.domain.identity.application.MockIdentityVerificationService;
 import com.mapmeet.api.domain.identity.infra.MockIdentityVerificationClient;
+import com.mapmeet.api.domain.member.application.MemberRegisterService;
 import com.mapmeet.api.domain.member.application.SignupService;
-import com.mapmeet.api.domain.member.repository.MemberAgreementRepository;
-import com.mapmeet.api.domain.member.repository.MemberRepository;
-import com.mapmeet.api.domain.member.repository.RejoinRestrictionRepository;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
@@ -52,9 +50,7 @@ class MockIdentityVerificationProfileTest {
 		this.runner.withUserConfiguration(SignupService.class)
 			.withBean(CiHasher.class, () -> mock(CiHasher.class))
 			.withBean(PasswordEncoder.class, () -> mock(PasswordEncoder.class))
-			.withBean(MemberRepository.class, () -> mock(MemberRepository.class))
-			.withBean(RejoinRestrictionRepository.class, () -> mock(RejoinRestrictionRepository.class))
-			.withBean(MemberAgreementRepository.class, () -> mock(MemberAgreementRepository.class))
+			.withBean(MemberRegisterService.class, () -> mock(MemberRegisterService.class))
 			.withPropertyValues("spring.profiles.active=prod")
 			.run((context) -> assertThat(context).hasFailed()
 				.getFailure()

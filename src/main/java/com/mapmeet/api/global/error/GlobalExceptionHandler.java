@@ -12,6 +12,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.firewall.RequestRejectedException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterErrors;
 import org.springframework.validation.method.ParameterValidationResult;
@@ -147,6 +148,14 @@ public class GlobalExceptionHandler {
 		log.warn("잠금 실패로 되돌린 요청", ex);
 
 		return respond(ErrorResponse.of(ErrorCode.REQUEST_IN_PROGRESS), ErrorCode.REQUEST_IN_PROGRESS);
+	}
+
+	/** DB 연결을 제때 얻지 못해 트랜잭션을 시작하지 못한 요청. 요청이 몰려 연결이 모자라거나 DB에 접속할 수 없을 때다 */
+	@ExceptionHandler(CannotCreateTransactionException.class)
+	ResponseEntity<ErrorResponse> handleConnectionShortage(CannotCreateTransactionException ex) {
+		log.warn("DB 연결을 얻지 못한 요청", ex);
+
+		return respond(ErrorResponse.of(ErrorCode.SERVER_BUSY), ErrorCode.SERVER_BUSY);
 	}
 
 	/** 예상 못 한 오류. 내부 메시지는 로그에만 남기고 응답에는 드러내지 않는다 */
