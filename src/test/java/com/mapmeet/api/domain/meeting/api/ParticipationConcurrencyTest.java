@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -27,6 +28,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** 신청·승인·취소가 같은 순간에 들어와도 정원을 넘지 않고, 승인 인원이 실제 참가자 수와 같으며, 한 회원의 신청은 하나만 남는다 */
 class ParticipationConcurrencyTest extends IntegrationTestSupport {
@@ -35,6 +38,9 @@ class ParticipationConcurrencyTest extends IntegrationTestSupport {
 
 	@Autowired
 	JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	PlatformTransactionManager transactionManager;
 
 	@Test
 	void 바로_입장_모임의_마지막_한_자리에_5명이_동시에_신청하면_1명만_들어간다() throws Exception {
@@ -166,6 +172,32 @@ class ParticipationConcurrencyTest extends IntegrationTestSupport {
 		}
 	}
 
+	/**
+	 * 참가 표에 행을 넣지 못하게 막아 두 신청을 저장 직전에 함께 세웠다가 놓아준다. 한쪽이라도 저장하기 전에 참가 인덱스의 빈 구간을 잠그면 서로
+	 * 기다린다
+	 */
+	@Test
+	void 서로_다른_모임에_서로_다른_회원이_동시에_신청하면_둘_다_된다() {
+		Meeting first = fixtures.meeting(fixtures.member());
+		Meeting second = fixtures.meeting(fixtures.member());
+		Member firstMember = fixtures.member();
+		Member secondMember = fixtures.member();
+
+		List<CompletableFuture<MockHttpServletResponse>> applications = new TransactionTemplate(this.transactionManager)
+			.execute((status) -> {
+				this.jdbcTemplate.queryForList("select id from participation force index (primary) for share");
+				List<CompletableFuture<MockHttpServletResponse>> sent = List
+					.of(sendAsync(applyRequest(first, firstMember)), sendAsync(applyRequest(second, secondMember)));
+				settle();
+
+				return sent;
+			});
+
+		assertThat(applications).extracting((application) -> application.orTimeout(30, TimeUnit.SECONDS).join())
+			.extracting(MockHttpServletResponse::getStatus)
+			.containsExactly(201, 201);
+	}
+
 	/** 정원 2명에 방장만 있는 모임 */
 	private Meeting oneSeatLeft(Member host, JoinType joinType) {
 		return fixtures.meeting(host, (builder) -> builder.joinType(joinType).capacity(2));
@@ -209,6 +241,27 @@ class ParticipationConcurrencyTest extends IntegrationTestSupport {
 		return post("/api/meetings/{meetingId}/participations/{participationId}/approve", meeting.getId(),
 				participation.getId())
 			.with(auth.as(host));
+	}
+
+	private CompletableFuture<MockHttpServletResponse> sendAsync(MockHttpServletRequestBuilder request) {
+		return CompletableFuture.supplyAsync(() -> {
+			try {
+				return this.mockMvc.perform(request).andReturn().getResponse();
+			}
+			catch (Exception ex) {
+				throw new IllegalStateException(ex);
+			}
+		});
+	}
+
+	/** 두 신청이 참가 행을 넣는 곳에서 멈출 때까지 기다린다 */
+	private static void settle() {
+		try {
+			Thread.sleep(1000);
+		}
+		catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
+		}
 	}
 
 	private static String errorCodeOf(MockHttpServletResponse response) {

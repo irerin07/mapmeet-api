@@ -4,8 +4,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 한 회원이 한 모임에 낸 신청들의 상태(자동 거절된 신청은 뺀다). 재신청할 수 있는지 판단한다. DB
- * 트리거(trg_participation_reapply)도 같은 규칙을 지킨다
+ * 한 회원이 한 모임에 낸 신청들의 상태(자동 거절된 신청은 뺀다). 재신청할 수 있는지 판단한다. 재신청 제한은 DB가 막지 않고 여기서만 지킨다
  */
 public record ApplicationHistory(List<ParticipationStatus> statuses) {
 

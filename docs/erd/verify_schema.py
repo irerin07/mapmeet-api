@@ -52,14 +52,12 @@ t('회원5가 모임 2개 더 개설', MT + "(5,2,2,'러닝','설명','2027-01-0
 t('회원3 늦은 취소 3회 (모임 3개)', "SET @m2=(SELECT id FROM meeting WHERE title='러닝'), @m3=(SELECT id FROM meeting WHERE title='러닝2'); " + PA + "(@m2,3,'PARTICIPANT','CANCELED'),(@m3,3,'PARTICIPANT','CANCELED'); UPDATE participation SET status='CANCELED', late_cancel=TRUE WHERE member_id=3; " + PE.replace(' VALUES ',' ') + "SELECT 3,'LATE_CANCEL',id,'2027-01-04' FROM participation WHERE member_id=3")
 t('90일 노쇼 환산 (노쇼 + 늦은취소/3)', "SELECT member_id, SUM(type IN ('NO_SHOW','HOST_NO_SHOW')) + FLOOR(SUM(type='LATE_CANCEL')/3) FROM penalty_event WHERE revoked_at IS NULL AND occurred_at >= '2027-01-10 19:40' - INTERVAL 90 DAY GROUP BY member_id ORDER BY member_id", want='2\t1\n3\t1\n4\t1')
 t('거절 처리', PA + "(1,5,'PARTICIPANT','REQUESTED'); UPDATE participation SET status='REJECTED' WHERE meeting_id=1 AND member_id=5")
-t('거절된 모임 재신청 거부', PA + "(1,5,'PARTICIPANT','REQUESTED')", 'fail')
 M2 = "(SELECT id FROM meeting WHERE title='러닝')"
 CANCEL = "UPDATE participation SET status='CANCELED', late_cancel={late} WHERE member_id=4 AND status='REQUESTED' AND meeting_id=" + M2 + "; "
 t('취소 1회 (늦은 취소)', PA + f"({M2},4,'PARTICIPANT','REQUESTED'); " + CANCEL.format(late='TRUE') + PE + f"(4,'LATE_CANCEL',(SELECT id FROM participation WHERE member_id=4 AND meeting_id={M2} ORDER BY id DESC LIMIT 1),'2027-01-05 06:00')")
 t('재신청 대기 중 또 신청 거부', PA + f"({M2},4,'PARTICIPANT','REQUESTED'); " + PA + f"({M2},4,'PARTICIPANT','REQUESTED')", 'fail')
 t('취소 2회 (늦은 취소, 같은 모임 두 번째도 기록)', CANCEL.format(late='TRUE') + PE + f"(4,'LATE_CANCEL',(SELECT id FROM participation WHERE member_id=4 AND meeting_id={M2} ORDER BY id DESC LIMIT 1),'2027-01-05 06:10'); SELECT COUNT(*) FROM penalty_event WHERE member_id=4 AND type='LATE_CANCEL'", want='2')
 t('취소 3회', PA + f"({M2},4,'PARTICIPANT','REQUESTED'); " + CANCEL.format(late='FALSE'))
-t('3회 취소 뒤 재신청 거부', PA + f"({M2},4,'PARTICIPANT','REQUESTED')", 'fail')
 t('다른 모임 신청은 영향 없음', PA + "((SELECT id FROM meeting WHERE title='러닝2'),4,'PARTICIPANT','REQUESTED')")
 t('신청 이력 조회', f"SELECT GROUP_CONCAT(CONCAT(status, IF(late_cancel,'(늦은)','')) ORDER BY id) FROM participation WHERE meeting_id={M2} AND member_id=4", want='CANCELED(늦은),CANCELED(늦은),CANCELED')
 S = "INSERT INTO sanction (member_id,type,penalty_event_id,starts_at,ends_at) VALUES "

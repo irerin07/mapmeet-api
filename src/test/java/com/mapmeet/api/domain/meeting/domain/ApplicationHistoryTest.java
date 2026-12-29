@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-/** 같은 모임에 다시 신청할 수 있는지. DB 트리거(trg_participation_reapply)가 같은 규칙을 마지막으로 지킨다 */
+/** 같은 모임에 다시 신청할 수 있는지 */
 class ApplicationHistoryTest {
 
 	@Test
