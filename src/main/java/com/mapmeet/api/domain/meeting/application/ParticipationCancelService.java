@@ -63,7 +63,7 @@ public class ParticipationCancelService {
 		Participation participation = getCancelable(memberId, meeting, now);
 
 		if (participation.isPending()) {
-			// 모임을 잠갔으므로 승인될 수는 없다. 0이면 그사이 방장이 거절했다
+			// 모임을 잠갔으므로 승인될 수는 없다. 0이면 그사이 거절됐거나 이 회원의 다른 요청이 먼저 취소했다
 			if (this.participationRepository.cancelPending(participation.getId(), now) == 0) {
 				throw new ApiException(ErrorCode.PARTICIPATION_NOT_FOUND);
 			}
