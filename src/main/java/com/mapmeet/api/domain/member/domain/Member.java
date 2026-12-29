@@ -17,16 +17,12 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * 회원. 탈퇴하면 행은 남기고 개인정보 컬럼을 비운다(withdraw_member 프로시저). 탈퇴 회원이 아니면 비밀번호·실명·성별·생년월일·닉네임이 반드시
  * 있어야 한다(ck_member_profile).
- * <p>
- * 바뀐 컬럼만 저장한다. 비밀번호 재설정은 회원 행을 잠그지 않고 읽으므로, 모든 컬럼을 저장하면 그사이 다른 요청이 쓴 개설 금지를 옛 값으로 덮어쓴다.
  */
 @Entity
-@DynamicUpdate
 @Table(name = "member")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -104,11 +100,6 @@ public class Member extends BaseTimeEntity {
 		this.role = MemberRole.USER;
 		this.verificationLevel = VerificationLevel.PHONE;
 		this.status = MemberStatus.ACTIVE;
-	}
-
-	/** 비밀번호를 바꾼다. 해시는 서비스가 PasswordEncoder로 만들어 넘긴다 */
-	public void changePassword(String passwordHash) {
-		this.passwordHash = passwordHash;
 	}
 
 	/**

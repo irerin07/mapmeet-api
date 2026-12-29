@@ -1,6 +1,7 @@
 package com.mapmeet.api.domain.member.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -8,12 +9,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.Map;
+import java.util.Set;
 
 import com.jayway.jsonpath.JsonPath;
 import com.mapmeet.api.domain.identity.application.CiHasher;
 import com.mapmeet.api.domain.identity.application.MockIdentity;
 import com.mapmeet.api.domain.identity.infra.MockIdentityVerificationClient;
+import com.mapmeet.api.domain.member.application.MemberRegisterService;
+import com.mapmeet.api.domain.member.domain.AgreementType;
+import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.global.common.Gender;
 import com.mapmeet.api.global.security.JwtTokenProvider;
 import com.mapmeet.api.support.IntegrationTestSupport;
@@ -37,6 +43,9 @@ class SignupApiTest extends IntegrationTestSupport {
 
 	@Autowired
 	CiHasher ciHasher;
+
+	@Autowired
+	MemberRegisterService memberRegisterService;
 
 	@Autowired
 	PasswordEncoder passwordEncoder;
@@ -66,6 +75,27 @@ class SignupApiTest extends IntegrationTestSupport {
 		String ci = this.identityVerifications.find(verificationId).orElseThrow().ci();
 		assertThat(member.get("ci_hash")).isEqualTo(this.ciHasher.hash(ci)).isNotEqualTo(ci);
 		assertThat(this.passwordEncoder.matches("password123", (String) member.get("password_hash"))).isTrue();
+	}
+
+	/** 동의 없이 회원만 남으면, 다시 가입하려 해도 이미 가입한 사람으로 막힌다 */
+	@Test
+	void 회원을_저장한_뒤_동의_저장이_실패하면_회원도_남지_않는다() {
+		Member member = Member.builder()
+			.email("andy@test.dev")
+			.passwordHash("hash")
+			.realName("홍길동")
+			.gender(Gender.MALE)
+			.birthDate(ADULT_BIRTH)
+			.ciHash(this.ciHasher.hash("ci"))
+			.nickname("앤디")
+			.build();
+		Set<AgreementType> unsavable = Collections.singleton(null);
+
+		assertThatThrownBy(() -> this.memberRegisterService.register(member, unsavable))
+			.isInstanceOf(NullPointerException.class);
+
+		assertThat(member.getId()).isNotNull();
+		assertThat(memberCount()).isZero();
 	}
 
 	@Test
