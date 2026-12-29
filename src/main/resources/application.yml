@@ -8,6 +8,7 @@ spring:
     password: ${DB_PASSWORD:mapmeet}
     hikari:
       connection-timeout: 5000   # 연결이 모자랄 때 기다리는 한도(ms). 넘으면 503 SERVER_BUSY. 행 잠금 대기 3초(ShortLockWait)보다 길게 둔다
+      validation-timeout: 1000   # 꺼낸 연결이 살아 있는지 확인하는 한도(ms). connection-timeout보다 짧아야(HikariCP README) 끊긴 연결을 버리고 다른 연결을 써 볼 시간이 남는다
   jpa:
     open-in-view: false
     hibernate:
