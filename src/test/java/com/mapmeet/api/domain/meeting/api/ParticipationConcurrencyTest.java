@@ -20,6 +20,7 @@ import com.mapmeet.api.domain.meeting.domain.Participation;
 import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.support.IntegrationTestSupport;
+import com.mapmeet.api.support.LockWaits;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -233,7 +234,7 @@ class ParticipationConcurrencyTest extends IntegrationTestSupport {
 				this.jdbcTemplate.queryForList("select id from participation force index (primary) for share");
 				List<CompletableFuture<MockHttpServletResponse>> sent = List
 					.of(sendAsync(applyRequest(first, firstMember)), sendAsync(applyRequest(second, secondMember)));
-				settle();
+				LockWaits.awaitCount("insert into participation", 2);
 
 				return sent;
 			});
@@ -299,7 +300,7 @@ class ParticipationConcurrencyTest extends IntegrationTestSupport {
 		});
 	}
 
-	/** 두 신청이 참가 행을 넣는 곳에서 멈출 때까지 기다린다 */
+	/** 승인 요청이 신청 행의 잠금 앞에서 멈출 때까지 기다린다 */
 	private static void settle() {
 		try {
 			Thread.sleep(1000);
