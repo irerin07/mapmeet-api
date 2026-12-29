@@ -109,7 +109,7 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 		assertThat(statusOfMeeting()).isEqualTo(MeetingStatus.RECRUITING);
 	}
 
-	/** 마감 1초 전에 보낸 취소가 방장의 다른 요청을 기다리는 사이 마감이 지난다. 이미 거절할 수 없는 신청을 거절하라고 안내하면 안 된다 */
+	/** 마감 1초 전에 보낸 취소가 같은 모임의 다른 요청을 기다리는 사이 마감이 지난다. 이미 거절할 수 없는 신청을 거절하라고 안내하면 안 된다 */
 	@Test
 	void 잠금을_기다리다_신청_마감이_지나면_409_REQUEST_IN_PROGRESS() throws Exception {
 		LocalDateTime deadline = this.meeting.getCancelDeadlineAt();
@@ -117,8 +117,8 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 
 		CompletableFuture<MockHttpServletResponse> response = new TransactionTemplate(this.transactionManager)
 			.execute((status) -> {
-				this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
-						this.host.getId());
+				this.jdbcTemplate.queryForObject("select id from meeting where id = ? for update", Long.class,
+						this.meeting.getId());
 				CompletableFuture<MockHttpServletResponse> sent = CompletableFuture.supplyAsync(this::cancel);
 				settle();
 				clock.set(deadline);
@@ -131,22 +131,17 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 		assertThat(statusOfMeeting()).isEqualTo(MeetingStatus.RECRUITING);
 	}
 
-	/** 회원 → 모임 순서가 뒤집히면 같은 방장의 다른 요청과 서로 기다린다 */
+	/** 최근 취소 횟수를 세려고 회원 행을 잠그지 않는다 */
 	@Test
-	void 방장의_회원_행을_기다리는_동안_모임을_잠그지_않는다() throws Exception {
-		CompletableFuture<MockHttpServletResponse> response = new TransactionTemplate(this.transactionManager)
-			.execute((status) -> {
-				this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
-						this.host.getId());
-				CompletableFuture<MockHttpServletResponse> sent = CompletableFuture.supplyAsync(this::cancel);
-				settle();
-				this.jdbcTemplate.queryForObject("select id from meeting where id = ? for update nowait", Long.class,
-						this.meeting.getId());
+	void 방장의_회원_행을_기다리지_않고_취소한다() {
+		MockHttpServletResponse response = new TransactionTemplate(this.transactionManager).execute((status) -> {
+			this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
+					this.host.getId());
 
-				return sent;
-			});
+			return CompletableFuture.supplyAsync(this::cancel).orTimeout(30, TimeUnit.SECONDS).join();
+		});
 
-		assertThat(response.get(60, TimeUnit.SECONDS).getStatus()).isEqualTo(204);
+		assertThat(response.getStatus()).isEqualTo(204);
 	}
 
 	/** 요청이 잠금 앞에서 멈출 때까지 기다린다. 잠금 대기 한도(3초)보다 짧아야 한다 */
