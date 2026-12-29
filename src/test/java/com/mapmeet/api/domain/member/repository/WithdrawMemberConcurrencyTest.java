@@ -1,6 +1,7 @@
 package com.mapmeet.api.domain.member.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDateTime;
@@ -45,6 +46,33 @@ class WithdrawMemberConcurrencyTest extends IntegrationTestSupport {
 		assertThatThrownBy(() -> withdrawal.orTimeout(30, TimeUnit.SECONDS).join())
 			.hasStackTraceContaining("WITHDRAW_ACTIVE_MEETING");
 		assertThat(fixtures.find(Member.class, member.getId()).isWithdrawn()).isFalse();
+	}
+
+	/** 확인하면서 읽은 모임까지 잠그면 모임을 잠근 뒤 회원 행을 기다리는 신청·참가 취소와 서로 기다린다 */
+	@Test
+	void 탈퇴는_진행_중_참가를_확인하면서_참가했던_모임을_잠그지_않는다() {
+		Member member = fixtures.member();
+		Meeting meeting = fixtures.meeting(fixtures.member());
+		fixtures.approved(meeting, member);
+		this.jdbcTemplate.update("update meeting set status = 'ENDED', ended_at = meet_at where id = ?",
+				meeting.getId());
+
+		new TransactionTemplate(this.transactionManager).executeWithoutResult((status) -> {
+			this.jdbcTemplate.update("call withdraw_member(?, ?)", member.getId(), LocalDateTime.now(clock));
+
+			assertThatCode(() -> lockInOtherTransaction(meeting)).doesNotThrowAnyException();
+		});
+
+		assertThat(fixtures.find(Member.class, member.getId()).isWithdrawn()).isTrue();
+	}
+
+	/** 다른 연결에서 기다리지 않고 잠가 본다. 이미 잠겨 있으면 바로 실패한다 */
+	private void lockInOtherTransaction(Meeting meeting) {
+		CompletableFuture
+			.runAsync(() -> this.jdbcTemplate.queryForObject("select id from meeting where id = ? for update nowait",
+					Long.class, meeting.getId()))
+			.orTimeout(30, TimeUnit.SECONDS)
+			.join();
 	}
 
 	private void withdraw(Member member) {

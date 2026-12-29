@@ -365,16 +365,19 @@ BEGIN
     DECLARE v_sanctioned BOOLEAN DEFAULT FALSE;
     DECLARE v_ci CHAR(64);
     DECLARE v_create_restricted_until DATETIME;
+    DECLARE v_count INT;
     -- 진행 중 참가를 확인하기 전에 잠근다. 신청도 회원 행부터 잠그므로 앞선 신청이 끝난 뒤의 상태를 본다
     SELECT ci_hash, status = 'BANNED', create_restricted_until INTO v_ci, v_banned, v_create_restricted_until
       FROM member WHERE id = p_member_id FOR UPDATE;
-    IF EXISTS (SELECT 1 FROM participation p JOIN meeting m ON m.id = p.meeting_id
-               WHERE p.member_id = p_member_id AND p.status IN ('REQUESTED','APPROVED')
-                 AND m.status IN ('RECRUITING','FULL')) THEN
+    -- IF EXISTS와 SET x = EXISTS는 읽은 행을 잠그므로 쓰지 않는다. SELECT ... INTO는 잠그지 않는다
+    SELECT COUNT(*) INTO v_count FROM participation p JOIN meeting m ON m.id = p.meeting_id
+     WHERE p.member_id = p_member_id AND p.status IN ('REQUESTED','APPROVED')
+       AND m.status IN ('RECRUITING','FULL');
+    IF v_count > 0 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'WITHDRAW_ACTIVE_MEETING';
     END IF;
-    SET v_sanctioned = EXISTS (SELECT 1 FROM sanction WHERE member_id = p_member_id
-                               AND type IN ('RESTRICT_7D','RESTRICT_30D') AND revoked_at IS NULL);
+    SELECT COUNT(*) > 0 INTO v_sanctioned FROM sanction
+     WHERE member_id = p_member_id AND type IN ('RESTRICT_7D','RESTRICT_30D') AND revoked_at IS NULL;
     IF v_ci IS NOT NULL AND (v_banned OR v_sanctioned) THEN
         INSERT INTO rejoin_restriction (ci_hash, reason, expires_at)
         VALUES (v_ci, IF(v_banned,'BANNED','SANCTIONED'), p_now + INTERVAL IF(v_banned,5,1) YEAR)
