@@ -10,7 +10,10 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Component;
 
-/** 다른 도메인이 회원을 잠그지 않고 확인하는 입구. 부르는 쪽 트랜잭션에 참여한다. 확인한 값으로 저장할 때는 {@link MemberLock}을 쓴다 */
+/**
+ * 다른 도메인이 회원을 잠그지 않고 확인하는 입구. 부르는 쪽 트랜잭션에 참여한다. 저장할 때까지 회원이 그대로여야 하면 {@link MemberLock}을
+ * 쓴다
+ */
 @Component
 @RequiredArgsConstructor
 public class MemberReader {
