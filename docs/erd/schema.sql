@@ -160,7 +160,11 @@ CREATE TABLE meeting (
                         COMMENT 'NO_PARTICIPANTS = 참가자 없이 방장 취소, AGREED = 과반수 동의 취소, ADMIN = 운영자 취소',
     created_at          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    active_meet_at      DATETIME GENERATED ALWAYS AS (IF(status IN ('RECRUITING','FULL'), meet_at, NULL)) STORED
+                        COMMENT '진행 중일 때만 집합 시간. 방장의 같은 시각 모임을 막는다',
     PRIMARY KEY (id),
+    -- 상태에 따라 값이 바뀌는 칸을 앞에 둔다. host_id가 앞이면 외래 키가 이 인덱스를 써서 방장의 회원 행을 잠근다 (Flyway V22)
+    UNIQUE KEY uk_meeting_active_meet_at (active_meet_at, host_id),
     KEY idx_meeting_host_status (host_id, status),
     KEY idx_meeting_place_status (place_id, status, meet_at),
     KEY idx_meeting_status_meet (status, meet_at),

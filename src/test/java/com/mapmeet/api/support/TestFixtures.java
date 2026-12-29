@@ -131,7 +131,8 @@ public class TestFixtures {
 	// ---- 모임 · 참가 ----
 
 	/**
-	 * 모집 중인 승인제 모임과 방장 참가 행. 기본 시각: 시계 기준 이틀 뒤 19:00 집합, 2시간 전 취소 마감, 체크인 -20분 ~ +40분.
+	 * 모집 중인 승인제 모임과 방장 참가 행. 기본 시각: 시계 기준 이틀 뒤 19:00 집합, 2시간 전 취소 마감, 체크인 -20분 ~ +40분. 같은
+	 * 방장의 진행 중 모임이 그 시각에 있으면 10분씩 미룬다 (uk_meeting_active_meet_at).
 	 */
 	public Meeting meeting(Member host) {
 		return meeting(host, (builder) -> {
@@ -139,7 +140,7 @@ public class TestFixtures {
 	}
 
 	public Meeting meeting(Member host, Consumer<Meeting.MeetingBuilder> custom) {
-		LocalDateTime meetAt = LocalDate.now(this.clock).plusDays(2).atTime(19, 0);
+		LocalDateTime meetAt = freeMeetAt(host);
 		Meeting.MeetingBuilder builder = Meeting.builder()
 			.host(host)
 			.place(place())
@@ -159,6 +160,26 @@ public class TestFixtures {
 			this.em.persist(Participation.host(meeting));
 			return meeting;
 		});
+	}
+
+	private LocalDateTime freeMeetAt(Member host) {
+		LocalDateTime meetAt = LocalDate.now(this.clock).plusDays(2).atTime(19, 0);
+		while (hasActiveMeetingAt(host, meetAt)) {
+			meetAt = meetAt.plusMinutes(10);
+		}
+
+		return meetAt;
+	}
+
+	private boolean hasActiveMeetingAt(Member host, LocalDateTime meetAt) {
+		return this.em.createQuery("""
+				select count(m) > 0 from Meeting m
+				where m.host.id = :hostId and m.meetAt = :meetAt
+				  and m.status in (MeetingStatus.RECRUITING, MeetingStatus.FULL)
+				""", Boolean.class)
+			.setParameter("hostId", host.getId())
+			.setParameter("meetAt", meetAt)
+			.getSingleResult();
 	}
 
 	/** 참가 신청만 한 상태 (승인제 모임이면 REQUESTED) */
