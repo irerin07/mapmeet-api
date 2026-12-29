@@ -172,10 +172,6 @@ class ParticipationConcurrencyTest extends IntegrationTestSupport {
 		}
 	}
 
-	/**
-	 * 참가 표에 행을 넣지 못하게 막아 두 신청을 저장 직전에 함께 세웠다가 놓아준다. 한쪽이라도 저장하기 전에 참가 인덱스의 빈 구간을 잠그면 서로
-	 * 기다린다
-	 */
 	/** 취소한 신청이 있으면 DB가 중복을 확인하며 그 자리를 잠근다. 연타한 요청끼리 서로 기다리면 안 된다 */
 	@Test
 	void 취소한_모임에_다시_신청을_연타하면_하나만_되고_나머지는_이미_신청한_것으로_답한다() throws Exception {
@@ -221,6 +217,10 @@ class ParticipationConcurrencyTest extends IntegrationTestSupport {
 		assertThat(fixtures.find(Meeting.class, meeting.getId()).getApprovedCount()).isEqualTo(1);
 	}
 
+	/**
+	 * 참가 표에 행을 넣지 못하게 막아 두 신청을 저장 직전에 함께 세웠다가 놓아준다. 한쪽이라도 저장하기 전에 참가 인덱스의 빈 구간을 잠그면 서로
+	 * 기다린다
+	 */
 	@Test
 	void 서로_다른_모임에_서로_다른_회원이_동시에_신청하면_둘_다_된다() {
 		Meeting first = fixtures.meeting(fixtures.member());

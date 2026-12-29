@@ -370,7 +370,7 @@ BEGIN
     DECLARE v_ci CHAR(64);
     DECLARE v_create_restricted_until DATETIME;
     DECLARE v_count INT;
-    -- 진행 중 참가를 확인하기 전에 잠근다. 신청도 회원 행부터 잠그므로 앞선 신청이 끝난 뒤의 상태를 본다
+    -- 진행 중 참가를 확인하기 전에 잠근다. 신청도 참가 행을 넣기 전에 회원 행을 잠그므로 앞선 신청이 끝난 뒤의 상태를 본다
     SELECT ci_hash, status = 'BANNED', create_restricted_until INTO v_ci, v_banned, v_create_restricted_until
       FROM member WHERE id = p_member_id FOR UPDATE;
     -- IF EXISTS와 SET x = EXISTS는 읽은 행을 잠그므로 쓰지 않는다. SELECT ... INTO는 잠그지 않는다

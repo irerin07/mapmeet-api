@@ -135,7 +135,7 @@
 - 옮긴다면: `WithdrawMemberProcedureTest`·`WithdrawMemberConcurrencyTest`의 기대 결과를 그대로 지킨다. 회원 행을 먼저 잠그는 순서(V18)도 지킨다. 파기는 Java 테스트가 이름만 확인하므로 `docs/erd/verify_schema.py`의 파기 검사 3개를 먼저 테스트로 옮긴다. 다른 테스트들이 탈퇴 회원을 만들 때 `call withdraw_member`를 쓰는 곳도 바꾼다
 
 ### 잠금 대기 한도가 일부에만 있음 (로드맵 41번 다음 PR)
-- 지금: 3초 한도는 `ShortLockWait`로 감싼 조회와 UPDATE에만 있다. 참가·모임·토큰을 넣을 때의 외래 키와 중복 확인은 MySQL 기본값인 50초까지 기다릴 수 있고, 그동안 DB 연결을 쥔다 (코드로 본 추론, 측정 안 함)
+- 지금: 3초 한도는 `ShortLockWait`로 감싼 조회와 UPDATE에만 있다. 참가·모임·토큰을 넣을 때와 늦은 취소의 위반 기록을 넣을 때의 외래 키와 중복 확인은 MySQL 기본값인 50초까지 기다릴 수 있고, 그동안 DB 연결을 쥔다 (코드로 본 추론, 측정 안 함)
 - 할 일: 앱의 DB 연결 전체에 3초를 기본으로 걸고 `ShortLockWait`를 없앤다. Flyway는 예외로 둔다. 기본 한도로 되돌아가는지 보는 `MemberLockRepositoryTest`의 2개를 바꿔야 해서 사용자 승인이 필요하다
 
 ### 로그아웃이 비밀번호 재설정과 겹치면 교착이 남 (탈퇴 기능 때, 로드맵 16번)
@@ -178,7 +178,7 @@
 - 할 일: 검토 건을 무엇으로 남길지(`report`의 새 유형 등) 정하고, 단계 계산과 함께 테스트한다
 
 ### 동의 취소 3회의 7일 개설 제한 걸기 (과반수 동의 취소 때)
-- 24시간 개설 금지처럼 `Member.restrictCreateUntil(until)`(더 늦은 값 유지)로 종료 시각을 쓴다
+- 24시간 개설 금지처럼 `MemberCreateRestrictor.restrictUntil(memberId, until, now)`(더 늦은 값 유지)로 종료 시각을 쓴다
 
 ### 마케팅 수신 동의 철회 API (알림 기능 때)
 - 선택 동의(`MARKETING`)는 나중에 끌 수 있어야 한다. `member_agreement`에 철회를 어떻게 남길지(행 삭제 또는 철회 시각 컬럼)도 정한다
