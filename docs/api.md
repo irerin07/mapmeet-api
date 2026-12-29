@@ -82,6 +82,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | 409 | `REQUEST_IN_PROGRESS` | 동시에 들어온 다른 요청에 밀려 처리하지 못함. 저장된 것이 없으니 잠시 뒤 그대로 다시 보낸다 |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | JSON이 아닌 본문 |
 | 500 | `INTERNAL_ERROR` | 서버 오류. 잠시 후 다시 시도 |
+| 503 | `SERVER_BUSY` | 요청이 몰리거나 서버에 문제가 있어 5초 안에 처리를 시작하지 못함. `message`를 보여 주고, 잠시 뒤 그대로 다시 보낸다 (모임 개설은 같은 `Idempotency-Key`로) |
 
 API별 오류는 아래 각 절에 있다.
 
