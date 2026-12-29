@@ -4,7 +4,7 @@
 
 - [x] C1. [시나리오] 서로 다른 모임 동시 신청 테스트는 두 신청이 모두 저장 앞에서 잠금을 기다리는 것을 확인한 뒤 놓아준다
 - [x] C2. [DB] 자동 거절된 뒤 방장이 거절한 회원의 이력에는 방장의 거절이 남는다
-- [ ] C3. [DB] 진행 중 신청은 회원·모임당 하나만 저장된다 (`uk_participation_active`)
+- [x] C3. [DB] 진행 중 신청은 회원·모임당 하나만 저장된다 (`uk_participation_active`)
 - [ ] C4. [구조] 참가 신청을 만드는 코드는 `ParticipationApplyService`뿐이다
 - [ ] C5. ERD의 "애플리케이션이 지켜야 하는 것"에 재신청 제한을 넣고, `EntityMappingTest`의 안 쓰는 import를 지운다
 
