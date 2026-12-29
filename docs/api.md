@@ -457,7 +457,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 400 | `MEET_AT_TOO_FAR` | 바꾼 집합 날짜가 오늘에서 2개월 뒤 날짜를 넘음 | 날짜 선택을 2개월 뒤까지로 막는다 |
 | 400 | `HOST_NOT_ELIGIBLE` | 방장 본인이 성별·연령대 조건에 맞지 않음 (나이는 모임 날짜 기준 만 나이) | 방장 성별·나이에 맞는 조건만 고를 수 있게 한다 |
 | 409 | `HOST_SCHEDULE_CONFLICT` | 바꾼 집합 시각에 방장의 다른 모집중·마감 모임이 있음 | 집합 시각을 바꾸게 한다 |
-| 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음. 또는 일시를 바꾸는데 신청 마감이 지난 신청을 아직 거절하지 못함 | 잠시 뒤 다시 보낸다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음. 또는 일시를 바꾸는데 신청 마감이 지난 신청을 아직 거절하지 못함 | 잠시 뒤 다시 보낸다 |
 
 ### `POST /api/meetings/{meetingId}/end`
 
@@ -474,7 +474,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
 | 409 | `MEETING_NOT_ACTIVE` | 이미 종료·취소된 모임 (자동 종료 포함) | 모임 상세를 다시 불러온다 |
 | 409 | `MEETING_END_TOO_EARLY` | 체크인 마감 시각 전 | 종료 버튼을 `checkinEndAt`부터 보여 준다 |
-| 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
 ### `POST /api/meetings/{meetingId}/cancel`
 
@@ -546,7 +546,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 409 | `MEETING_NOT_ACTIVE` | 종료·취소된 모임 | 모임 상세를 다시 불러온다 |
 | 409 | `APPLICATION_CLOSED` | 승인받지 못한 채 신청 마감 시각이 지남 (자동으로 거절된다) | 취소 버튼을 숨기고 '승인되지 않음'으로 보여 준다. 내 모임에서도 빠졌으니 목록을 다시 불러온다 |
 | 409 | `PARTICIPATION_CANCEL_CLOSED` | 집합 10분 전이 지남. 이때부터 오지 않으면 노쇼가 된다 | `message`를 보여 주고 취소 버튼을 숨긴다 |
-| 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
 ### `GET /api/meetings/{meetingId}/applicants`
 
@@ -606,7 +606,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 409 | `APPLICANT_NOT_AVAILABLE` | 지금은 승인할 수 없는 신청자. 이유는 알려 주지 않는다 | `message`를 보여 준다. 나중에 승인할 수 있게 될 수 있고, 거절은 지금도 할 수 있다 |
 | 409 | `APPLICANT_NOT_ELIGIBLE` | 신청한 뒤 바뀐 성별·연령대 조건에 신청자가 맞지 않음 | `message`를 보여 준다. 거절은 할 수 있다 |
 | 409 | `MEETING_FULL` | 정원이 참 | `message`를 보여 준다. 정원을 늘리면 승인할 수 있다 |
-| 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
 ### `POST /api/meetings/{meetingId}/participations/{participationId}/reject`
 
@@ -623,7 +623,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 409 | `PARTICIPATION_NOT_PENDING` | 이미 승인·거절했거나 신청자가 취소함 | 신청자 목록을 다시 불러온다 |
 | 409 | `MEETING_NOT_ACTIVE` | 종료·취소된 모임 | 모임 상세를 다시 불러온다 |
 | 409 | `APPLICATION_CLOSED` | 신청 마감 시각이 지남 (남은 신청은 자동으로 거절된다) | 승인·거절 버튼을 숨긴다 |
-| 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 신청의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
 ### `GET /api/me/meetings`
 

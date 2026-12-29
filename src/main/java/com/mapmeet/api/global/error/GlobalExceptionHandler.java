@@ -140,8 +140,9 @@ public class GlobalExceptionHandler {
 	}
 
 	/**
-	 * 다른 요청과 잠금이 얽혀 DB가 되돌린 요청 (교착, 대기 시간 초과). 저장된 것이 없으므로 그대로 다시 보내면 된다. 예상한 3초 대기는
-	 * MemberLock·MeetingLock이 먼저 바꾸므로, 여기까지 온 것은 잠금 순서를 살펴볼 일이라 로그에 남긴다
+	 * 다른 요청과 잠금이 얽혀 DB가 되돌린 요청 (교착, 대기 시간 초과). 저장된 것이 없으므로 그대로 다시 보내면 된다.
+	 * MemberLock·MeetingLock의 3초 대기는 거기서 먼저 바꾼다. 여기에는 조건부 UPDATE의 대기 초과와 교착이 온다. 교착이면 잠금
+	 * 순서를 살펴봐야 하므로 로그에 남긴다
 	 */
 	@ExceptionHandler(PessimisticLockingFailureException.class)
 	ResponseEntity<ErrorResponse> handleLockFailure(PessimisticLockingFailureException ex) {

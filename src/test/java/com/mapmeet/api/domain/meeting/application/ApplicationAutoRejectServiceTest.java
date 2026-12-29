@@ -35,9 +35,9 @@ import org.springframework.dao.CannotAcquireLockException;
 @ExtendWith(OutputCaptureExtension.class)
 class ApplicationAutoRejectServiceTest {
 
-	private static final OverdueApplication FAILING = new OverdueApplication(11, 1, 5);
+	private static final OverdueApplication FAILING = new OverdueApplication(11, 5);
 
-	private static final OverdueApplication NEXT = new OverdueApplication(12, 2, 5);
+	private static final OverdueApplication NEXT = new OverdueApplication(12, 5);
 
 	private final OverdueApplicationRejectService rejectService = mock(OverdueApplicationRejectService.class);
 

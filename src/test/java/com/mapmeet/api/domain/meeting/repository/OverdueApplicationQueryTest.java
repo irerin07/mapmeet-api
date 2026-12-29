@@ -32,8 +32,8 @@ class OverdueApplicationQueryTest extends RepositoryTestSupport {
 		flushAndClear();
 
 		assertThat(this.participationRepository.findOverdueApplications(now)).containsExactly(
-				new OverdueApplication(first.getId(), applicant.getId(), closedNow.getId()),
-				new OverdueApplication(second.getId(), applicant.getId(), closedLongAgo.getId()));
+				new OverdueApplication(first.getId(), closedNow.getId()),
+				new OverdueApplication(second.getId(), closedLongAgo.getId()));
 	}
 
 	@Test

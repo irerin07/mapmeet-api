@@ -48,10 +48,11 @@ public class ParticipationApplyService {
 		LocalDateTime now = LocalDateTime.now(this.clock);
 		boolean takesSeat = Boolean.TRUE
 			.equals(this.transactionOperations.execute((status) -> checkBeforeSaving(memberId, meetingId, now)));
+		boolean reapplies = this.participationRepository.existsByMeetingIdAndMemberId(meetingId, memberId);
 
-		return save(memberId, meetingId, takesSeat, now)
+		return save(memberId, meetingId, takesSeat, reapplies, now)
 			// 기다리는 사이 바로 입장으로 바뀌었다. 자리를 차지할 수 있게 다시 잠근다
-			.or(() -> save(memberId, meetingId, true, now))
+			.or(() -> save(memberId, meetingId, true, reapplies, now))
 			.orElseThrow(() -> new IllegalStateException("자리를 차지할 수 있게 잠갔는데 신청을 저장하지 못했다"));
 	}
 
@@ -74,22 +75,28 @@ public class ParticipationApplyService {
 	}
 
 	/** 저장한 신청. 자리를 차지해야 하는데 그럴 수 있게 잠그지 않았으면 비어 있다 */
-	private Optional<Participation> save(long memberId, long meetingId, boolean takesSeat, LocalDateTime now) {
-		return Optional.ofNullable(
-				this.transactionOperations.execute((status) -> saveLocked(memberId, meetingId, takesSeat, now)));
+	private Optional<Participation> save(long memberId, long meetingId, boolean takesSeat, boolean reapplies,
+			LocalDateTime now) {
+		return Optional.ofNullable(this.transactionOperations
+			.execute((status) -> saveLocked(memberId, meetingId, takesSeat, reapplies, now)));
 	}
 
 	/**
 	 * 모임 → 회원 순으로 잠근다. 승인제 신청은 모임을 바꾸지 않으므로 신청자끼리 기다리지 않는 공유 잠금이면 된다. 바로 입장은 자리를 차지하므로
 	 * 처음부터 혼자 잠근다 (공유 잠금을 쥔 둘이 함께 자리를 차지하려 하면 서로 기다린다).
 	 * <p>
+	 * 전에 신청한 적이 있는 모임이면 회원을 혼자 잠가 같은 회원의 연타를 한 줄로 세운다. 끝난 신청이 중복 방지 인덱스에 지운 표시로 남아 있으면
+	 * DB가 중복을 확인하며 그 자리를 공유 잠금으로 잡아, 연타한 요청끼리 서로 기다리다 교착이 난다
+	 * ({@code ParticipationConcurrencyTest}로 재현). 첫 신청은 남은 자리가 없어 해당하지 않는다.
+	 * <p>
 	 * 신청을 먼저 넣고 이력을 확인한다. 진행 중 신청은 하나뿐이라는 DB 제약이 같은 회원의 다른 신청을 막으므로, 넣은 뒤에 보이는 이력은 더 바뀌지
 	 * 않는다. 먼저 확인하면 그사이 다른 신청이 거절돼도 모르고 넣는다. 안 되는 신청이면 넣은 것도 함께 되돌린다
 	 */
-	private Participation saveLocked(long memberId, long meetingId, boolean takesSeat, LocalDateTime now) {
+	private Participation saveLocked(long memberId, long meetingId, boolean takesSeat, boolean reapplies,
+			LocalDateTime now) {
 		// 넣기 전에는 일반 조회를 하지 않는다. 그 시점의 옛 이력을 계속 보게 된다
 		Meeting meeting = takesSeat ? this.meetingLock.lock(meetingId) : this.meetingLock.lockShared(meetingId);
-		Member member = this.memberLock.lockActiveShared(memberId);
+		Member member = reapplies ? this.memberLock.lockActive(memberId) : this.memberLock.lockActiveShared(memberId);
 		Participation participation = Participation.request(meeting, member);
 
 		if (!participation.isPending() && !takesSeat) {

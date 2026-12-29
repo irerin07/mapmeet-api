@@ -18,6 +18,9 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
 	/** 다른 모임의 신청 ID를 이 모임 주소로 보내면 없는 신청으로 본다 */
 	Optional<Participation> findByIdAndMeetingId(long id, long meetingId);
 
+	/** 이 모임에 신청한 적이 있는지. 거절·취소·자동 거절된 신청도 센다 */
+	boolean existsByMeetingIdAndMemberId(long meetingId, long memberId);
+
 	/** 한 회원이 한 모임에 낸 신청 중 승인을 기다리거나 승인된 것. 많아야 1개다 (uk_participation_active) */
 	@Query("""
 			select p from Participation p
@@ -46,7 +49,7 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
 
 	/** 신청 마감 시각이 됐는데 아직 승인 대기인 신청. 먼저 신청한 순. 종료된 모임에 남은 신청도 찾는다 */
 	@Query("""
-			select new com.mapmeet.api.domain.meeting.domain.OverdueApplication(p.id, p.member.id, m.id)
+			select new com.mapmeet.api.domain.meeting.domain.OverdueApplication(p.id, m.id)
 			from Participation p
 			join p.meeting m
 			where p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED
@@ -57,7 +60,7 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
 
 	/** {@link #findOverdueApplications}와 같은 신청을 한 모임에서만 찾는다 */
 	@Query("""
-			select new com.mapmeet.api.domain.meeting.domain.OverdueApplication(p.id, p.member.id, m.id)
+			select new com.mapmeet.api.domain.meeting.domain.OverdueApplication(p.id, m.id)
 			from Participation p
 			join p.meeting m
 			where p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED

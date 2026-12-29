@@ -56,7 +56,7 @@ class OverdueApplicationRejectServiceTest extends IntegrationTestSupport {
 		LocalDateTime foundAt = meeting.getCancelDeadlineAt();
 		this.jdbcTemplate.update("update meeting set cancel_deadline_at = meet_at where id = ?", meeting.getId());
 
-		this.service.reject(new OverdueApplication(participation.getId(), applicant.getId(), meeting.getId()), foundAt);
+		this.service.reject(new OverdueApplication(participation.getId(), meeting.getId()), foundAt);
 
 		assertThat(statusOf(participation)).isEqualTo(ParticipationStatus.REQUESTED);
 	}
@@ -67,7 +67,7 @@ class OverdueApplicationRejectServiceTest extends IntegrationTestSupport {
 		Meeting meeting = fixtures.meeting(fixtures.member());
 		Participation participation = fixtures.approved(meeting, applicant);
 
-		this.service.reject(new OverdueApplication(participation.getId(), applicant.getId(), meeting.getId()),
+		this.service.reject(new OverdueApplication(participation.getId(), meeting.getId()),
 				meeting.getCancelDeadlineAt());
 
 		assertThat(statusOf(participation)).isEqualTo(ParticipationStatus.APPROVED);
@@ -108,7 +108,7 @@ class OverdueApplicationRejectServiceTest extends IntegrationTestSupport {
 	}
 
 	private void reject(Participation participation, Member applicant, Meeting meeting) {
-		this.service.reject(new OverdueApplication(participation.getId(), applicant.getId(), meeting.getId()),
+		this.service.reject(new OverdueApplication(participation.getId(), meeting.getId()),
 				meeting.getCancelDeadlineAt());
 	}
 
