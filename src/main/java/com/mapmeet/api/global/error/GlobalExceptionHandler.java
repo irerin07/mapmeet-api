@@ -1,6 +1,8 @@
 package com.mapmeet.api.global.error;
 
+import java.sql.SQLTransientConnectionException;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 import lombok.extern.slf4j.Slf4j;
@@ -159,9 +161,20 @@ public class GlobalExceptionHandler {
 	 */
 	@ExceptionHandler({ CannotCreateTransactionException.class, DataAccessResourceFailureException.class })
 	ResponseEntity<ErrorResponse> handleConnectionShortage(RuntimeException ex) {
+		// 쿼리 도중 끊긴 연결도 같은 예외로 온다. 이미 저장됐을 수 있어 그대로 다시 보내라고 하지 않는다
+		if (ex instanceof DataAccessResourceFailureException && !isConnectionWaitTimeout(ex)) {
+			return handleUnexpected(ex);
+		}
+
 		log.warn("DB 연결을 얻지 못한 요청", ex);
 
 		return respond(ErrorResponse.of(ErrorCode.SERVER_BUSY), ErrorCode.SERVER_BUSY);
+	}
+
+	/** HikariCP는 기다리는 한도를 넘기면 SQLTransientConnectionException을 던진다 */
+	private static boolean isConnectionWaitTimeout(Throwable ex) {
+		return Stream.iterate(ex, Objects::nonNull, Throwable::getCause)
+			.anyMatch(SQLTransientConnectionException.class::isInstance);
 	}
 
 	/** 예상 못 한 오류. 내부 메시지는 로그에만 남기고 응답에는 드러내지 않는다 */
