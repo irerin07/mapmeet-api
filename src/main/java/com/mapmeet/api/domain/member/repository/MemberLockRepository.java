@@ -17,6 +17,12 @@ public interface MemberLockRepository {
 	Optional<Member> findByIdForUpdate(Long id);
 
 	/**
+	 * 다른 요청이 회원을 바꾸지 못하게만 잠그고 읽는다 (SELECT ... FOR SHARE). 이렇게 읽는 요청끼리는 기다리지 않는다. 잠금 대기는
+	 * {@code findByIdForUpdate}와 같다
+	 */
+	Optional<Member> findByIdForShare(Long id);
+
+	/**
 	 * 이미 읽은 회원의 행을 잠그고, 다른 요청이 그사이 커밋한 최신 값으로 다시 채운다. 잠금 대기는 {@code findByIdForUpdate}와
 	 * 같다.
 	 */

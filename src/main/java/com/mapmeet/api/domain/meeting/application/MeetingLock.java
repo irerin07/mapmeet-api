@@ -1,5 +1,8 @@
 package com.mapmeet.api.domain.meeting.application;
 
+import java.util.Optional;
+import java.util.function.Supplier;
+
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
 import com.mapmeet.api.global.error.ApiException;
@@ -25,9 +28,20 @@ class MeetingLock {
 	 * {@code REQUEST_IN_PROGRESS}
 	 */
 	Meeting lock(long meetingId) {
+		return find(() -> this.meetingRepository.findByIdForUpdate(meetingId));
+	}
+
+	/**
+	 * 모임을 바꾸지는 않지만 저장할 때까지 그대로여야 할 때 쓴다. 이렇게 잠근 요청끼리는 기다리지 않고, 모임을 바꾸는 요청과만 서로 기다린다. 이
+	 * 잠금을 쥔 채 모임을 바꾸면 안 된다. 둘이 함께 바꾸려 하면 교착이 난다
+	 */
+	Meeting lockShared(long meetingId) {
+		return find(() -> this.meetingRepository.findByIdForShare(meetingId));
+	}
+
+	private static Meeting find(Supplier<Optional<Meeting>> lockingRead) {
 		try {
-			return this.meetingRepository.findByIdForUpdate(meetingId)
-				.orElseThrow(() -> new ApiException(ErrorCode.MEETING_NOT_FOUND));
+			return lockingRead.get().orElseThrow(() -> new ApiException(ErrorCode.MEETING_NOT_FOUND));
 		}
 		catch (PessimisticLockingFailureException ex) {
 			throw new ApiException(ErrorCode.REQUEST_IN_PROGRESS);

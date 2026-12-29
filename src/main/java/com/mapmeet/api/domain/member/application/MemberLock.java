@@ -1,5 +1,8 @@
 package com.mapmeet.api.domain.member.application;
 
+import java.util.Optional;
+import java.util.function.Supplier;
+
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.member.repository.MemberRepository;
 import com.mapmeet.api.global.error.ApiException;
@@ -27,8 +30,21 @@ public class MemberLock {
 	 * 된다)
 	 */
 	public Member lockActive(long memberId) {
+		return findActive(() -> this.memberRepository.findByIdForUpdate(memberId));
+	}
+
+	/**
+	 * 이 회원의 기록을 저장하는 동안 탈퇴·정지되지 않게만 한다. 이렇게 잠근 요청끼리는 기다리지 않는다. 회원을 가리키는 행을 넣으면 DB가 외래 키를
+	 * 확인하며 어차피 거는 잠금이라, 넣기 직전에 걸면 더 기다리게 하지 않는다. 이 잠금을 쥔 채 회원을 바꾸면 안 된다. 둘이 함께 바꾸려 하면 교착이
+	 * 난다. 오류는 {@code lockActive}와 같다
+	 */
+	public Member lockActiveShared(long memberId) {
+		return findActive(() -> this.memberRepository.findByIdForShare(memberId));
+	}
+
+	private static Member findActive(Supplier<Optional<Member>> lockingRead) {
 		try {
-			return this.memberRepository.findByIdForUpdate(memberId)
+			return lockingRead.get()
 				.filter((member) -> !member.isWithdrawn())
 				.orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
 		}
