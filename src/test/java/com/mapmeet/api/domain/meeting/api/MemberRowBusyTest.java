@@ -2,6 +2,7 @@ package com.mapmeet.api.domain.meeting.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -13,6 +14,7 @@ import com.mapmeet.api.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -74,6 +76,22 @@ class MemberRowBusyTest extends IntegrationTestSupport {
 		clock.set(meeting.getCheckinEndAt());
 
 		assertSucceedsWhileBusy(host, post("/api/meetings/{meetingId}/end", meeting.getId()));
+	}
+
+	@Test
+	void 수정은_방장의_회원_행을_기다리지_않는다() {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+
+		assertSucceedsWhileBusy(host,
+				put("/api/meetings/{meetingId}", meeting.getId()).contentType(MediaType.APPLICATION_JSON)
+					.content(
+							"""
+									{"placeId": %d, "categoryId": %d, "title": "점심 모임", "description": "테스트 모임 설명",
+									 "meetAt": "%s", "capacity": 4, "joinType": "APPROVAL", "genderCondition": "ANY",
+									 "ageBands": [], "deadlineHoursBefore": 2, "checkinStartMinutesBefore": 20, "checkinEndMinutesAfter": 40}"""
+								.formatted(meeting.getPlace().getId(), meeting.getCategory().getId(),
+										meeting.getMeetAt().plusDays(1))));
 	}
 
 	private void assertSucceedsWhileBusy(Member member, MockHttpServletRequestBuilder request) {

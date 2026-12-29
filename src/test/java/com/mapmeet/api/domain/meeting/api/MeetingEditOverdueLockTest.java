@@ -75,7 +75,7 @@ class MeetingEditOverdueLockTest extends IntegrationTestSupport {
 		assertThat(statusOf(next)).isEqualTo(ParticipationStatus.REQUESTED);
 	}
 
-	/** 마감 1초 전에 보낸 수정이 방장의 다른 요청을 기다리는 사이 마감이 지난다 */
+	/** 마감 1초 전에 보낸 수정이 이 모임을 바꾸는 다른 요청을 기다리는 사이 마감이 지난다 */
 	@Test
 	void 잠금을_기다리다_신청_마감이_지나도_일정을_바꾸지_않고_409_REQUEST_IN_PROGRESS() throws Exception {
 		LocalDateTime deadline = this.meeting.getCancelDeadlineAt();
@@ -83,8 +83,8 @@ class MeetingEditOverdueLockTest extends IntegrationTestSupport {
 
 		CompletableFuture<MockHttpServletResponse> response = new TransactionTemplate(this.transactionManager)
 			.execute((status) -> {
-				this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
-						this.host.getId());
+				this.jdbcTemplate.queryForObject("select id from meeting where id = ? for update", Long.class,
+						this.meeting.getId());
 				CompletableFuture<MockHttpServletResponse> sent = CompletableFuture
 					.supplyAsync(() -> edit(this.meeting.getMeetAt().plusDays(1)));
 				settle();
