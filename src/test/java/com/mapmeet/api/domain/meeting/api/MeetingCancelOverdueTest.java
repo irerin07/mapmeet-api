@@ -36,16 +36,13 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 
 	private Meeting meeting;
 
-	private Member applicant;
-
 	private Participation overdue;
 
 	@BeforeEach
 	void closeApplicationsWithOneLeft() {
 		this.host = fixtures.member();
 		this.meeting = fixtures.meeting(this.host);
-		this.applicant = fixtures.member();
-		this.overdue = fixtures.requested(this.meeting, this.applicant);
+		this.overdue = fixtures.requested(this.meeting, fixtures.member());
 		clock.set(this.meeting.getCancelDeadlineAt());
 	}
 
@@ -98,10 +95,10 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 
 	/** 거절하지 못한 신청이 대기로 남은 채 모임만 취소되면 안 된다 */
 	@Test
-	void 신청자의_다른_요청_때문에_거절하지_못했으면_취소하지_않고_409_REQUEST_IN_PROGRESS() throws Exception {
+	void 신청을_바꾸는_다른_요청_때문에_거절하지_못했으면_취소하지_않고_409_REQUEST_IN_PROGRESS() throws Exception {
 		MockHttpServletResponse response = new TransactionTemplate(this.transactionManager).execute((status) -> {
-			this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
-					this.applicant.getId());
+			this.jdbcTemplate.queryForObject("select id from participation where id = ? for update", Long.class,
+					this.overdue.getId());
 
 			return CompletableFuture.supplyAsync(this::cancel).orTimeout(60, TimeUnit.SECONDS).join();
 		});

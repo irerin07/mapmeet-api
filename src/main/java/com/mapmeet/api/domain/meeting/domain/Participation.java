@@ -118,12 +118,6 @@ public class Participation {
 		this.decidedAt = now;
 	}
 
-	/** 신청 마감 때까지 승인받지 못한 신청을 거절한다. 방장의 거절과 달리 다시 신청할 수 있다. 승인 대기인지는 부르는 쪽이 먼저 확인한다 */
-	public void rejectAutomatically(LocalDateTime now) {
-		reject(now);
-		this.autoRejected = true;
-	}
-
 	/**
 	 * 참가자가 신청이나 참가를 취소한다. 취소 기한(= 신청 마감)이 지났으면 늦은 취소다. 취소할 수 있는지는 부르는 쪽이 먼저 확인하고, 승인된
 	 * 참가였으면 모임의 승인 인원도 함께 내린다

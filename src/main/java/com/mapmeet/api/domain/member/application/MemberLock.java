@@ -38,19 +38,6 @@ public class MemberLock {
 	}
 
 	/**
-	 * 탈퇴했더라도 회원의 행을 잠근다. 회원의 요청이 아니라 남은 기록을 정리하는 작업(신청 자동 거절)이 회원 → 모임 잠금 순서를 지킬 때 쓴다.
-	 * {@code lockActive}처럼 첫 DB 읽기로 부르고, 3초 넘게 기다리면 409 {@code REQUEST_IN_PROGRESS}
-	 */
-	public void lockEvenIfWithdrawn(long memberId) {
-		try {
-			this.memberRepository.findByIdForUpdate(memberId);
-		}
-		catch (PessimisticLockingFailureException ex) {
-			throw new ApiException(ErrorCode.REQUEST_IN_PROGRESS);
-		}
-	}
-
-	/**
 	 * 이미 읽은 회원을 잠그고 최신 값으로 다시 채운다. 비밀번호 비교처럼 오래 걸리는 일을 잠그지 않고 먼저 한 뒤, 저장하기 직전에 회원이 그대로인지
 	 * 확인할 때 쓴다. 첫 DB 읽기가 아니어도 되지만 <b>이 회원 행만</b> 최신이다. 뒤이은 다른 일반 조회는 여전히 옛 스냅샷을 본다. 3초 넘게
 	 * 기다리면 409 {@code REQUEST_IN_PROGRESS}

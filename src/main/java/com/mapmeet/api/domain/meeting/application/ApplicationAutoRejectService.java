@@ -38,8 +38,8 @@ public class ApplicationAutoRejectService {
 	}
 
 	/**
-	 * 한 모임의 신청만 거절한다. 신청마다 회원 행부터 잠그므로, 모임을 잠근 트랜잭션 안에서 부르지 않는다. 사용자가 응답을 기다리는 중이라, 다른
-	 * 요청이 회원이나 모임을 잡고 있으면 나머지는 다음 실행에 맡기고 그만둔다 (실패마다 잠금을 3초씩 기다린다). 예상하지 못한 오류는 그대로 내보낸다
+	 * 한 모임의 신청만 거절한다. 신청마다 따로 커밋하므로 다른 트랜잭션 안에서 부르지 않는다. 사용자가 응답을 기다리는 중이라, 다른 요청이 신청이나
+	 * 모임을 바꾸는 중이면 나머지는 다음 실행에 맡기고 그만둔다 (실패마다 3초씩 기다린다). 예상하지 못한 오류는 그대로 내보낸다
 	 */
 	public void rejectOverdueOf(long meetingId, LocalDateTime now) {
 		for (OverdueApplication application : this.participationRepository.findOverdueApplicationsOf(meetingId, now)) {
