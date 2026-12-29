@@ -43,8 +43,8 @@ public class ParticipationDecisionService {
 		Participation participation = getPending(memberId, meeting, participationId, now);
 		Member applicant = participation.getMember();
 
-		// 신청한 뒤 제재를 받은 회원이다. 제재 사실이 드러나지 않게 방장에게 이유는 알리지 않는다
-		if (applicant.isBanned() || applicant.isRestrictedAt(now)) {
+		// 신청한 뒤 탈퇴했거나 제재를 받은 회원이다. 제재 사실이 드러나지 않게 방장에게 이유는 알리지 않는다
+		if (applicant.isWithdrawn() || applicant.isBanned() || applicant.isRestrictedAt(now)) {
 			throw new ApiException(ErrorCode.APPLICANT_NOT_AVAILABLE);
 		}
 

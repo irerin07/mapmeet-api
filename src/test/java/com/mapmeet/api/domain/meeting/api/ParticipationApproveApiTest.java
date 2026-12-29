@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
@@ -158,6 +159,18 @@ class ParticipationApproveApiTest extends IntegrationTestSupport {
 
 		clock.advance(Duration.ofMinutes(1));
 		approve(host, meeting.getId(), participation.getId()).andExpect(status().isNoContent());
+	}
+
+	/** V18 전에 탈퇴와 신청이 겹쳐 남은 신청이다. 탈퇴하면 생년월일이 비어 참가 조건을 볼 수 없다 */
+	@Test
+	void 탈퇴한_회원의_신청도_409_APPLICANT_NOT_AVAILABLE() throws Exception {
+		Member host = fixtures.member();
+		Member withdrawn = fixtures.member();
+		this.jdbcTemplate.update("call withdraw_member(?, ?)", withdrawn.getId(), LocalDateTime.now(clock));
+		Meeting meeting = fixtures.meeting(host);
+		Participation participation = fixtures.requested(meeting, withdrawn);
+
+		assertStaysPending(host, meeting, participation, 409, "APPLICANT_NOT_AVAILABLE");
 	}
 
 	@Test
