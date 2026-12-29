@@ -20,9 +20,24 @@ class MemberLockRepositoryImpl implements MemberLockRepository {
 	}
 
 	@Override
+	public Optional<Member> findByIdForShare(Long id) {
+		return ShortLockWait.run(this.em,
+				() -> Optional.ofNullable(this.em.find(Member.class, id, LockModeType.PESSIMISTIC_READ)));
+	}
+
+	@Override
 	public void refreshForUpdate(Member member) {
+		refresh(member, LockModeType.PESSIMISTIC_WRITE);
+	}
+
+	@Override
+	public void refreshForShare(Member member) {
+		refresh(member, LockModeType.PESSIMISTIC_READ);
+	}
+
+	private void refresh(Member member, LockModeType lockMode) {
 		ShortLockWait.run(this.em, () -> {
-			this.em.refresh(member, LockModeType.PESSIMISTIC_WRITE);
+			this.em.refresh(member, lockMode);
 
 			return member;
 		});

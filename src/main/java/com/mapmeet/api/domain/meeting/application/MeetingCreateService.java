@@ -34,6 +34,8 @@ public class MeetingCreateService {
 
 	private final MemberLock memberLock;
 
+	private final HostScheduleGuard hostScheduleGuard;
+
 	private final PlaceReader placeReader;
 
 	private final CategoryReader categoryReader;
@@ -57,9 +59,7 @@ public class MeetingCreateService {
 		}
 
 		checkCanCreate(host, now);
-		if (this.meetingRepository.existsActiveHostedMeetingAt(host.getId(), command.meetAt())) {
-			throw new ApiException(ErrorCode.HOST_SCHEDULE_CONFLICT);
-		}
+		this.hostScheduleGuard.checkFree(host.getId(), command.meetAt());
 
 		if (!command.condition().allows(host.getGender(), host.getBirthDate(), command.meetAt().toLocalDate())) {
 			throw new ApiException(ErrorCode.HOST_NOT_ELIGIBLE);
@@ -81,7 +81,7 @@ public class MeetingCreateService {
 				command.capacity(), command.joinType(), command.condition(), command.kakaoMapUrl(),
 				command.createRequestKey());
 
-		this.meetingRepository.save(meeting);
+		this.hostScheduleGuard.save(meeting);
 		this.participationRepository.save(Participation.host(meeting));
 		return meeting.getId();
 	}

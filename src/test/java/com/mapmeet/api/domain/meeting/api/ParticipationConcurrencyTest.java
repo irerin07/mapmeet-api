@@ -172,6 +172,51 @@ class ParticipationConcurrencyTest extends IntegrationTestSupport {
 		}
 	}
 
+	/** 취소한 신청이 있으면 DB가 중복을 확인하며 그 자리를 잠근다. 연타한 요청끼리 서로 기다리면 안 된다 */
+	@Test
+	void 취소한_모임에_다시_신청을_연타하면_하나만_되고_나머지는_이미_신청한_것으로_답한다() throws Exception {
+		int rounds = 10;
+		List<String> results = new ArrayList<>();
+		for (int i = 0; i < rounds; i++) {
+			Member applicant = fixtures.member();
+			Meeting meeting = fixtures.meeting(fixtures.member());
+			sendAsync(applyRequest(meeting, applicant)).join();
+			sendAsync(cancelRequest(meeting, applicant)).join();
+			List<MockHttpServletRequestBuilder> requests = new ArrayList<>();
+			for (int j = 0; j < REQUESTS; j++) {
+				requests.add(applyRequest(meeting, applicant));
+			}
+
+			for (MockHttpServletResponse response : sendAtOnce(requests)) {
+				results.add((response.getStatus() == 201) ? "201" : errorCodeOf(response));
+			}
+		}
+
+		assertThat(results).containsOnly("201", "ALREADY_APPLIED");
+		assertThat(results).filteredOn("201"::equals).hasSize(rounds);
+	}
+
+	/** 취소는 모임을 잠그지 않아 승인 도중에 끼어들 수 있다. 승인이 먼저 차지한 자리도 되돌려야 한다 */
+	@Test
+	void 승인하는_사이_신청자가_취소하면_409이고_자리를_차지하지_않는다() {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Participation pending = fixtures.requested(meeting, fixtures.member());
+
+		CompletableFuture<MockHttpServletResponse> approval = new TransactionTemplate(this.transactionManager)
+			.execute((status) -> {
+				this.jdbcTemplate.update("update participation set status = 'CANCELED', canceled_at = ? where id = ?",
+						clock.now(), pending.getId());
+				CompletableFuture<MockHttpServletResponse> sent = sendAsync(approveRequest(meeting, host, pending));
+				settle();
+
+				return sent;
+			});
+
+		assertThat(errorCodeOf(approval.orTimeout(30, TimeUnit.SECONDS).join())).isEqualTo("PARTICIPATION_NOT_PENDING");
+		assertThat(fixtures.find(Meeting.class, meeting.getId()).getApprovedCount()).isEqualTo(1);
+	}
+
 	/**
 	 * 참가 표에 행을 넣지 못하게 막아 두 신청을 저장 직전에 함께 세웠다가 놓아준다. 한쪽이라도 저장하기 전에 참가 인덱스의 빈 구간을 잠그면 서로
 	 * 기다린다

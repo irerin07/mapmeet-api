@@ -49,7 +49,7 @@ class ParticipationInProgressQueryTest extends RepositoryTestSupport {
 		Member rejected = fixtures.member();
 		Member elsewhere = fixtures.member();
 		fixtures.requested(meeting, canceled).cancel(now());
-		fixtures.requested(meeting, rejected).reject(now());
+		this.participationRepository.rejectPending(fixtures.requested(meeting, rejected).getId(), now());
 		fixtures.requested(fixtures.meeting(fixtures.member()), elsewhere);
 		flushAndClear();
 

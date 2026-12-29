@@ -27,7 +27,7 @@ class WaitingApplicationQueryTest extends RepositoryTestSupport {
 	void 승인되거나_거절되거나_취소된_신청과_다른_모임의_신청은_보지_않는다() {
 		Meeting meeting = fixtures.meeting(fixtures.member());
 		fixtures.approved(meeting, fixtures.member());
-		fixtures.requested(meeting, fixtures.member()).reject(clock.now());
+		this.participationRepository.rejectPending(fixtures.requested(meeting, fixtures.member()).getId(), clock.now());
 		fixtures.requested(meeting, fixtures.member()).cancel(clock.now());
 		fixtures.requested(fixtures.meeting(fixtures.member()), fixtures.member());
 		flushAndClear();

@@ -28,8 +28,9 @@ public class LoginTokenService {
 		Member member = this.memberRepository.findById(memberId)
 			.orElseThrow(() -> new ApiException(ErrorCode.INVALID_CREDENTIALS));
 
-		// 비밀번호를 비교하는 사이 재설정이 끝났으면 옛 비밀번호로 한 로그인이다. 토큰을 저장하면 모든 기기 로그아웃 뒤에도 남는다
-		this.memberLock.lockLatest(member);
+		// 비밀번호를 비교하는 사이 재설정이 끝났으면 옛 비밀번호로 한 로그인이다. 토큰을 저장하면 모든 기기 로그아웃 뒤에도 남는다.
+		// 회원을 바꾸지 않으므로 토큰을 저장할 때까지 그대로이기만 하면 된다
+		this.memberLock.lockLatestShared(member);
 		if (!checkedPasswordHash.equals(member.getPasswordHash())) {
 			throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
 		}

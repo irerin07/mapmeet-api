@@ -166,6 +166,22 @@ class PasswordResetConcurrencyTest extends IntegrationTestSupport {
 			.isZero();
 	}
 
+	/** 참가 신청처럼 회원이 그대로인지만 지키는 요청과는 겹쳐도 된다 */
+	@Test
+	void 로그인은_회원을_바꾸지_않는_다른_요청을_기다리지_않는다() {
+		String passwordHash = this.passwordEncoder.encode(OLD_PASSWORD);
+		Member member = this.fixtures.member((builder) -> builder.passwordHash(passwordHash));
+
+		int response = new TransactionTemplate(this.transactionManager).execute((status) -> {
+			this.jdbcTemplate.queryForObject("select id from member where id = ? for share", Long.class,
+					member.getId());
+
+			return CompletableFuture.supplyAsync(() -> login(member.getEmail())).orTimeout(30, TimeUnit.SECONDS).join();
+		});
+
+		assertThat(response).isEqualTo(200);
+	}
+
 	/** 409로 답해도 커밋하는 트랜잭션(noRollbackFor)이라, 잠금 대기 실패가 500이 되지 않고 토큰도 그대로여야 한다 */
 	@Test
 	void 회원_행을_3초_넘게_기다린_재발급은_409이고_같은_토큰으로_다시_보내면_200이다() {

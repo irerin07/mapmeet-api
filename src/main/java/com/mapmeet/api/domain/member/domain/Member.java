@@ -80,7 +80,10 @@ public class Member extends BaseTimeEntity {
 	@Column(name = "restricted_until")
 	private LocalDateTime restrictedUntil;
 
-	/** 모임 개설만 막는 제한 종료 시각 (과도한 생성·취소) */
+	/**
+	 * 모임 개설만 막는 제한 종료 시각 (과도한 생성·취소). {@code MemberRestrictionRepository}가 이 칸만 바꾼다.
+	 * sanction 행 없이 이 칸만으로도 탈퇴 프로시저가 제한이 끝날 때까지 재가입을 막는다
+	 */
 	@Column(name = "create_restricted_until")
 	private LocalDateTime createRestrictedUntil;
 
@@ -100,18 +103,6 @@ public class Member extends BaseTimeEntity {
 		this.role = MemberRole.USER;
 		this.verificationLevel = VerificationLevel.PHONE;
 		this.status = MemberStatus.ACTIVE;
-	}
-
-	/**
-	 * 모임 개설 제한(7일 제한, 24시간 개설 금지)의 종료 시각을 쓴다. 이미 더 늦은 제한이 있으면 그대로 둔다. sanction 행 없이 이
-	 * 칸만으로도 탈퇴 프로시저가 제한이 끝날 때까지 재가입을 막는다.
-	 */
-	public void restrictCreateUntil(LocalDateTime until) {
-		if (this.createRestrictedUntil != null && this.createRestrictedUntil.isAfter(until)) {
-			return;
-		}
-
-		this.createRestrictedUntil = until;
 	}
 
 	/** 7일·30일 참가 제한의 종료 시각을 쓴다 (sanction의 캐시). 제한 기간에는 참가와 개설을 모두 막는다 */

@@ -8,6 +8,8 @@ import java.time.LocalDateTime;
 import com.mapmeet.api.global.common.Gender;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.test.util.ReflectionTestUtils;
+
 /**
  * 모임 개설을 막는 제한. 7일·30일 참가 제한 기간에는 참가와 개설을 모두 막고, 개설 제한(7일 제한, 24시간 개설 금지)은 개설만 막는다. 제한은
  * 종료 시각이 되면 풀린다.
@@ -43,7 +45,7 @@ class MemberMeetingCreateTest {
 	@Test
 	void 개설_제한_종료_1분_전에는_개설_제한_중이다() {
 		Member member = member();
-		member.restrictCreateUntil(NOW.plusMinutes(1));
+		ReflectionTestUtils.setField(member, "createRestrictedUntil", NOW.plusMinutes(1));
 
 		assertThat(member.isCreateRestrictedAt(NOW)).isTrue();
 	}
@@ -51,7 +53,7 @@ class MemberMeetingCreateTest {
 	@Test
 	void 개설_제한_종료_시각이_되면_개설_제한이_풀린다() {
 		Member member = member();
-		member.restrictCreateUntil(NOW);
+		ReflectionTestUtils.setField(member, "createRestrictedUntil", NOW);
 
 		assertThat(member.isCreateRestrictedAt(NOW)).isFalse();
 	}

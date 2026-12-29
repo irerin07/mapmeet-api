@@ -35,6 +35,20 @@ class OverdueApplicationRejectServiceTest extends IntegrationTestSupport {
 	PlatformTransactionManager transactionManager;
 
 	@Test
+	void 자동_거절하면_거절_상태가_되고_자동_거절_표시와_결정_시각이_남는다() {
+		Member applicant = fixtures.member();
+		Meeting meeting = fixtures.meeting(fixtures.member());
+		Participation participation = fixtures.requested(meeting, applicant);
+
+		reject(participation, applicant, meeting);
+
+		Participation rejected = fixtures.find(Participation.class, participation.getId());
+		assertThat(rejected.getStatus()).isEqualTo(ParticipationStatus.REJECTED);
+		assertThat(rejected.isAutoRejected()).isTrue();
+		assertThat(rejected.getDecidedAt()).isEqualTo(meeting.getCancelDeadlineAt());
+	}
+
+	@Test
 	void 찾은_뒤_신청_마감이_미뤄진_신청은_거절하지_않는다() {
 		Member applicant = fixtures.member();
 		Meeting meeting = fixtures.meeting(fixtures.member());
@@ -42,7 +56,7 @@ class OverdueApplicationRejectServiceTest extends IntegrationTestSupport {
 		LocalDateTime foundAt = meeting.getCancelDeadlineAt();
 		this.jdbcTemplate.update("update meeting set cancel_deadline_at = meet_at where id = ?", meeting.getId());
 
-		this.service.reject(new OverdueApplication(participation.getId(), applicant.getId(), meeting.getId()), foundAt);
+		this.service.reject(new OverdueApplication(participation.getId(), meeting.getId()), foundAt);
 
 		assertThat(statusOf(participation)).isEqualTo(ParticipationStatus.REQUESTED);
 	}
@@ -53,29 +67,26 @@ class OverdueApplicationRejectServiceTest extends IntegrationTestSupport {
 		Meeting meeting = fixtures.meeting(fixtures.member());
 		Participation participation = fixtures.approved(meeting, applicant);
 
-		this.service.reject(new OverdueApplication(participation.getId(), applicant.getId(), meeting.getId()),
+		this.service.reject(new OverdueApplication(participation.getId(), meeting.getId()),
 				meeting.getCancelDeadlineAt());
 
 		assertThat(statusOf(participation)).isEqualTo(ParticipationStatus.APPROVED);
 	}
 
-	/** 모임부터 잠그면 회원 → 모임 순으로 잠그는 신청·취소와 서로 기다린다 */
+	/** 신청 하나의 상태만 바꾸므로 신청자의 다른 요청과 겹칠 일이 없다 */
 	@Test
-	void 신청자의_회원_행을_기다리는_동안_모임을_잠그지_않는다() {
+	void 신청자의_회원_행이_잠겨_있어도_기다리지_않고_거절한다() {
 		Member applicant = fixtures.member();
 		Meeting meeting = fixtures.meeting(fixtures.member());
 		Participation participation = fixtures.requested(meeting, applicant);
 
-		CompletableFuture<Void> rejecting = new TransactionTemplate(this.transactionManager).execute((status) -> {
-			lockRow("member", applicant.getId(), "");
-			CompletableFuture<Void> sent = CompletableFuture.runAsync(() -> reject(participation, applicant, meeting));
-			settle();
-			assertThatCode(() -> lockRow("meeting", meeting.getId(), " nowait")).doesNotThrowAnyException();
-
-			return sent;
+		new TransactionTemplate(this.transactionManager).executeWithoutResult((status) -> {
+			lockRow("member", applicant.getId());
+			assertThatCode(() -> CompletableFuture.runAsync(() -> reject(participation, applicant, meeting))
+				.orTimeout(30, TimeUnit.SECONDS)
+				.join()).doesNotThrowAnyException();
 		});
 
-		rejecting.orTimeout(30, TimeUnit.SECONDS).join();
 		assertThat(statusOf(participation)).isEqualTo(ParticipationStatus.REJECTED);
 	}
 
@@ -87,7 +98,7 @@ class OverdueApplicationRejectServiceTest extends IntegrationTestSupport {
 		Participation participation = fixtures.requested(meeting, applicant);
 
 		new TransactionTemplate(this.transactionManager).executeWithoutResult((status) -> {
-			lockRow("meeting", meeting.getId(), "");
+			lockRow("meeting", meeting.getId());
 			assertThatThrownBy(() -> CompletableFuture.runAsync(() -> reject(participation, applicant, meeting))
 				.orTimeout(30, TimeUnit.SECONDS)
 				.join()).hasRootCauseInstanceOf(ApiException.class);
@@ -97,23 +108,12 @@ class OverdueApplicationRejectServiceTest extends IntegrationTestSupport {
 	}
 
 	private void reject(Participation participation, Member applicant, Meeting meeting) {
-		this.service.reject(new OverdueApplication(participation.getId(), applicant.getId(), meeting.getId()),
+		this.service.reject(new OverdueApplication(participation.getId(), meeting.getId()),
 				meeting.getCancelDeadlineAt());
 	}
 
-	private void lockRow(String table, long id, String option) {
-		this.jdbcTemplate.queryForObject("select id from " + table + " where id = ? for update" + option, Long.class,
-				id);
-	}
-
-	/** 요청이 잠금 앞에서 멈출 때까지 기다린다. 잠금 대기 한도(3초)보다 짧아야 한다 */
-	private static void settle() {
-		try {
-			Thread.sleep(1000);
-		}
-		catch (InterruptedException ex) {
-			Thread.currentThread().interrupt();
-		}
+	private void lockRow(String table, long id) {
+		this.jdbcTemplate.queryForObject("select id from " + table + " where id = ? for update", Long.class, id);
 	}
 
 	private ParticipationStatus statusOf(Participation participation) {

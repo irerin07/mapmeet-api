@@ -105,6 +105,7 @@ class MeetingRepositoryTest extends RepositoryTestSupport {
 			.executeUpdate();
 
 		assertThat(this.meetingRepository.existsActiveHostedMeetingAt(host.getId(), ended.getMeetAt())).isFalse();
+		assertThat(this.meetingRepository.existsActiveHostedMeetingAt(host.getId(), canceled.getMeetAt())).isFalse();
 	}
 
 }

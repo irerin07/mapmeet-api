@@ -15,4 +15,9 @@ public interface MeetingLockRepository {
 	 */
 	Optional<Meeting> findByIdForUpdate(long id);
 
+	/**
+	 * 다른 요청이 바꾸지 못하게만 잠그고 읽는다 (SELECT ... FOR SHARE). 이렇게 읽는 요청끼리는 기다리지 않는다. 대기 한도는 위와 같다
+	 */
+	Optional<Meeting> findByIdForShare(long id);
+
 }

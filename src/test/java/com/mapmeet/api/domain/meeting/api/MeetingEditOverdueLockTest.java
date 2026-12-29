@@ -23,7 +23,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** 신청자의 다른 요청이 회원 행을 잡고 있어, 모임을 고치기 전에 마감 지난 신청을 자동 거절하지 못한 경우 */
+/** 다른 요청이 신청 행을 잡고 있어, 모임을 고치기 전에 마감 지난 신청을 자동 거절하지 못한 경우 */
 class MeetingEditOverdueLockTest extends IntegrationTestSupport {
 
 	@Autowired
@@ -36,22 +36,19 @@ class MeetingEditOverdueLockTest extends IntegrationTestSupport {
 
 	private Meeting meeting;
 
-	private Member busy;
-
 	private Participation overdue;
 
 	@BeforeEach
 	void closeApplicationsWithOneLeft() {
 		this.host = fixtures.member();
 		this.meeting = fixtures.meeting(this.host);
-		this.busy = fixtures.member();
-		this.overdue = fixtures.requested(this.meeting, this.busy);
+		this.overdue = fixtures.requested(this.meeting, fixtures.member());
 		clock.set(this.meeting.getCancelDeadlineAt());
 	}
 
 	@Test
 	void 일정을_바꾸면_신청이_되살아나므로_바꾸지_않고_409_REQUEST_IN_PROGRESS() throws Exception {
-		MockHttpServletResponse response = editWhileApplicantIsBusy(this.meeting.getMeetAt().plusDays(1));
+		MockHttpServletResponse response = editWhileApplicationIsBusy(this.meeting.getMeetAt().plusDays(1));
 
 		assertThat(response.getStatus()).isEqualTo(409);
 		assertThat(JsonPath.<String>read(response.getContentAsString(), "$.error.code"))
@@ -62,7 +59,7 @@ class MeetingEditOverdueLockTest extends IntegrationTestSupport {
 
 	@Test
 	void 일정을_그대로_두면_신청이_되살아나지_않으므로_수정한다() throws Exception {
-		MockHttpServletResponse response = editWhileApplicantIsBusy(this.meeting.getMeetAt());
+		MockHttpServletResponse response = editWhileApplicationIsBusy(this.meeting.getMeetAt());
 
 		assertThat(response.getStatus()).isEqualTo(204);
 		assertThat(fixtures.find(Meeting.class, this.meeting.getId()).getDescription()).isEqualTo("바뀐 설명");
@@ -73,12 +70,12 @@ class MeetingEditOverdueLockTest extends IntegrationTestSupport {
 	void 하나를_거절하지_못하면_나머지는_시도하지_않는다() throws Exception {
 		Participation next = fixtures.requested(this.meeting, fixtures.member());
 
-		editWhileApplicantIsBusy(this.meeting.getMeetAt());
+		editWhileApplicationIsBusy(this.meeting.getMeetAt());
 
 		assertThat(statusOf(next)).isEqualTo(ParticipationStatus.REQUESTED);
 	}
 
-	/** 마감 1초 전에 보낸 수정이 방장의 다른 요청을 기다리는 사이 마감이 지난다 */
+	/** 마감 1초 전에 보낸 수정이 이 모임을 바꾸는 다른 요청을 기다리는 사이 마감이 지난다 */
 	@Test
 	void 잠금을_기다리다_신청_마감이_지나도_일정을_바꾸지_않고_409_REQUEST_IN_PROGRESS() throws Exception {
 		LocalDateTime deadline = this.meeting.getCancelDeadlineAt();
@@ -86,8 +83,8 @@ class MeetingEditOverdueLockTest extends IntegrationTestSupport {
 
 		CompletableFuture<MockHttpServletResponse> response = new TransactionTemplate(this.transactionManager)
 			.execute((status) -> {
-				this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
-						this.host.getId());
+				this.jdbcTemplate.queryForObject("select id from meeting where id = ? for update", Long.class,
+						this.meeting.getId());
 				CompletableFuture<MockHttpServletResponse> sent = CompletableFuture
 					.supplyAsync(() -> edit(this.meeting.getMeetAt().plusDays(1)));
 				settle();
@@ -110,10 +107,10 @@ class MeetingEditOverdueLockTest extends IntegrationTestSupport {
 		}
 	}
 
-	private MockHttpServletResponse editWhileApplicantIsBusy(LocalDateTime meetAt) {
+	private MockHttpServletResponse editWhileApplicationIsBusy(LocalDateTime meetAt) {
 		return new TransactionTemplate(this.transactionManager).execute((status) -> {
-			this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
-					this.busy.getId());
+			this.jdbcTemplate.queryForObject("select id from participation where id = ? for update", Long.class,
+					this.overdue.getId());
 
 			return CompletableFuture.supplyAsync(() -> edit(meetAt)).orTimeout(60, TimeUnit.SECONDS).join();
 		});

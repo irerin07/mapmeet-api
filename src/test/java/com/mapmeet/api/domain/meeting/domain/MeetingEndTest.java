@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -19,18 +18,6 @@ class MeetingEndTest {
 			"2027-01-11T19:00:00, true" })
 	void 방장은_체크인_마감_시각부터_종료할_수_있다(LocalDateTime now, boolean endable) {
 		assertThat(meeting().isEndableAt(now)).isEqualTo(endable);
-	}
-
-	@Test
-	void 종료하면_종료_상태가_되고_종료_시각이_남는다() {
-		Meeting meeting = meeting();
-		LocalDateTime now = MEET_AT.plusHours(1);
-
-		meeting.end(now);
-
-		assertThat(meeting.getStatus()).isEqualTo(MeetingStatus.ENDED);
-		assertThat(meeting.getEndedAt()).isEqualTo(now);
-		assertThat(meeting.isActive()).isFalse();
 	}
 
 	private static Meeting meeting() {

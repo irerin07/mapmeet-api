@@ -32,8 +32,8 @@ class OverdueApplicationQueryTest extends RepositoryTestSupport {
 		flushAndClear();
 
 		assertThat(this.participationRepository.findOverdueApplications(now)).containsExactly(
-				new OverdueApplication(first.getId(), applicant.getId(), closedNow.getId()),
-				new OverdueApplication(second.getId(), applicant.getId(), closedLongAgo.getId()));
+				new OverdueApplication(first.getId(), closedNow.getId()),
+				new OverdueApplication(second.getId(), closedLongAgo.getId()));
 	}
 
 	@Test
@@ -41,7 +41,7 @@ class OverdueApplicationQueryTest extends RepositoryTestSupport {
 		LocalDateTime now = clock.now();
 		Meeting closed = meetingClosingAt(now);
 		fixtures.approved(closed, fixtures.member());
-		fixtures.requested(closed, fixtures.member()).reject(now);
+		this.participationRepository.rejectPending(fixtures.requested(closed, fixtures.member()).getId(), now);
 		fixtures.requested(closed, fixtures.member()).cancel(now);
 		flushAndClear();
 

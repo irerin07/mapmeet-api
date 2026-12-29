@@ -1,5 +1,8 @@
 package com.mapmeet.api.domain.meeting.application;
 
+import java.util.Optional;
+import java.util.function.Supplier;
+
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
 import com.mapmeet.api.global.error.ApiException;
@@ -10,9 +13,10 @@ import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
 /**
- * 같은 모임을 바꾸는 요청(수정, 종료, 취소, 신청, 승인·거절, 참가 취소)과 주기 작업을 한 줄로 세운다. 회원 행도 잠그면 서로 기다리다 멈추지 않도록
- * 항상 회원 ({@code MemberLock}) → 모임 순으로 잠근다. 이 앞에서 모임이나 참가 행을 일반 조회로 읽지 않는다. 그 시점의 옛 값을 계속
- * 보게 된다.
+ * 모임 값(조건, 일정, 인원)으로 판단하고 저장할 때까지 모임이 그대로여야 하는 요청(수정, 취소, 신청, 승인, 승인된 참가의 취소)이 쓴다. 상태만
+ * 바꾸는 종료·거절·자동 거절과 승인 대기 신청의 취소는 조건을 건 UPDATE로 끝내고 잠그지 않는다. 회원 행도 잠가야 하면 항상 모임 →
+ * 회원({@code MemberLock}) 순이다. 참가 행을 넣거나 회원에게 제한을 걸 때 DB가 회원 행을 잠그므로, 반대로 잠그면 서로 기다린다. 이
+ * 앞에서 모임이나 참가 행을 일반 조회로 읽지 않는다. 그 시점의 옛 값을 계속 보게 된다.
  */
 @Component
 @RequiredArgsConstructor
@@ -25,9 +29,20 @@ class MeetingLock {
 	 * {@code REQUEST_IN_PROGRESS}
 	 */
 	Meeting lock(long meetingId) {
+		return find(() -> this.meetingRepository.findByIdForUpdate(meetingId));
+	}
+
+	/**
+	 * 모임을 바꾸지는 않지만 저장할 때까지 그대로여야 할 때 쓴다. 이렇게 잠근 요청끼리는 기다리지 않고, 모임을 바꾸는 요청과만 서로 기다린다. 이
+	 * 잠금을 쥔 채 모임을 바꾸면 안 된다. 둘이 함께 바꾸려 하면 교착이 난다
+	 */
+	Meeting lockShared(long meetingId) {
+		return find(() -> this.meetingRepository.findByIdForShare(meetingId));
+	}
+
+	private static Meeting find(Supplier<Optional<Meeting>> lockingRead) {
 		try {
-			return this.meetingRepository.findByIdForUpdate(meetingId)
-				.orElseThrow(() -> new ApiException(ErrorCode.MEETING_NOT_FOUND));
+			return lockingRead.get().orElseThrow(() -> new ApiException(ErrorCode.MEETING_NOT_FOUND));
 		}
 		catch (PessimisticLockingFailureException ex) {
 			throw new ApiException(ErrorCode.REQUEST_IN_PROGRESS);

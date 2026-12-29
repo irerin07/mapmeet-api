@@ -2,7 +2,6 @@ package com.mapmeet.api.domain.meeting.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,7 +10,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-import com.jayway.jsonpath.JsonPath;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.Participation;
 import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
@@ -27,8 +25,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * 거절은 참가 행의 인덱스 값을 바꾸므로 DB가 외래 키를 확인하며 신청자의 회원 행도 잠근다. 방장 → 모임 → 신청자 순이 되어 다른 요청과 서로 기다릴
- * 수 있다. 참가 행을 잠시 잡아 두어 늘 같은 순서로 부딪히게 한다
+ * 방장이 거절하는 동안 신청자의 다른 요청과 서로 기다리지 않는지 본다. 참가 행을 잠시 잡아 두어 늘 같은 순서로 부딪히게 한다
  */
 class ParticipationRejectLockTest extends IntegrationTestSupport {
 
@@ -42,7 +39,7 @@ class ParticipationRejectLockTest extends IntegrationTestSupport {
 	PlatformTransactionManager transactionManager;
 
 	@Test
-	void 두_방장이_서로의_신청을_동시에_거절하면_밀린_쪽은_409를_받고_다시_보내면_거절된다() throws Exception {
+	void 두_방장이_서로의_신청을_동시에_거절하면_둘_다_된다() throws Exception {
 		Member one = fixtures.member();
 		Member other = fixtures.member();
 		Meeting meetingOfOne = fixtures.meeting(one);
@@ -53,18 +50,31 @@ class ParticipationRejectLockTest extends IntegrationTestSupport {
 		List<MockHttpServletResponse> responses = sendWhileHolding(List.of(otherToOne, oneToOther), List
 			.of(rejectRequest(meetingOfOne, one, otherToOne), rejectRequest(meetingOfOther, other, oneToOther)));
 
-		// 어느 쪽이 밀릴지는 DB가 정한다
-		assertThat(responses).extracting(MockHttpServletResponse::getStatus).containsExactlyInAnyOrder(204, 409);
-		boolean firstLost = responses.get(0).getStatus() == 409;
-		Participation lost = firstLost ? otherToOne : oneToOther;
-		assertThat(errorCodeOf(responses.get(firstLost ? 0 : 1))).isEqualTo("REQUEST_IN_PROGRESS");
-		assertThat(statusOf(lost)).isEqualTo(ParticipationStatus.REQUESTED);
+		assertThat(responses).extracting(MockHttpServletResponse::getStatus).containsExactly(204, 204);
+		assertThat(statusOf(otherToOne)).isEqualTo(ParticipationStatus.REJECTED);
+		assertThat(statusOf(oneToOther)).isEqualTo(ParticipationStatus.REJECTED);
+	}
 
-		this.mockMvc
-			.perform(firstLost ? rejectRequest(meetingOfOne, one, otherToOne)
-					: rejectRequest(meetingOfOther, other, oneToOther))
-			.andExpect(status().isNoContent());
-		assertThat(statusOf(lost)).isEqualTo(ParticipationStatus.REJECTED);
+	/** 어느 쪽이 먼저일지는 DB가 정한다. 교착으로 실패(REQUEST_IN_PROGRESS)하지 않고, 진 쪽은 이미 바뀐 신청이라고 알아야 한다 */
+	@Test
+	void 방장의_거절과_신청자의_취소가_겹치면_하나만_되고_교착이_나지_않는다() throws Exception {
+		Member host = fixtures.member();
+		Member applicant = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		Participation pending = fixtures.requested(meeting, applicant);
+
+		List<MockHttpServletResponse> responses = sendWhileHolding(List.of(pending), List.of(
+				rejectRequest(meeting, host, pending),
+				post("/api/meetings/{meetingId}/participations/me/cancel", meeting.getId()).with(auth.as(applicant))));
+
+		if (statusOf(pending) == ParticipationStatus.REJECTED) {
+			assertThat(responses).extracting(MockHttpServletResponse::getStatus).containsExactly(204, 404);
+		}
+		else {
+			assertThat(statusOf(pending)).isEqualTo(ParticipationStatus.CANCELED);
+			assertThat(responses).extracting(MockHttpServletResponse::getStatus).containsExactly(409, 204);
+			assertThat(responses.get(0).getContentAsString()).contains("PARTICIPATION_NOT_PENDING");
+		}
 	}
 
 	/** 참가 행을 잡은 채 요청을 차례로 보내고, 모두 잠금을 쥐고 멈춘 뒤 놓는다 */
@@ -114,10 +124,6 @@ class ParticipationRejectLockTest extends IntegrationTestSupport {
 		return post("/api/meetings/{meetingId}/participations/{participationId}/reject", meeting.getId(),
 				participation.getId())
 			.with(auth.as(host));
-	}
-
-	private static String errorCodeOf(MockHttpServletResponse response) throws Exception {
-		return JsonPath.read(response.getContentAsString(), "$.error.code");
 	}
 
 }

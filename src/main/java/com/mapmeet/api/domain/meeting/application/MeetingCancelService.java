@@ -7,7 +7,8 @@ import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.RecentCancels;
 import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
 import com.mapmeet.api.domain.meeting.repository.ParticipationRepository;
-import com.mapmeet.api.domain.member.application.MemberLock;
+import com.mapmeet.api.domain.member.application.MemberCreateRestrictor;
+import com.mapmeet.api.domain.member.application.MemberReader;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.global.error.ApiException;
 import com.mapmeet.api.global.error.ErrorCode;
@@ -23,7 +24,9 @@ public class MeetingCancelService {
 
 	private final Clock clock;
 
-	private final MemberLock memberLock;
+	private final MemberReader memberReader;
+
+	private final MemberCreateRestrictor memberCreateRestrictor;
 
 	private final MeetingLock meetingLock;
 
@@ -38,9 +41,8 @@ public class MeetingCancelService {
 	private final TransactionOperations transactionOperations;
 
 	/**
-	 * 신청 마감이 지났으면 남은 승인 대기 신청부터 자동 거절한다. 마감 뒤에는 방장이 거절할 수 없어 취소가 막히기 때문이다. 자동 거절은 신청자의 회원
-	 * 행부터 잠그므로 모임을 잠그기 전에 따로 끝낸다. 취소가 거부돼도 거절은 남으므로 방장의 요청일 때만 한다. 방장이 아니면 취소하면서 403으로
-	 * 거부한다
+	 * 신청 마감이 지났으면 남은 승인 대기 신청부터 자동 거절한다. 마감 뒤에는 방장이 거절할 수 없어 취소가 막히기 때문이다. 자동 거절은 신청마다 따로
+	 * 커밋하므로 취소가 거부돼도 거절은 남는다. 그래서 방장의 요청일 때만 한다. 방장이 아니면 취소하면서 403으로 거부한다
 	 */
 	public void cancel(long memberId, long meetingId) {
 		if (this.hostCheck.isActiveHost(memberId, meetingId)) {
@@ -51,9 +53,9 @@ public class MeetingCancelService {
 	}
 
 	private void cancelLocked(long memberId, long meetingId) {
-		// 트랜잭션의 첫 DB 읽기여야 한다 (MemberLock 참고). 이 앞에 조회를 넣지 않는다
-		Member member = this.memberLock.lockActive(memberId);
+		// 트랜잭션의 첫 DB 읽기여야 한다 (MeetingLock 참고). 이 앞에 조회를 넣지 않는다
 		Meeting meeting = this.meetingLock.lock(meetingId);
+		Member member = this.memberReader.getActive(memberId);
 		// 잠금을 기다리는 사이 신청 마감이 지났을 수 있어 요청을 받은 시각이 아니라 지금 시각으로 본다
 		LocalDateTime now = LocalDateTime.now(this.clock);
 
@@ -76,14 +78,18 @@ public class MeetingCancelService {
 		}
 
 		meeting.cancelWithoutParticipants(now);
-		restrictCreateIfExcessive(member, now);
+		restrictCreateIfExcessive(memberId, now);
 	}
 
-	/** 방금 취소한 모임까지 세어, 최근에 너무 자주 취소했으면 모임 개설을 막는다. 회원 행을 잠갔으므로 동시에 취소해도 빠뜨리지 않는다 */
-	private void restrictCreateIfExcessive(Member host, LocalDateTime now) {
-		long count = this.meetingRepository.countRecentCancelsWithoutParticipants(host.getId(), now);
+	/**
+	 * 방금 취소한 모임까지 세어, 최근에 너무 자주 취소했으면 모임 개설을 막는다. 세려고 회원 행을 잠그지 않는다. 여러 모임을 동시에 취소하면 서로를
+	 * 못 세어 제한이 걸리지 않을 수 있지만 받아들인다. 24시간 안에 다시 취소하면 그때 걸린다 (2026-12-29 사용자 결정)
+	 */
+	private void restrictCreateIfExcessive(long hostId, LocalDateTime now) {
+		long count = this.meetingRepository.countRecentCancelsWithoutParticipants(hostId, now);
 
-		new RecentCancels(count, now).createRestrictedUntil().ifPresent(host::restrictCreateUntil);
+		new RecentCancels(count, now).createRestrictedUntil()
+			.ifPresent((until) -> this.memberCreateRestrictor.restrictUntil(hostId, until, now));
 	}
 
 }

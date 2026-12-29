@@ -8,9 +8,8 @@ import com.mapmeet.api.domain.category.domain.Category;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MeetingEdit;
 import com.mapmeet.api.domain.meeting.domain.MeetingSchedule;
-import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
 import com.mapmeet.api.domain.meeting.repository.ParticipationRepository;
-import com.mapmeet.api.domain.member.application.MemberLock;
+import com.mapmeet.api.domain.member.application.MemberReader;
 import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.domain.place.application.PlaceReader;
 import com.mapmeet.api.domain.place.domain.Place;
@@ -28,17 +27,17 @@ public class MeetingEditService {
 
 	private final Clock clock;
 
-	private final MemberLock memberLock;
+	private final MemberReader memberReader;
 
 	private final MeetingLock meetingLock;
 
 	private final HostCheck hostCheck;
 
+	private final HostScheduleGuard hostScheduleGuard;
+
 	private final PlaceReader placeReader;
 
 	private final CategoryReader categoryReader;
-
-	private final MeetingRepository meetingRepository;
 
 	private final ParticipationRepository participationRepository;
 
@@ -47,9 +46,8 @@ public class MeetingEditService {
 	private final TransactionOperations transactionOperations;
 
 	/**
-	 * 신청 마감이 지났으면 남은 승인 대기 신청부터 자동 거절한다. 일정을 미루면 이미 거절됐어야 할 신청이 되살아나기 때문이다. 자동 거절은 신청자의
-	 * 회원 행부터 잠그므로 모임을 잠그기 전에 따로 끝낸다. 수정이 거부돼도 거절은 남으므로 방장의 요청일 때만 한다. 방장이 아니면 수정하면서 403으로
-	 * 거부한다
+	 * 신청 마감이 지났으면 남은 승인 대기 신청부터 자동 거절한다. 일정을 미루면 이미 거절됐어야 할 신청이 되살아나기 때문이다. 자동 거절은 신청마다
+	 * 따로 커밋하므로 수정이 거부돼도 거절은 남는다. 그래서 방장의 요청일 때만 한다. 방장이 아니면 수정하면서 403으로 거부한다
 	 */
 	public void edit(MeetingEditCommand command) {
 		LocalDateTime now = LocalDateTime.now(this.clock);
@@ -62,9 +60,9 @@ public class MeetingEditService {
 	}
 
 	private void edit(MeetingEditCommand command, LocalDateTime now) {
-		// 트랜잭션의 첫 DB 읽기여야 한다 (MemberLock 참고). 이 앞에 조회를 넣지 않는다
-		Member member = this.memberLock.lockActive(command.memberId());
+		// 트랜잭션의 첫 DB 읽기여야 한다 (MeetingLock 참고). 이 앞에 조회를 넣지 않는다
 		Meeting meeting = this.meetingLock.lock(command.meetingId());
+		Member member = this.memberReader.getActive(command.memberId());
 
 		if (!meeting.isHostedBy(member)) {
 			throw new ApiException(ErrorCode.NOT_MEETING_HOST);
@@ -94,6 +92,7 @@ public class MeetingEditService {
 		}
 
 		meeting.edit(edit);
+		this.hostScheduleGuard.save(meeting);
 	}
 
 	/** 바꾸지 않는 장소·카테고리는 그 사이 숨겨졌어도 그대로 둔다. 설명만 고치려는데 장소를 다시 고르라고 할 수는 없다 */
@@ -123,9 +122,8 @@ public class MeetingEditService {
 		}
 
 		// 집합 시각이 그대로면 이 모임 자신이 걸리므로 보지 않는다
-		if (!meeting.getMeetAt().equals(schedule.meetAt())
-				&& this.meetingRepository.existsActiveHostedMeetingAt(meeting.getHost().getId(), schedule.meetAt())) {
-			throw new ApiException(ErrorCode.HOST_SCHEDULE_CONFLICT);
+		if (!meeting.getMeetAt().equals(schedule.meetAt())) {
+			this.hostScheduleGuard.checkFree(meeting.getHost().getId(), schedule.meetAt());
 		}
 
 		// 자동 거절하지 못했거나, 마감 직전에 보낸 신청이 그 뒤에 저장됐다. 다시 보내면 거절한 뒤 바꾼다.

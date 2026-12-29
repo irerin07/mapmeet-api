@@ -160,7 +160,11 @@ CREATE TABLE meeting (
                         COMMENT 'NO_PARTICIPANTS = 참가자 없이 방장 취소, AGREED = 과반수 동의 취소, ADMIN = 운영자 취소',
     created_at          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    active_meet_at      DATETIME GENERATED ALWAYS AS (IF(status IN ('RECRUITING','FULL'), meet_at, NULL)) STORED
+                        COMMENT '진행 중일 때만 집합 시간. 방장의 같은 시각 모임을 막는다',
     PRIMARY KEY (id),
+    -- 상태에 따라 값이 바뀌는 칸을 앞에 둔다. host_id가 앞이면 외래 키가 이 인덱스를 써서 방장의 회원 행을 잠근다 (Flyway V22)
+    UNIQUE KEY uk_meeting_active_meet_at (active_meet_at, host_id),
     KEY idx_meeting_host_status (host_id, status),
     KEY idx_meeting_place_status (place_id, status, meet_at),
     KEY idx_meeting_status_meet (status, meet_at),
@@ -202,9 +206,11 @@ CREATE TABLE participation (
     active_meeting_id   BIGINT GENERATED ALWAYS AS (IF(status IN ('REQUESTED','APPROVED'), meeting_id, NULL)) STORED
                         COMMENT '한 모임에 진행 중(신청·승인) 기록은 회원당 1개',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_participation_active (member_id, active_meeting_id),
+    UNIQUE KEY uk_participation_active (active_meeting_id, member_id),
     KEY idx_participation_history (meeting_id, member_id, requested_at),
     UNIQUE KEY uk_participation_host (host_meeting_id),
+    -- 회원 외래 키가 쓴다. 값이 바뀌지 않는 칸만 둬야 참가 상태를 바꿀 때 회원 행을 잠그지 않는다 (Flyway V20)
+    KEY idx_participation_member_fk (member_id),
     KEY idx_participation_member (member_id, status),
     KEY idx_participation_meeting (meeting_id, status),
     KEY idx_participation_status_meeting (status, meeting_id),
@@ -363,16 +369,19 @@ BEGIN
     DECLARE v_sanctioned BOOLEAN DEFAULT FALSE;
     DECLARE v_ci CHAR(64);
     DECLARE v_create_restricted_until DATETIME;
-    -- 진행 중 참가를 확인하기 전에 잠근다. 신청도 회원 행부터 잠그므로 앞선 신청이 끝난 뒤의 상태를 본다
+    DECLARE v_count INT;
+    -- 진행 중 참가를 확인하기 전에 잠근다. 신청도 참가 행을 넣기 전에 회원 행을 잠그므로 앞선 신청이 끝난 뒤의 상태를 본다
     SELECT ci_hash, status = 'BANNED', create_restricted_until INTO v_ci, v_banned, v_create_restricted_until
       FROM member WHERE id = p_member_id FOR UPDATE;
-    IF EXISTS (SELECT 1 FROM participation p JOIN meeting m ON m.id = p.meeting_id
-               WHERE p.member_id = p_member_id AND p.status IN ('REQUESTED','APPROVED')
-                 AND m.status IN ('RECRUITING','FULL')) THEN
+    -- IF EXISTS와 SET x = EXISTS는 읽은 행을 잠그므로 쓰지 않는다. SELECT ... INTO는 잠그지 않는다
+    SELECT COUNT(*) INTO v_count FROM participation p JOIN meeting m ON m.id = p.meeting_id
+     WHERE p.member_id = p_member_id AND p.status IN ('REQUESTED','APPROVED')
+       AND m.status IN ('RECRUITING','FULL');
+    IF v_count > 0 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'WITHDRAW_ACTIVE_MEETING';
     END IF;
-    SET v_sanctioned = EXISTS (SELECT 1 FROM sanction WHERE member_id = p_member_id
-                               AND type IN ('RESTRICT_7D','RESTRICT_30D') AND revoked_at IS NULL);
+    SELECT COUNT(*) > 0 INTO v_sanctioned FROM sanction
+     WHERE member_id = p_member_id AND type IN ('RESTRICT_7D','RESTRICT_30D') AND revoked_at IS NULL;
     IF v_ci IS NOT NULL AND (v_banned OR v_sanctioned) THEN
         INSERT INTO rejoin_restriction (ci_hash, reason, expires_at)
         VALUES (v_ci, IF(v_banned,'BANNED','SANCTIONED'), p_now + INTERVAL IF(v_banned,5,1) YEAR)

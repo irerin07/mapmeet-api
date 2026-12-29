@@ -19,4 +19,10 @@ class MeetingLockRepositoryImpl implements MeetingLockRepository {
 				() -> Optional.ofNullable(this.em.find(Meeting.class, id, LockModeType.PESSIMISTIC_WRITE)));
 	}
 
+	@Override
+	public Optional<Meeting> findByIdForShare(long id) {
+		return ShortLockWait.run(this.em,
+				() -> Optional.ofNullable(this.em.find(Meeting.class, id, LockModeType.PESSIMISTIC_READ)));
+	}
+
 }

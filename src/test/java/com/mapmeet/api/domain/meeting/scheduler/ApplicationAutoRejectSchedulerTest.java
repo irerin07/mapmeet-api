@@ -58,13 +58,13 @@ class ApplicationAutoRejectSchedulerTest extends IntegrationTestSupport {
 	@Test
 	void 다른_요청이_잡고_있는_신청은_건너뛰고_나머지를_거절한_뒤_다음_실행에서_마저_거절한다() {
 		Meeting meeting = fixtures.meeting(fixtures.member());
-		Member busy = fixtures.member();
-		Participation locked = fixtures.requested(meeting, busy);
+		Participation locked = fixtures.requested(meeting, fixtures.member());
 		Participation next = fixtures.requested(meeting, fixtures.member());
 		clock.set(meeting.getCancelDeadlineAt());
 
 		new TransactionTemplate(this.transactionManager).executeWithoutResult((status) -> {
-			this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class, busy.getId());
+			this.jdbcTemplate.queryForObject("select id from participation where id = ? for update", Long.class,
+					locked.getId());
 			runInOtherThread();
 		});
 
