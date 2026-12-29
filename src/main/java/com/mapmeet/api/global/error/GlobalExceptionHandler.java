@@ -6,6 +6,7 @@ import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.tomcat.util.http.InvalidParameterException;
 
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -151,9 +152,13 @@ public class GlobalExceptionHandler {
 		return respond(ErrorResponse.of(ErrorCode.REQUEST_IN_PROGRESS), ErrorCode.REQUEST_IN_PROGRESS);
 	}
 
-	/** DB 연결을 제때 얻지 못해 트랜잭션을 시작하지 못한 요청. 요청이 몰려 연결이 모자라거나 DB에 접속할 수 없을 때다 */
-	@ExceptionHandler(CannotCreateTransactionException.class)
-	ResponseEntity<ErrorResponse> handleConnectionShortage(CannotCreateTransactionException ex) {
+	/**
+	 * DB 연결을 제때 얻지 못한 요청. 요청이 몰려 연결이 모자라거나 DB에 접속할 수 없을 때다. 트랜잭션을 시작하다 실패하면
+	 * CannotCreateTransactionException, 트랜잭션 밖에서 조회하다 실패하면(로그인의 회원 조회 등)
+	 * DataAccessResourceFailureException이 온다
+	 */
+	@ExceptionHandler({ CannotCreateTransactionException.class, DataAccessResourceFailureException.class })
+	ResponseEntity<ErrorResponse> handleConnectionShortage(RuntimeException ex) {
 		log.warn("DB 연결을 얻지 못한 요청", ex);
 
 		return respond(ErrorResponse.of(ErrorCode.SERVER_BUSY), ErrorCode.SERVER_BUSY);
