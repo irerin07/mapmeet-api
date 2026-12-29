@@ -28,4 +28,7 @@ public interface MemberLockRepository {
 	 */
 	void refreshForUpdate(Member member);
 
+	/** {@code refreshForUpdate}와 같지만 {@code findByIdForShare}처럼 바뀌지 않게만 잠근다 */
+	void refreshForShare(Member member);
+
 }

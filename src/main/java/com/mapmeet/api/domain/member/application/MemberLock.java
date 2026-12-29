@@ -59,8 +59,17 @@ public class MemberLock {
 	 * 기다리면 409 {@code REQUEST_IN_PROGRESS}
 	 */
 	public void lockLatest(Member member) {
+		refresh(() -> this.memberRepository.refreshForUpdate(member));
+	}
+
+	/** {@code lockLatest}와 같지만 {@code lockActiveShared}처럼 회원이 바뀌지 않게만 한다 */
+	public void lockLatestShared(Member member) {
+		refresh(() -> this.memberRepository.refreshForShare(member));
+	}
+
+	private static void refresh(Runnable lockingRead) {
 		try {
-			this.memberRepository.refreshForUpdate(member);
+			lockingRead.run();
 		}
 		catch (PessimisticLockingFailureException ex) {
 			throw new ApiException(ErrorCode.REQUEST_IN_PROGRESS);

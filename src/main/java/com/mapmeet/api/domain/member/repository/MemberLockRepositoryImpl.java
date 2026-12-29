@@ -27,8 +27,17 @@ class MemberLockRepositoryImpl implements MemberLockRepository {
 
 	@Override
 	public void refreshForUpdate(Member member) {
+		refresh(member, LockModeType.PESSIMISTIC_WRITE);
+	}
+
+	@Override
+	public void refreshForShare(Member member) {
+		refresh(member, LockModeType.PESSIMISTIC_READ);
+	}
+
+	private void refresh(Member member, LockModeType lockMode) {
 		ShortLockWait.run(this.em, () -> {
-			this.em.refresh(member, LockModeType.PESSIMISTIC_WRITE);
+			this.em.refresh(member, lockMode);
 
 			return member;
 		});
