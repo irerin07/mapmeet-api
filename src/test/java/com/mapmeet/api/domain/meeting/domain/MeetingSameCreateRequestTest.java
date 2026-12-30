@@ -33,6 +33,7 @@ class MeetingSameCreateRequestTest {
 		meeting.edit(draft.build());
 
 		assertThat(meeting.isCreatedFrom(HASH)).isTrue();
+		assertThat(meeting.isCreatedFrom(OTHER_HASH)).isFalse();
 	}
 
 	@Test

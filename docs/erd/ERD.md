@@ -149,6 +149,7 @@ erDiagram
         DATETIME attendance_judged_at
         VARCHAR create_request_key UK
         CHAR create_request_hash
+        DATETIME active_meet_at UK
     }
 
     participation {

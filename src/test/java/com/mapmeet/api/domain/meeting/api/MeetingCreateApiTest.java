@@ -300,6 +300,20 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 진행_중_모임이_3개여도_내용을_바꾼_재전송은_409가_아니라_422다() throws Exception {
+		Member host = fixtures.member();
+		fixtures.meeting(host);
+		fixtures.meeting(host);
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+		String key = UUID.randomUUID().toString();
+		create(host, body, key).andExpect(status().isCreated());
+		body.put("description", "같이 점심 먹어요");
+
+		create(host, body, key).andExpect(status().isUnprocessableContent())
+			.andExpect(jsonPath("$.error.code").value("IDEMPOTENCY_KEY_REUSED"));
+	}
+
+	@Test
 	void 같은_집합_시각에_진행_중인_모임이_있으면_장소가_달라도_409_HOST_SCHEDULE_CONFLICT() throws Exception {
 		Member host = fixtures.member();
 		Meeting existing = fixtures.meeting(host);

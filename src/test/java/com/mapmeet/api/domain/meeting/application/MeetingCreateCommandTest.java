@@ -64,6 +64,31 @@ class MeetingCreateCommandTest {
 						command(1, 1, "저녁", "모임", MEET_AT, 4, JoinType.APPROVAL, ANYONE, 2, 20, 40, null)));
 	}
 
+	/** 위 테스트는 조건·링크가 '없음'에서 바뀌는 경우만 본다. 여기서는 있는 값이 다른 값으로 바뀌는 경우를 본다 */
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("changedToAnotherValue")
+	void 있는_값이_다른_값으로_바뀌어도_해시가_다르다(String field, MeetingCreateCommand before, MeetingCreateCommand after) {
+		assertThat(after.contentHash()).isNotEqualTo(before.contentHash());
+	}
+
+	static Stream<Arguments> changedToAnotherValue() {
+		return Stream.of(
+				Arguments.of("성별 조건", withCondition(condition(GenderCondition.MALE)),
+						withCondition(condition(GenderCondition.FEMALE))),
+				Arguments.of("연령대", withCondition(condition(GenderCondition.ANY, AgeBand.TWENTIES)),
+						withCondition(condition(GenderCondition.ANY, AgeBand.THIRTIES))),
+				Arguments.of("카카오맵 링크", withText("저녁", "모임", URL), withText("저녁", "모임", "https://kko.to/xyz")),
+				Arguments.of("쉼표가 든 제목과 설명", withText("저녁,모임", "식사", URL), withText("저녁", "모임,식사", URL)));
+	}
+
+	private static MeetingCreateCommand withCondition(ParticipationCondition condition) {
+		return command(1, 1, "저녁", "모임", MEET_AT, 4, JoinType.APPROVAL, condition, 2, 20, 40, URL);
+	}
+
+	private static MeetingCreateCommand withText(String title, String description, String kakaoMapUrl) {
+		return command(1, 1, title, description, MEET_AT, 4, JoinType.APPROVAL, ANYONE, 2, 20, 40, kakaoMapUrl);
+	}
+
 	@Test
 	void 연령대_순서와_멱등키만_다르면_해시가_같다() {
 		MeetingCreateCommand first = withAgeBandsAndKey("key-1", AgeBand.TWENTIES, AgeBand.THIRTIES);
