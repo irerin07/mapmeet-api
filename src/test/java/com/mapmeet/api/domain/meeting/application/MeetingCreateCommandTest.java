@@ -11,6 +11,7 @@ import com.mapmeet.api.domain.meeting.domain.AgeBand;
 import com.mapmeet.api.domain.meeting.domain.GenderCondition;
 import com.mapmeet.api.domain.meeting.domain.JoinType;
 import com.mapmeet.api.domain.meeting.domain.ParticipationCondition;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -60,6 +61,19 @@ class MeetingCreateCommandTest {
 				Arguments.of("체크인 끝", command(1, 1, "저녁", "모임", MEET_AT, 4, JoinType.APPROVAL, ANYONE, 2, 20, 50, URL)),
 				Arguments.of("카카오맵 링크",
 						command(1, 1, "저녁", "모임", MEET_AT, 4, JoinType.APPROVAL, ANYONE, 2, 20, 40, null)));
+	}
+
+	@Test
+	void 연령대_순서와_멱등키만_다르면_해시가_같다() {
+		MeetingCreateCommand first = withAgeBandsAndKey("key-1", AgeBand.TWENTIES, AgeBand.THIRTIES);
+		MeetingCreateCommand second = withAgeBandsAndKey("key-2", AgeBand.THIRTIES, AgeBand.TWENTIES);
+
+		assertThat(second.contentHash()).isEqualTo(first.contentHash());
+	}
+
+	private static MeetingCreateCommand withAgeBandsAndKey(String key, AgeBand... ageBands) {
+		return new MeetingCreateCommand(1, 1, 1, "저녁", "모임", MEET_AT, 4, JoinType.APPROVAL,
+				condition(GenderCondition.ANY, ageBands), 2, 20, 40, URL, key);
 	}
 
 	private static ParticipationCondition condition(GenderCondition gender, AgeBand... ageBands) {
