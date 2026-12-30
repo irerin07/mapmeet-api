@@ -285,6 +285,35 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 같은_멱등키로_내용을_바꿔_보내면_422_IDEMPOTENCY_KEY_REUSED이고_처음_모임만_그대로_남는다() throws Exception {
+		Member host = fixtures.member();
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+		String key = UUID.randomUUID().toString();
+		long first = meetingIdOf(create(host, body, key).andExpect(status().isCreated()));
+		body.put("title", "점심 모임");
+
+		create(host, body, key).andExpect(status().isUnprocessableContent())
+			.andExpect(jsonPath("$.error.code").value("IDEMPOTENCY_KEY_REUSED"));
+
+		assertThat(this.jdbcTemplate.queryForList("select id, title from meeting where host_id = ?", host.getId()))
+			.containsExactly(Map.of("id", first, "title", "저녁 모임"));
+	}
+
+	@Test
+	void 진행_중_모임이_3개여도_내용을_바꾼_재전송은_409가_아니라_422다() throws Exception {
+		Member host = fixtures.member();
+		fixtures.meeting(host);
+		fixtures.meeting(host);
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+		String key = UUID.randomUUID().toString();
+		create(host, body, key).andExpect(status().isCreated());
+		body.put("description", "같이 점심 먹어요");
+
+		create(host, body, key).andExpect(status().isUnprocessableContent())
+			.andExpect(jsonPath("$.error.code").value("IDEMPOTENCY_KEY_REUSED"));
+	}
+
+	@Test
 	void 같은_집합_시각에_진행_중인_모임이_있으면_장소가_달라도_409_HOST_SCHEDULE_CONFLICT() throws Exception {
 		Member host = fixtures.member();
 		Meeting existing = fixtures.meeting(host);

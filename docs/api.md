@@ -1,6 +1,6 @@
 # API 문서 (프런트엔드용)
 
-기준일: 2026-12-29. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
+기준일: 2026-12-30. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
 
 API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드포인트마다 메서드와 경로를 코드 표기로 쓴 `###` 제목(예: ### `GET /api/categories`)이 있어야 하고, 빠지거나 없는 API가 적혀 있으면 `ApiDocsCoverageTest`가 빌드를 실패시킨다.
 
@@ -321,6 +321,8 @@ API별 오류는 아래 각 절에 있다.
 
 같은 `Idempotency-Key`로 다시 보내면 모임을 새로 만들지 않고 처음 만든 모임의 `meetingId`를 201로 돌려준다. 그 사이 진행 중 모임이 3개가 되었어도 마찬가지다. 응답을 못 받았을 때는 같은 키로 다시 보내면 된다.
 
+단, 처음과 같은 내용일 때만이다. 같은 키로 한 칸이라도 바꿔 보내면 새 모임을 만들지도, 처음 모임을 고치지도 않고 422 `IDEMPOTENCY_KEY_REUSED`를 준다. `ageBands`의 순서만 다른 것은 같은 내용으로 본다. 바꾼 값이 입력 규칙에 맞지 않으면 400 `VALIDATION_FAILED`가 먼저 나온다.
+
 | 상태 | code | 언제 | 화면에서 할 일 |
 |---|---|---|---|
 | 404 | `PLACE_NOT_FOUND` | 없는 장소이거나, 원본 데이터에서 사라져 숨긴 장소 | 장소를 다시 고르게 한다 |
@@ -336,6 +338,7 @@ API별 오류는 아래 각 절에 있다.
 | 409 | `HOST_SCHEDULE_CONFLICT` | 방장에게 같은 집합 시각의 모집중·마감 모임이 이미 있음 (장소는 상관없음) | 집합 시각을 바꾸게 한다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원의 앞선 개설 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 **같은 `Idempotency-Key`로** 다시 보낸다. 앞 요청이 성공했으면 그 모임을 받는다 |
 | 400 | `INVALID_IDEMPOTENCY_KEY` | `Idempotency-Key` 헤더가 없거나 UUID 형식이 아님 | 화면 버그. 개설 화면을 열 때 UUID를 만들어 붙인다 |
+| 422 | `IDEMPOTENCY_KEY_REUSED` | 이미 모임을 만든 `Idempotency-Key`로 내용을 바꿔 다시 보냄 | `message`를 보여 주고 내 모임으로 보낸다. 바꾼 내용은 저장되지 않았으니 처음 만든 모임을 수정하게 한다. 그대로 다시 보내지 않는다 |
 
 ### `GET /api/meetings`
 

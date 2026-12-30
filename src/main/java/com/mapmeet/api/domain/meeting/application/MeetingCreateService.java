@@ -51,11 +51,16 @@ public class MeetingCreateService {
 		Member host = this.memberLock.lockActive(command.hostId());
 
 		// 회원 행을 잠근 뒤 찾으므로 같은 키의 동시 요청도 앞 요청이 커밋한 모임을 본다. 재전송은 다른 검사(3개 제한 등) 전에 처음 결과를
-		// 돌려준다
-		Optional<Long> alreadyCreated = this.meetingRepository.findIdByCreateRequestKey(host.getId(),
+		// 돌려준다. 내용을 바꿔 보냈으면 바뀐 내용이 저장된 줄 알지 않게 오류로 답한다
+		String contentHash = command.contentHash();
+		Optional<Meeting> alreadyCreated = this.meetingRepository.findByCreateRequestKey(host.getId(),
 				command.createRequestKey());
 		if (alreadyCreated.isPresent()) {
-			return alreadyCreated.get();
+			if (!alreadyCreated.get().isCreatedFrom(contentHash)) {
+				throw new ApiException(ErrorCode.IDEMPOTENCY_KEY_REUSED);
+			}
+
+			return alreadyCreated.get().getId();
 		}
 
 		checkCanCreate(host, now);
@@ -79,7 +84,7 @@ public class MeetingCreateService {
 
 		Meeting meeting = Meeting.open(host, place, category, command.title(), command.description(), schedule,
 				command.capacity(), command.joinType(), command.condition(), command.kakaoMapUrl(),
-				command.createRequestKey());
+				command.createRequestKey(), contentHash);
 
 		this.hostScheduleGuard.save(meeting);
 		this.participationRepository.save(Participation.host(meeting));

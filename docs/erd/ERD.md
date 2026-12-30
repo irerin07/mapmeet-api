@@ -8,7 +8,7 @@
 
 ![ERD](erd.svg)
 
-> erd.svg는 V16까지 반영한 그림입니다 (2026-12-23, [erd.mmd](erd.mmd)에서 생성).
+> erd.svg는 V23까지 반영한 그림입니다 (2026-12-30, [erd.mmd](erd.mmd)에서 생성).
 
 이미지가 보이지 않으면 아래 Mermaid 원본([erd.mmd](erd.mmd))을 쓰세요. 따옴표 없이 작성해 어느 Mermaid 뷰어에서도 그대로 그려집니다. 컬럼 설명은 [schema.sql](schema.sql)의 COMMENT에 있습니다.
 
@@ -148,6 +148,8 @@ erDiagram
         DATETIME canceled_at
         DATETIME attendance_judged_at
         VARCHAR create_request_key UK
+        CHAR create_request_hash
+        DATETIME active_meet_at UK
     }
 
     participation {
@@ -250,7 +252,8 @@ erDiagram
 | 상가정보 분기 재적재 | `place(source, source_id)` UNIQUE, `active` | upsert. 원본에서 사라진 장소는 삭제하지 않고 `active = FALSE` |
 | 비회원 지역별·카테고리별 모임 수 | `place.district_code`, `district`, `meeting.category_id` | 시군구마다 카테고리별 수(`MeetingRepository.countByDistrictAndCategory`). 회원 지도와 같은 조건(`MeetingConditions.visible`)으로 '신청 가능만' 세고 끄는 옵션은 없다. 위치는 주지 않는다: 대표 위치가 없는 새 구는 모임 장소의 평균 위치를 쓰므로, 장소가 하나면 그 좌표가 드러난다 (2026-12-24 결정) |
 | 진행 중 모임 1인당 3개 | `meeting(host_id, status)` 인덱스 | 생성 시 `member` 행을 `FOR UPDATE`로 잠근 뒤 RECRUITING·FULL이면서 `checkin_end_at > 지금`인 모임 수를 확인(`MeetingRepository.countActiveHostedMeetings`). 방장이 종료를 누르지 않아 자동 종료(48시간)를 기다리는 모임은 세지 않음. 잠금은 `MemberRepository.findByIdForUpdate`(트랜잭션의 첫 조회). 잠금 대기는 3초까지만(그 조회 동안만 연결의 `innodb_lock_wait_timeout`을 3으로 줄였다가 되돌림, MySQL은 쿼리별 대기 시간을 지원하지 않음). 넘으면 409 `REQUEST_IN_PROGRESS`. 한 방장의 모임 행은 `host_id`로 충분히 좁혀지므로 인덱스에 `checkin_end_at`을 더하지 않음 (모임 개설 기능에서 판단) |
-| 모임 중복 개설 방지 | `uk_meeting_host_create_request_key` (`host_id`, `create_request_key`) | 2026-12-21 결정. 화면이 개설 화면마다 만든 UUID를 `Idempotency-Key` 헤더로 보낸다. 서비스가 `member` 행을 잠근 뒤 같은 방장·같은 키의 모임을 찾으면 새로 만들지 않고 그 모임 ID를 돌려준다(3개 제한 등 다른 검사보다 먼저). 유니크 제약이 마지막 안전장치. 키 없는 옛 모임은 NULL |
+| 모임 중복 개설 방지 | `uk_meeting_host_create_request_key` (`host_id`, `create_request_key`) | 2026-12-21 결정. 화면이 개설 화면마다 만든 UUID를 `Idempotency-Key` 헤더로 보낸다. 서비스가 `member` 행을 잠근 뒤 같은 방장·같은 키의 모임을 찾으면 새로 만들지 않고 그 모임 ID를 돌려준다(내용이 처음과 같을 때. 다르면 아래 줄. 3개 제한 등 다른 검사보다 먼저). 유니크 제약이 마지막 안전장치. 키 없는 옛 모임은 NULL |
+| 같은 멱등키로 바뀐 내용 거절 | `meeting.create_request_hash` (Flyway V23), `Meeting.isCreatedFrom` | 2026-12-30 결정. 같은 키로 온 요청의 내용 해시(SHA-256)가 처음과 다르면 모임을 만들지도 고치지도 않고 422 `IDEMPOTENCY_KEY_REUSED`로 답한다. 모임은 나중에 고칠 수 있어 지금 값이 아니라 처음 요청의 해시와 비교한다. 비교는 앱이 하고 DB 제약은 없다. V23 전 모임은 NULL이라 비교하지 않고 그 모임 ID를 돌려준다 |
 | 방장 같은 시각 중복 개설 금지 | `uk_meeting_active_meet_at` (`active_meet_at`, `host_id`) (Flyway V22) | 2026-12-21 결정. 방장은 같은 집합 시각(`meet_at`)에 모집중·마감 모임을 둘 가질 수 없다(장소 무관, 다른 기기에서 각각 연 경우 포함). 먼저 `MeetingRepository.existsActiveHostedMeetingAt`으로 확인하고, 동시에 열거나 고쳐 겹치면 유니크 제약이 막는다. `active_meet_at`은 진행 중일 때만 집합 시각이고 종료·취소되면 NULL이다. 시각이 다른 겹침(19:00과 19:30)은 모임에 종료 예정 시각이 없어 막지 않음(백로그) |
 | 모임 제목 | `meeting.title` VARCHAR(100) NOT NULL | 필수, 30자까지 (2026-12-20 결정). 길이는 요청 검사에서 막고, 컬럼은 여유를 둠 |
 | 모임 개설 시간 범위 | `cancel_deadline_at`, `checkin_start_at`, `checkin_end_at`, `meet_at` | 2026-12-20 결정. 방장이 신청 마감을 집합 1~24시간 전(정수 시간)으로 정함. 체크인은 집합 0~60분 전부터 10~60분 뒤까지, 10분 단위. 신청 마감 시각이 지금보다 뒤여야 하고, 집합 날짜는 오늘 + 2개월 날짜까지(달 끝은 그 달 마지막 날, 예: 12/31 → 2/28). 애플리케이션에서 검사 |
