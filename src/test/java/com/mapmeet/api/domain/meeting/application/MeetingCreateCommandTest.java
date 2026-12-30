@@ -2,6 +2,7 @@ package com.mapmeet.api.domain.meeting.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.lang.reflect.RecordComponent;
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -69,6 +70,20 @@ class MeetingCreateCommandTest {
 		MeetingCreateCommand second = withAgeBandsAndKey("key-2", AgeBand.THIRTIES, AgeBand.TWENTIES);
 
 		assertThat(second.contentHash()).isEqualTo(first.contentHash());
+	}
+
+	/**
+	 * 칸을 더하고 contentHash()에 넣지 않으면 그 칸만 바꾼 요청이 같은 내용으로 보인다. 깨지면 해시와 changed()에 새 칸을 넣고 이
+	 * 목록을 고친다
+	 */
+	@Test
+	void 입력_칸이_바뀌면_해시에_넣을지_다시_확인한다() {
+		assertThat(MeetingCreateCommand.class.getRecordComponents()).extracting(RecordComponent::getName)
+			.containsExactlyInAnyOrder("hostId", "placeId", "categoryId", "title", "description", "meetAt", "capacity",
+					"joinType", "condition", "deadlineHoursBefore", "checkinStartMinutesBefore",
+					"checkinEndMinutesAfter", "kakaoMapUrl", "createRequestKey");
+		assertThat(ParticipationCondition.class.getRecordComponents()).extracting(RecordComponent::getName)
+			.containsExactlyInAnyOrder("genderCondition", "ageBands");
 	}
 
 	private static MeetingCreateCommand withAgeBandsAndKey(String key, AgeBand... ageBands) {
