@@ -1,6 +1,12 @@
 package com.mapmeet.api.domain.meeting.application;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
+import java.util.HexFormat;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.mapmeet.api.domain.meeting.domain.JoinType;
 import com.mapmeet.api.domain.meeting.domain.ParticipationCondition;
@@ -13,4 +19,37 @@ public record MeetingCreateCommand(long hostId, long placeId, long categoryId, S
 		LocalDateTime meetAt, Integer capacity, JoinType joinType, ParticipationCondition condition,
 		int deadlineHoursBefore, int checkinStartMinutesBefore, int checkinEndMinutesAfter, String kakaoMapUrl,
 		String createRequestKey) {
+
+	/**
+	 * 방장이 입력한 내용의 SHA-256(16진수 64자). 같은 멱등키로 다시 온 요청이 처음과 같은 내용인지 가린다. 입력 칸을 더하면 여기에도 넣는다
+	 */
+	public String contentHash() {
+		String content = Stream
+			.of(this.placeId, this.categoryId, this.title, this.description, this.meetAt, this.capacity, this.joinType,
+					this.condition.genderCondition(), this.condition.ageBands(), this.deadlineHoursBefore,
+					this.checkinStartMinutesBefore, this.checkinEndMinutesAfter, this.kakaoMapUrl)
+			.map(MeetingCreateCommand::withLength)
+			.collect(Collectors.joining());
+
+		return sha256(content);
+	}
+
+	/** 길이를 앞에 붙여, 이어 붙였을 때 앞 칸의 끝과 뒤 칸의 처음이 섞이지 않게 한다 */
+	private static String withLength(Object value) {
+		String text = String.valueOf(value);
+
+		return text.length() + ":" + text;
+	}
+
+	private static String sha256(String content) {
+		try {
+			byte[] digest = MessageDigest.getInstance("SHA-256").digest(content.getBytes(StandardCharsets.UTF_8));
+
+			return HexFormat.of().formatHex(digest);
+		}
+		catch (NoSuchAlgorithmException ex) {
+			throw new IllegalStateException("SHA-256을 쓸 수 없습니다", ex);
+		}
+	}
+
 }
