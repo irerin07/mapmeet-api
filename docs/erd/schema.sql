@@ -154,6 +154,7 @@ CREATE TABLE meeting (
     attendance_judged_at DATETIME     NULL     COMMENT '노쇼 판정 배치 완료 시각 (중복 실행 방지)',
     kakao_map_url       VARCHAR(500)  NULL     COMMENT '방장이 붙여 넣은 카카오맵 링크',
     create_request_key  VARCHAR(36)   NULL     COMMENT '개설 요청 멱등키(UUID). 같은 키 재요청은 이 모임을 돌려준다',
+    create_request_hash CHAR(64)      NULL     COMMENT '개설 요청 내용의 SHA-256. 같은 키로 다른 내용이 오면 거절한다. NULL = 비교하지 않음',
     ended_at            DATETIME      NULL,
     canceled_at         DATETIME      NULL,
     cancel_type         ENUM('NO_PARTICIPANTS','AGREED','ADMIN') NULL

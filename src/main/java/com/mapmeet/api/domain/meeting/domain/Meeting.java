@@ -115,6 +115,10 @@ public class Meeting extends BaseTimeEntity {
 	@Column(name = "create_request_key", length = 36)
 	private String createRequestKey;
 
+	/** 모임을 만든 요청 내용의 해시. 모임을 고쳐도 바뀌지 않는다. 이 칸이 생기기 전 모임은 null */
+	@Column(name = "create_request_hash", length = 64, columnDefinition = "char(64)")
+	private String createRequestHash;
+
 	@Column(name = "ended_at")
 	private LocalDateTime endedAt;
 
@@ -130,7 +134,7 @@ public class Meeting extends BaseTimeEntity {
 	private Meeting(Member host, Place place, Category category, String title, String description, LocalDateTime meetAt,
 			Integer capacity, JoinType joinType, GenderCondition genderCondition, Set<AgeBand> ageBands,
 			LocalDateTime cancelDeadlineAt, LocalDateTime checkinStartAt, LocalDateTime checkinEndAt,
-			String kakaoMapUrl, String createRequestKey) {
+			String kakaoMapUrl, String createRequestKey, String createRequestHash) {
 		this.host = host;
 		this.place = place;
 		this.category = category;
@@ -148,6 +152,7 @@ public class Meeting extends BaseTimeEntity {
 		this.status = MeetingStatus.RECRUITING;
 		this.kakaoMapUrl = kakaoMapUrl;
 		this.createRequestKey = createRequestKey;
+		this.createRequestHash = createRequestHash;
 	}
 
 	/** 방장이 새 모임을 연다. 모집중 상태로 시작하고, 방장은 승인 인원 1명으로 센다 (방장 참가 행은 서비스가 함께 저장한다) */
@@ -181,6 +186,11 @@ public class Meeting extends BaseTimeEntity {
 	/** 엔티티 없이 조회한 목록 행에도 같은 규칙을 쓴다 */
 	public static boolean isApplicationClosed(LocalDateTime cancelDeadlineAt, LocalDateTime now) {
 		return !now.isBefore(cancelDeadlineAt);
+	}
+
+	/** 같은 멱등키로 다시 온 요청이 이 모임을 만든 요청과 같은 내용인지. 해시가 없는 옛 모임은 비교할 수 없어 같은 요청으로 본다 */
+	public boolean isCreatedFrom(String requestHash) {
+		return this.createRequestHash == null || this.createRequestHash.equals(requestHash);
 	}
 
 	public boolean isHostedBy(Member member) {
