@@ -37,6 +37,7 @@ public enum ErrorCode {
 	HOST_SCHEDULE_CONFLICT(HttpStatus.CONFLICT, "같은 집합 시각에 이미 진행 중인 모임이 있습니다. 집합 시각을 바꿔 주세요."),
 	REQUEST_IN_PROGRESS(HttpStatus.CONFLICT, "같은 요청을 처리하고 있습니다. 잠시 뒤 다시 시도해 주세요."),
 	INVALID_IDEMPOTENCY_KEY(HttpStatus.BAD_REQUEST, "요청 키가 없거나 형식이 올바르지 않습니다. 앱을 최신 버전으로 업데이트해 주세요."),
+	IDEMPOTENCY_KEY_REUSED(HttpStatus.UNPROCESSABLE_CONTENT, "이미 모임이 만들어졌습니다. 내 모임에서 확인하고 수정해 주세요."),
 
 	// 지도
 	MAP_AREA_TOO_LARGE(HttpStatus.BAD_REQUEST, "지도를 더 확대해 주세요."),
