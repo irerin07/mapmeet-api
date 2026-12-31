@@ -1,6 +1,6 @@
 # API 문서 (프런트엔드용)
 
-기준일: 2026-12-30. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
+기준일: 2026-12-31. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
 
 API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드포인트마다 메서드와 경로를 코드 표기로 쓴 `###` 제목(예: ### `GET /api/categories`)이 있어야 하고, 빠지거나 없는 API가 적혀 있으면 `ApiDocsCoverageTest`가 빌드를 실패시킨다.
 
@@ -285,7 +285,7 @@ API별 오류는 아래 각 절에 있다.
 | `categoryId` | number | 필수. `GET /api/categories`의 `id` |
 | `title` | string | 필수, 30자까지 |
 | `description` | string | 필수, 2000자까지 |
-| `meetAt` | datetime | 필수. 집합 시각. 10분 단위, 초 없음 (예: `19:00`, `19:10`). 오늘부터 2개월 뒤 날짜까지. 연도가 2000~2099년을 벗어나면 `MEET_AT_TOO_FAR` 같은 날짜 오류 대신 `VALIDATION_FAILED` |
+| `meetAt` | datetime | 필수. 집합 시각. 10분 단위, 초 없음 (예: `19:00`, `19:10`). 오늘부터 2개월 뒤 날짜까지. 연도가 2000~2099년 밖이면 `VALIDATION_FAILED` |
 | `capacity` | number \| null | 방장 포함 2~999명. `null`이면 정원 제한 없음 (마감되지 않고 신청 마감까지 모집) |
 | `joinType` | string | 필수. `APPROVAL`(방장 승인) 또는 `INSTANT`(바로 참가) |
 | `genderCondition` | string | 필수. `ANY`, `MALE`, `FEMALE` |
