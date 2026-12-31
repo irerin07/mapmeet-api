@@ -231,6 +231,25 @@ class MeetingCreateRequestTest {
 		assertThat(violatedFields(draft)).containsExactly("meetAt");
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = { "2000-01-01T00:00", "2099-12-31T23:50" })
+	void 집합_시각의_연도가_2000년부터_2099년까지면_통과한다(String meetAt) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.meetAt = LocalDateTime.parse(meetAt);
+
+		assertThat(violatedFields(draft)).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "1999-12-31T23:50", "2100-01-01T00:00", "-999999999-01-01T00:00", "+999999999-12-31T23:50" })
+	void 집합_시각의_연도가_2000년보다_앞이거나_2099년보다_뒤면_거부한다(String meetAt) {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.meetAt = LocalDateTime.parse(meetAt);
+
+		assertThat(violatedFields(draft)).containsExactly("meetAt");
+	}
+
 	@Test
 	void 카카오맵_링크가_500자를_넘으면_거부한다() {
 		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();

@@ -11,11 +11,6 @@ final class FilterParameters {
 
 	static final String PERIOD_MESSAGE = "날짜를 확인해 주세요. 종료일은 시작일과 같거나 뒤여야 합니다.";
 
-	/** DB가 다룰 수 없는 먼 날짜가 쿼리까지 가지 않게 막는 범위 */
-	private static final LocalDate EARLIEST = LocalDate.of(2000, 1, 1);
-
-	private static final LocalDate LATEST = LocalDate.of(2099, 12, 31);
-
 	private FilterParameters() {
 	}
 
@@ -38,7 +33,7 @@ final class FilterParameters {
 	}
 
 	private static boolean isSupported(LocalDate date) {
-		return date == null || (!date.isBefore(EARLIEST) && !date.isAfter(LATEST));
+		return date == null || SupportedDates.contains(date);
 	}
 
 }
