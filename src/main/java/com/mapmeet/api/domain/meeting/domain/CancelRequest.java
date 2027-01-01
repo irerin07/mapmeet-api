@@ -28,6 +28,9 @@ import org.hibernate.annotations.CreationTimestamp;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class CancelRequest {
 
+	/** 참가자의 응답을 몇 시간 기다리는지 */
+	private static final int RESPONSE_HOURS = 2;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -51,7 +54,7 @@ public class CancelRequest {
 	@Column(name = "requested_at", nullable = false, updatable = false)
 	private LocalDateTime requestedAt;
 
-	/** requested_at + 2시간 */
+	/** requested_at + 2시간. 집합 시각이 먼저 오면 집합 시각 */
 	@Column(name = "expires_at", nullable = false)
 	private LocalDateTime expiresAt;
 
@@ -64,6 +67,41 @@ public class CancelRequest {
 		this.eligibleCount = eligibleCount;
 		this.expiresAt = expiresAt;
 		this.status = CancelRequestStatus.PENDING;
+	}
+
+	/** 방장이 취소를 요청한다. 요청할 수 있는지는 부르는 쪽이 모임을 잠그고 먼저 확인한다 */
+	public static CancelRequest open(Meeting meeting, String reason, LocalDateTime now) {
+		LocalDateTime responseDueAt = now.plusHours(RESPONSE_HOURS);
+		LocalDateTime expiresAt = responseDueAt.isBefore(meeting.getMeetAt()) ? responseDueAt : meeting.getMeetAt();
+
+		return new CancelRequest(meeting, reason, meeting.getApprovedCount() - 1, expiresAt);
+	}
+
+	public boolean isExpiredAt(LocalDateTime now) {
+		return !now.isBefore(this.expiresAt);
+	}
+
+	/**
+	 * 끝날 때까지 응답하지 않은 참가자를 동의로 세는지. 집합 시각에 끝나는 요청은 세지 않는다. 세면 오지 않은 방장이 무응답을 모아 취소하고 노쇼를
+	 * 피할 수 있다
+	 */
+	public boolean countsSilenceAsAgreement() {
+		return this.expiresAt.isBefore(this.meeting.getMeetAt());
+	}
+
+	/** 지금까지의 표로 승인하거나 거절한다. 아직 과반이 정해지지 않았고 시간이 남았으면 그대로 둔다 */
+	public void settle(CancelTally tally, LocalDateTime now) {
+		CancelRequestStatus result = isExpiredAt(now) ? resultAtExpiry(tally) : tally.result();
+		if (result == CancelRequestStatus.PENDING) {
+			return;
+		}
+
+		this.status = result;
+		this.resolvedAt = now;
+	}
+
+	private CancelRequestStatus resultAtExpiry(CancelTally tally) {
+		return countsSilenceAsAgreement() ? tally.withSilenceAgreed().result() : CancelRequestStatus.REJECTED;
 	}
 
 }

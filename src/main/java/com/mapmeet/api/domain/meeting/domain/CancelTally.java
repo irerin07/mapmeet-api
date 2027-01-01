@@ -17,6 +17,11 @@ public record CancelTally(long eligible, long agreed, long disagreed) {
 		return CancelRequestStatus.PENDING;
 	}
 
+	/** 아직 투표하지 않은 참가자를 모두 동의로 센 표 */
+	public CancelTally withSilenceAgreed() {
+		return new CancelTally(this.eligible, this.eligible - this.disagreed, this.disagreed);
+	}
+
 	private boolean isMajority(long votes) {
 		return votes * 2 > this.eligible;
 	}
