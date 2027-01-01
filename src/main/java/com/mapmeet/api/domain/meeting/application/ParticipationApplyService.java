@@ -166,17 +166,19 @@ public class ParticipationApplyService {
 		if (!meeting.accepts(member)) {
 			throw new ApiException(ErrorCode.PARTICIPATION_CONDITION_NOT_MET);
 		}
+
+		// 곧 없어질 수 있는 모임에 사람을 들이지 않는다 (2027-01-01 사용자 결정). 기다렸다 다시 신청하라고 알리므로, 기다려도 안 되는
+		// 이유를 모두
+		// 본 뒤에 확인한다
+		if (this.cancelRequestRepository.existsPending(meeting.getId())) {
+			throw new ApiException(ErrorCode.CANCEL_REQUEST_IN_PROGRESS);
+		}
 	}
 
 	/** 승인제 모임도 정원이 차면 모집중이 아니므로 신청을 받지 않는다 */
-	private void checkAcceptingApplications(Meeting meeting, LocalDateTime now) {
+	private static void checkAcceptingApplications(Meeting meeting, LocalDateTime now) {
 		if (!meeting.isActive()) {
 			throw new ApiException(ErrorCode.MEETING_NOT_ACTIVE);
-		}
-
-		// 곧 없어질 수 있는 모임에 사람을 들이지 않는다 (2027-01-01 사용자 결정)
-		if (this.cancelRequestRepository.existsPending(meeting.getId())) {
-			throw new ApiException(ErrorCode.CANCEL_REQUEST_IN_PROGRESS);
 		}
 
 		// 지도에는 안 나오지만 모임 주소를 아는 사람이 신청할 수 있다

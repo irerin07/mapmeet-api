@@ -7,8 +7,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * 모임 취소·수정이 본 작업 앞에 따로 커밋하는 준비 작업(신청 자동 거절)을 해도 되는 요청인지 본다. 잠그지 않으므로 본 작업은 모임을 잠근 뒤 다시
- * 확인하고, 401·404·403도 거기서 낸다
+ * 모임 취소·수정·취소 요청이 본 작업 앞에 따로 커밋하는 준비 작업(신청 자동 거절, 시간이 다 된 취소 요청 끝내기)을 해도 되는 요청인지 본다. 잠그지
+ * 않으므로 본 작업은 모임을 잠근 뒤 다시 확인하고, 401·404·403도 거기서 낸다
  */
 @Component
 @RequiredArgsConstructor

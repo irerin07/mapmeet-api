@@ -48,6 +48,23 @@ class CancelRequestPendingTest extends IntegrationTestSupport {
 		apply(applicant, meeting).andExpect(status().isCreated());
 	}
 
+	/** 취소 요청이 끝나도 신청할 수 없는 모임이면, 기다리라고 하지 않고 그 이유를 알린다 */
+	@Test
+	void 취소_요청이_끝나도_신청할_수_없는_모임이면_그_이유를_먼저_알린다() throws Exception {
+		Meeting closed = withParticipant(fixtures.member(), JoinType.APPROVAL);
+		Meeting hidden = withParticipant(fixtures.member(), JoinType.APPROVAL);
+		open(closed);
+		open(hidden);
+		this.jdbcTemplate.update("update place set active = false where id = ?", hidden.getPlace().getId());
+
+		apply(fixtures.member(), hidden).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("MEETING_PLACE_HIDDEN"));
+
+		clock.set(closed.getCancelDeadlineAt());
+		apply(fixtures.member(), closed).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("APPLICATION_CLOSED"));
+	}
+
 	@Test
 	void 취소_요청_중에는_승인할_수_없고_거절된_뒤에는_할_수_있다() throws Exception {
 		Member host = fixtures.member();
