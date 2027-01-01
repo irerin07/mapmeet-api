@@ -43,6 +43,16 @@ class RejectedRequestHttpTest extends IntegrationTestSupport {
 		assertError(send("POST", path, "application/json", ""), 400, "INVALID_REQUEST");
 	}
 
+	/** 톰캣이 앱에 넘기지 않고 거절하는 주소다. 톰캣의 기본 답은 HTML이라 화면이 code를 읽을 수 없다 */
+	@ParameterizedTest
+	@ValueSource(strings = { "/api/meetings/1%2F2", "/api/meetings/1%5C2", "/api/meetings/1%00" })
+	void 톰캣이_거절한_주소도_400_INVALID_REQUEST(String path) throws Exception {
+		HttpResponse<String> response = send("GET", path, "application/json", "");
+
+		assertError(response, 400, "INVALID_REQUEST");
+		assertThat(response.headers().firstValue("Content-Type")).hasValue("application/json");
+	}
+
 	private static void assertError(HttpResponse<String> response, int status, String code) {
 		assertThat(response.statusCode()).isEqualTo(status);
 		assertThat(response.body()).contains("\"code\":\"" + code + "\"");
