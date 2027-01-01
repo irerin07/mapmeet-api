@@ -14,10 +14,10 @@ class CancelRequestTest {
 	private static final LocalDateTime MEET_AT = LocalDateTime.of(2027, 1, 6, 19, 0);
 
 	@ParameterizedTest(name = "{0}에 요청하면 {1}에 끝난다")
-	@CsvSource({ "2027-01-06T10:00, 2027-01-06T12:00", "2027-01-06T16:59, 2027-01-06T18:59",
-			"2027-01-06T17:00, 2027-01-06T19:00", "2027-01-06T17:01, 2027-01-06T19:00",
+	@CsvSource({ "2027-01-06T10:00, 2027-01-06T12:00", "2027-01-06T16:50, 2027-01-06T18:50",
+			"2027-01-06T16:50:01, 2027-01-06T19:00", "2027-01-06T17:00, 2027-01-06T19:00",
 			"2027-01-06T18:59, 2027-01-06T19:00" })
-	void 요청은_2시간_뒤에_끝나고_집합_시각을_넘기지_않는다(LocalDateTime requestedAt, LocalDateTime expiresAt) {
+	void 요청은_2시간_뒤에_끝나고_끝날_때가_집합_10분_전을_넘기면_집합_시각에_끝난다(LocalDateTime requestedAt, LocalDateTime expiresAt) {
 		assertThat(requestedAt(requestedAt).getExpiresAt()).isEqualTo(expiresAt);
 	}
 
@@ -60,7 +60,7 @@ class CancelRequestTest {
 	/** 끝내는 작업이 늦게 돌아도, 모이기로 한 시각이 된 모임을 무응답으로 취소하지 않는다 */
 	@Test
 	void 집합_시각_전에_끝난_요청도_집합_시각이_되도록_결론이_안_났으면_거절된다() {
-		LocalDateTime requestedAt = MEET_AT.minusHours(2).minusSeconds(30);
+		LocalDateTime requestedAt = MEET_AT.minusHours(2).minusMinutes(10);
 
 		CancelRequest before = requestedAt(requestedAt);
 		before.settle(new CancelTally(3, 1, 0), MEET_AT.minusSeconds(1));
@@ -69,6 +69,14 @@ class CancelRequestTest {
 		CancelRequest late = requestedAt(requestedAt);
 		late.settle(new CancelTally(3, 1, 0), MEET_AT);
 		assertThat(late.getStatus()).isEqualTo(CancelRequestStatus.REJECTED);
+	}
+
+	/** 끝내는 작업이 집합 시각에야 돌아 안내와 다르게 거절되는 일이 없도록 10분을 남긴다 */
+	@Test
+	void 무응답은_집합_2시간_10분_전까지_한_요청에서만_동의로_센다() {
+		assertThat(requestedAt(MEET_AT.minusHours(2).minusMinutes(10)).countsSilenceAsAgreement()).isTrue();
+		assertThat(requestedAt(MEET_AT.minusHours(2).minusMinutes(10).plusSeconds(1)).countsSilenceAsAgreement())
+			.isFalse();
 	}
 
 	@Test

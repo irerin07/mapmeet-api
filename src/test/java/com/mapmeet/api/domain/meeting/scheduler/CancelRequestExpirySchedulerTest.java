@@ -134,7 +134,7 @@ class CancelRequestExpirySchedulerTest extends IntegrationTestSupport {
 
 	@Test
 	void 작업이_잠금을_기다리는_사이_집합_시각이_되면_거절된다() {
-		CancelRequest request = openAt(this.meeting.getMeetAt().minusHours(2).minusMinutes(1));
+		CancelRequest request = openAt(this.meeting.getMeetAt().minusHours(2).minusMinutes(10));
 		clock.set(request.getExpiresAt());
 
 		startsWhileWaiting(this.scheduler::closeExpiredCancelRequests);
@@ -145,7 +145,7 @@ class CancelRequestExpirySchedulerTest extends IntegrationTestSupport {
 
 	@Test
 	void 방장의_재요청이_잠금을_기다리는_사이_집합_시각이_되면_앞_요청은_거절된다() {
-		CancelRequest request = openAt(this.meeting.getMeetAt().minusHours(2).minusMinutes(1));
+		CancelRequest request = openAt(this.meeting.getMeetAt().minusHours(2).minusMinutes(10));
 		clock.set(request.getExpiresAt());
 		AtomicReference<MvcResult> response = new AtomicReference<>();
 

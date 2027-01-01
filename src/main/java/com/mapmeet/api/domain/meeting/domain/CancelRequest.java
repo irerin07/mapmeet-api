@@ -31,6 +31,12 @@ public class CancelRequest {
 	/** 참가자의 응답을 몇 시간 기다리는지 */
 	private static final int RESPONSE_HOURS = 2;
 
+	/**
+	 * 무응답을 동의로 세려면 끝나는 시각과 집합 시각 사이에 남아야 하는 시간. 더 촉박하면 끝내는 작업이 집합 시각에야 돌아, 동의로 센다고 알린 요청이
+	 * 거절될 수 있다 (2027-01-01 사용자 결정)
+	 */
+	private static final int MINUTES_LEFT_TO_CLOSE = 10;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -54,7 +60,7 @@ public class CancelRequest {
 	@Column(name = "requested_at", nullable = false, updatable = false)
 	private LocalDateTime requestedAt;
 
-	/** requested_at + 2시간. 집합 시각이 먼저 오면 집합 시각 */
+	/** requested_at + 2시간. 그때가 집합 10분 전을 넘기면 집합 시각 */
 	@Column(name = "expires_at", nullable = false)
 	private LocalDateTime expiresAt;
 
@@ -72,7 +78,8 @@ public class CancelRequest {
 	/** 방장이 취소를 요청한다. 요청할 수 있는지는 부르는 쪽이 모임을 잠그고 먼저 확인한다 */
 	public static CancelRequest open(Meeting meeting, String reason, LocalDateTime now) {
 		LocalDateTime responseDueAt = now.plusHours(RESPONSE_HOURS);
-		LocalDateTime expiresAt = responseDueAt.isBefore(meeting.getMeetAt()) ? responseDueAt : meeting.getMeetAt();
+		LocalDateTime lastDueAt = meeting.getMeetAt().minusMinutes(MINUTES_LEFT_TO_CLOSE);
+		LocalDateTime expiresAt = responseDueAt.isAfter(lastDueAt) ? meeting.getMeetAt() : responseDueAt;
 
 		return new CancelRequest(meeting, reason, meeting.getApprovedCount() - 1, expiresAt);
 	}
