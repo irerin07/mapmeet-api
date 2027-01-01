@@ -101,6 +101,27 @@ class CancelRequestLatestApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 모임이_취소된_뒤에도_방장과_참가자가_볼_수_있다() throws Exception {
+		CancelRequest request = open("개인 사정");
+		vote(this.participant, request, true);
+		vote(this.other, request, true);
+
+		latest(this.participant).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.status").value("APPROVED"))
+			.andExpect(jsonPath("$.data.myVote").value(true));
+		latest(this.host).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("APPROVED"));
+	}
+
+	@Test
+	void 없는_모임이면_404_MEETING_NOT_FOUND() throws Exception {
+		this.mockMvc
+			.perform(get("/api/meetings/{meetingId}/cancel-requests/latest", Long.MAX_VALUE)
+				.with(auth.as(this.participant)))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("MEETING_NOT_FOUND"));
+	}
+
+	@Test
 	void 로그인하지_않으면_401() throws Exception {
 		this.mockMvc.perform(get("/api/meetings/{meetingId}/cancel-requests/latest", this.meeting.getId()))
 			.andExpect(status().isUnauthorized());

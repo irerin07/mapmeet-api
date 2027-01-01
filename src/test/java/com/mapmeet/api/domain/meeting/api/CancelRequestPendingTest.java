@@ -5,6 +5,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
+
 import com.mapmeet.api.domain.meeting.domain.CancelRequest;
 import com.mapmeet.api.domain.meeting.domain.CancelTally;
 import com.mapmeet.api.domain.meeting.domain.JoinType;
@@ -21,6 +29,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** 취소 요청이 진행되는 동안의 신청·승인·거절. 곧 없어질 수 있는 모임에 사람을 들이지 않는다 (2027-01-01 결정) */
 class CancelRequestPendingTest extends IntegrationTestSupport {
@@ -30,6 +40,9 @@ class CancelRequestPendingTest extends IntegrationTestSupport {
 
 	@Autowired
 	JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	PlatformTransactionManager transactionManager;
 
 	@ParameterizedTest
 	@EnumSource(JoinType.class)
@@ -91,6 +104,41 @@ class CancelRequestPendingTest extends IntegrationTestSupport {
 		decide(host, waiting, "reject").andExpect(status().isNoContent());
 
 		assertThat(statusOf(waiting)).isEqualTo(ParticipationStatus.REJECTED);
+	}
+
+	/** 먼저 확인할 때는 요청이 없었어도, 모임을 기다린 뒤에는 새로 생긴 요청을 본다 */
+	@Test
+	void 취소_요청이_저장되는_사이_들어온_신청과_승인도_막는다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = withParticipant(host, JoinType.APPROVAL);
+		Participation waiting = fixtures.requested(meeting, fixtures.member());
+		Member applicant = fixtures.member();
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+
+		try {
+			List<Future<ResultActions>> late = new ArrayList<>();
+			new TransactionTemplate(this.transactionManager).executeWithoutResult((status) -> {
+				this.jdbcTemplate.queryForObject("select id from meeting where id = ? for update", Long.class,
+						meeting.getId());
+				open(meeting);
+				late.add(executor.submit(() -> apply(applicant, meeting)));
+				late.add(executor.submit(() -> decide(host, waiting, "approve")));
+				// 둘 다 모임 잠금 앞에서 기다리게 한다
+				LockSupport.parkNanos(TimeUnit.SECONDS.toNanos(1));
+				assertThat(late).noneMatch(Future::isDone);
+			});
+
+			for (Future<ResultActions> response : late) {
+				response.get(20, TimeUnit.SECONDS)
+					.andExpect(status().isConflict())
+					.andExpect(jsonPath("$.error.code").value("CANCEL_REQUEST_IN_PROGRESS"));
+			}
+		}
+		finally {
+			executor.shutdownNow();
+		}
+
+		assertThat(statusOf(waiting)).isEqualTo(ParticipationStatus.REQUESTED);
 	}
 
 	private Meeting withParticipant(Member host, JoinType joinType) {

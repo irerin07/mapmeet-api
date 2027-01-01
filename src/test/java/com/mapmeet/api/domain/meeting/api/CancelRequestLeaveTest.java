@@ -19,12 +19,16 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /** 취소 요청 중에 참가자가 나가면 남은 참가자만으로 다시 판정한다 (2027-01-01 결정) */
 class CancelRequestLeaveTest extends IntegrationTestSupport {
 
 	@Autowired
 	CancelRequestRepository cancelRequestRepository;
+
+	@Autowired
+	JdbcTemplate jdbcTemplate;
 
 	private Member host;
 
@@ -66,6 +70,34 @@ class CancelRequestLeaveTest extends IntegrationTestSupport {
 		assertThat(canceled.getApprovedCount()).isEqualTo(2);
 		assertThat(fixtures.find(Participation.class, this.participationOfThird.getId()).getStatus())
 			.isEqualTo(ParticipationStatus.CANCELED);
+	}
+
+	@Test
+	void 나간_사람을_빼면_모두_투표한_동수가_될_때_바로_거절된다() throws Exception {
+		CancelRequest request = open();
+		vote(this.first, request, true);
+		vote(this.second, request, false);
+		assertThat(statusOf(request)).isEqualTo(CancelRequestStatus.PENDING);
+
+		leave(this.third);
+
+		assertThat(statusOf(request)).isEqualTo(CancelRequestStatus.REJECTED);
+		assertThat(reloadedMeeting().getStatus()).isEqualTo(MeetingStatus.RECRUITING);
+	}
+
+	@Test
+	void 신청_마감_뒤에_나가서_모임이_취소돼도_늦은_취소가_함께_기록된다() throws Exception {
+		clock.set(this.meeting.getCancelDeadlineAt());
+		CancelRequest request = open();
+		vote(this.first, request, true);
+		leave(this.second);
+
+		leave(this.third);
+
+		assertThat(reloadedMeeting().getStatus()).isEqualTo(MeetingStatus.CANCELED);
+		assertThat(this.jdbcTemplate.queryForList("select type from penalty_event where member_id = ?", String.class,
+				this.third.getId()))
+			.containsExactly("LATE_CANCEL");
 	}
 
 	@Test

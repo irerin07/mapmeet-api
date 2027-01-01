@@ -52,6 +52,17 @@ class CancelVoteApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 없는_모임이면_404_MEETING_NOT_FOUND() throws Exception {
+		this.mockMvc
+			.perform(post("/api/meetings/{meetingId}/cancel-requests/{cancelRequestId}/votes", Long.MAX_VALUE, 1)
+				.with(auth.as(this.first))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"agree\": true}"))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("MEETING_NOT_FOUND"));
+	}
+
+	@Test
 	void 과반이_동의하면_나머지_표를_기다리지_않고_모임이_취소된다() throws Exception {
 		CancelRequest request = open();
 

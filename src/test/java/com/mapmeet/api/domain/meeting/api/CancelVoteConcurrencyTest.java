@@ -61,6 +61,21 @@ class CancelVoteConcurrencyTest extends IntegrationTestSupport {
 		assertThat(this.jdbcTemplate.queryForObject("select count(*) from sanction", Integer.class)).isEqualTo(1);
 	}
 
+	@RepeatedTest(5)
+	void 방장이_취소_요청을_연타해도_하나만_저장된다() throws Exception {
+		Member host = fixtures.member();
+		Meeting meeting = fixtures.meeting(host);
+		participants(meeting, 1);
+
+		List<MockHttpServletResponse> responses = sendAtOnce(
+				List.of(cancelRequest(host, meeting), cancelRequest(host, meeting)));
+
+		assertThat(responses).extracting(MockHttpServletResponse::getStatus).containsExactlyInAnyOrder(201, 409);
+		assertThat(responses).filteredOn((response) -> response.getStatus() == 409)
+			.extracting(CancelVoteConcurrencyTest::errorCodeOf)
+			.containsExactly("CANCEL_REQUEST_IN_PROGRESS");
+	}
+
 	/** 신청자의 취소는 모임을 잠그지 않는다. 어느 쪽이 먼저여도 둘 다 되고 신청은 승인 대기로 남지 않는다 */
 	@RepeatedTest(5)
 	void 모임이_취소되는_순간_대기_신청자가_신청을_취소해도_둘_다_처리된다() throws Exception {
@@ -102,6 +117,12 @@ class CancelVoteConcurrencyTest extends IntegrationTestSupport {
 	private CancelRequest open(Meeting meeting) {
 		return this.cancelRequestRepository
 			.save(CancelRequest.open(fixtures.find(Meeting.class, meeting.getId()), "개인 사정", clock.now()));
+	}
+
+	private MockHttpServletRequestBuilder cancelRequest(Member host, Meeting meeting) {
+		return post("/api/meetings/{meetingId}/cancel-requests", meeting.getId()).with(auth.as(host))
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"reason\": \"개인 사정\"}");
 	}
 
 	private MockHttpServletRequestBuilder voteRequest(Member member, CancelRequest request) {

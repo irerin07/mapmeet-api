@@ -70,6 +70,16 @@ class CancelRequestApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 없는_모임이면_404_MEETING_NOT_FOUND() throws Exception {
+		this.mockMvc
+			.perform(post("/api/meetings/{meetingId}/cancel-requests", Long.MAX_VALUE).with(auth.as(fixtures.member()))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"reason\": \"개인 사정\"}"))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("MEETING_NOT_FOUND"));
+	}
+
+	@Test
 	void 방장이_아니면_403_NOT_MEETING_HOST() throws Exception {
 		Meeting meeting = fixtures.meeting(fixtures.member());
 		Member participant = fixtures.member();
