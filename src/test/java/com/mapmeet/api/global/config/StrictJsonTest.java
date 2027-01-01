@@ -40,6 +40,13 @@ class StrictJsonTest extends IntegrationTestSupport {
 		assertRejected("4.9", type);
 	}
 
+	/** 빈 문자열은 null로 읽혀, 정원을 잘못 보낸 모임이 정원 제한 없는 모임이 됐다 */
+	@ParameterizedTest
+	@ValueSource(strings = { "\"\"", "\" \"", "\"4\"" })
+	void 정수_자리의_문자열은_읽지_않는다(String json) {
+		assertRejected(json, Integer.class);
+	}
+
 	private void assertRejected(String json, Class<?> type) {
 		assertThatExceptionOfType(DatabindException.class).isThrownBy(() -> this.jsonMapper.readValue(json, type));
 	}
