@@ -65,7 +65,7 @@ class RejectedRequestHttpTest extends IntegrationTestSupport {
 					.getBytes(StandardCharsets.US_ASCII));
 			String response = new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 
-			assertThat(response).startsWith("HTTP/1.1 " + status).doesNotContain("Apache Tomcat");
+			assertThat(response).startsWith("HTTP/1.1 " + status).doesNotContain("Apache Tomcat", "INVALID_REQUEST");
 		}
 	}
 
