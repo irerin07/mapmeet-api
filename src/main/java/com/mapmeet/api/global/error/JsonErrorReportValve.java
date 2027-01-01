@@ -25,8 +25,9 @@ public class JsonErrorReportValve extends ErrorReportValve {
 
 	@Override
 	protected void report(Request request, Response response, Throwable throwable) {
+		// 다음 차례인 Spring Boot의 밸브가 답한다. super.report를 부르면 이 밸브의 기본 설정대로 톰캣 버전과 예외 내용을 보여
+		// 준다
 		if (response.getStatus() != HttpServletResponse.SC_BAD_REQUEST) {
-			super.report(request, response, throwable);
 			return;
 		}
 

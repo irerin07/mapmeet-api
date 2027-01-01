@@ -2,10 +2,12 @@ package com.mapmeet.api.global.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 
 import com.mapmeet.api.support.IntegrationTestSupport;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -51,6 +53,20 @@ class RejectedRequestHttpTest extends IntegrationTestSupport {
 
 		assertError(response, 400, "INVALID_REQUEST");
 		assertThat(response.headers().firstValue("Content-Type")).hasValue("application/json");
+	}
+
+	/** HttpClient는 이런 요청을 보낼 수 없어 소켓으로 보낸다. 버전을 알려 주면 그 버전의 약점을 찾기 쉬워진다 */
+	@ParameterizedTest
+	@CsvSource({ "CONNECT localhost:80 HTTP/1.1, 501", "GET /api/categories HTTP/2.5, 505" })
+	void 톰캣의_다른_오류는_상태를_그대로_두고_버전을_드러내지_않는다(String requestLine, int status) throws Exception {
+		try (Socket socket = new Socket("localhost", this.port)) {
+			socket.getOutputStream()
+				.write((requestLine + "\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+					.getBytes(StandardCharsets.US_ASCII));
+			String response = new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
+			assertThat(response).startsWith("HTTP/1.1 " + status).doesNotContain("Apache Tomcat");
+		}
 	}
 
 	private static void assertError(HttpResponse<String> response, int status, String code) {
