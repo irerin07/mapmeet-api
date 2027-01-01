@@ -28,3 +28,14 @@
 - 응답을 못 받아 같은 요청을 다시 보냄: 요청은 "이미 진행 중", 투표는 "이미 투표함"이나 "끝난 요청"으로 답한다 (C4, C6)
 - 처리하는 사이 탈퇴: 진행 중 모임의 방장·참가자는 탈퇴할 수 없다
 - 목록 건너뛰기: 새 목록 API가 없다
+
+## 남은 사이클의 설계 (C6부터, 아직 구현·확인하지 않음)
+
+- 투표는 `POST /api/meetings/{meetingId}/cancel-requests/{cancelRequestId}/votes` (`agree`), 조회는 `GET /api/meetings/{meetingId}/cancel-requests/latest`. 조회는 방장과 승인된 참가자만. 누가 반대했는지 드러날 수 있어 표 수는 주지 않고 내 표만 준다
+- 표를 바꾸는 처리(투표, 참가 취소, 만료 작업)는 모두 `MeetingLock.lock`을 먼저 잡고 `tally` → `CancelRequest.settle` 순으로 판정한다. 방장 행도 승인 상태이므로 투표할 수 있는지 볼 때 방장을 뺀다
+- 승인되면 모임은 엔티티가 아니라 조건부 UPDATE로 취소한다(`AGREED`). 참가 취소의 `releaseSeat`이 승인 인원을 SQL로 바꿔, 엔티티를 저장하면 옛 값으로 덮어쓴다
+- 남은 승인 대기 신청은 ID를 찾아 하나씩 자동 거절(`auto_rejected`)한다. 한꺼번에 바꾸면 인덱스 범위를 잠가 다른 모임의 신청과 얽힐 수 있다 (추론, 측정 안 함)
+- 만료됐는데 작업이 돌기 전이면 투표는 끝난 요청으로 답하고, 방장의 재요청과 참가 취소는 만료된 요청을 따로 커밋해 먼저 끝낸 뒤 처리한다. 이미 종료된 모임의 요청은 거절로 닫는다
+- 7일 개설 제한은 `MemberCreateRestrictor`로 종료 시각을 쓰고, `sanction(CREATE_RESTRICT_7D)` 행은 `LateCancelRecorder`처럼 모임 쪽 인터페이스를 제재 도메인이 구현해 남긴다
+- 한 방장의 여러 모임이 동시에 동의 취소되면 서로를 못 세어 제한이 빠질 수 있다. 잠글지는 C11에서 재 보고 사용자에게 묻는다
+- 마무리: `docs/api.md`와 Docs 사본, ERD 표, 기획서와 업데이트 로그(위 결정), 로드맵·백로그, `rule-reviewer` 검토
