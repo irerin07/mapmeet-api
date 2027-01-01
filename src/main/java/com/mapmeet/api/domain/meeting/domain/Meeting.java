@@ -145,7 +145,7 @@ public class Meeting extends BaseTimeEntity {
 		this.approvedCount = 1;
 		this.joinType = joinType == null ? JoinType.APPROVAL : joinType;
 		this.genderCondition = genderCondition == null ? GenderCondition.ANY : genderCondition;
-		this.ageBands = ageBands == null ? EnumSet.noneOf(AgeBand.class) : EnumSet.copyOf(ageBands);
+		this.ageBands.addAll(ageBands == null ? Set.of() : ageBands);
 		this.cancelDeadlineAt = cancelDeadlineAt;
 		this.checkinStartAt = checkinStartAt;
 		this.checkinEndAt = checkinEndAt;

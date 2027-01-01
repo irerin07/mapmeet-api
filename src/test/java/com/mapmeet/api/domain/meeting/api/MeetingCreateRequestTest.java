@@ -271,6 +271,17 @@ class MeetingCreateRequestTest {
 				"genderCondition");
 	}
 
+	@Test
+	void 연령대를_비운_개설과_수정은_연령_무관_조건이_된다() {
+		MeetingCreateRequestDraft draft = new MeetingCreateRequestDraft();
+		draft.ageBands = null;
+
+		MeetingCreateRequest request = draft.build();
+
+		assertThat(request.toCommand(1L, "key").condition().ageBands()).isEmpty();
+		assertThat(request.toEditCommand(1L, 1L).condition().ageBands()).isEmpty();
+	}
+
 	private static Set<String> violatedFields(MeetingCreateRequestDraft draft) {
 		return validator.validate(draft.build())
 			.stream()

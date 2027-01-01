@@ -11,6 +11,7 @@ import com.mapmeet.api.domain.member.domain.Member;
 import com.mapmeet.api.global.common.Gender;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -37,6 +38,15 @@ class MeetingApplicationTest {
 		Member member = Member.builder().gender(gender).birthDate(birthDate).build();
 
 		assertThat(meeting.accepts(member)).isEqualTo(accepted);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "2007-01-10", "1997-01-10", "1947-01-10" })
+	void 연령대_조건을_비운_모임은_나이와_상관없이_받는다(LocalDate birthDate) {
+		Meeting meeting = meeting((builder) -> builder.ageBands(Set.of()));
+		Member member = Member.builder().gender(Gender.FEMALE).birthDate(birthDate).build();
+
+		assertThat(meeting.accepts(member)).isTrue();
 	}
 
 	private static Meeting meeting() {
