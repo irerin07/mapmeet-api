@@ -19,8 +19,8 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
 /**
- * 참가자가 있는 모임의 방장 취소 요청. 승인 참가자(방장 제외) 과반수 동의로 승인되고, 요청 후 2시간 안에 응답하지 않은 참가자는 동의로 본다. 모임당
- * 진행 중 요청은 1개.
+ * 참가자가 있는 모임의 방장 취소 요청. 승인 참가자(방장 제외) 과반수 동의로 승인된다. 집합 2시간 10분 전까지 한 요청이면 2시간 안에 응답하지 않은
+ * 참가자를 동의로 본다. 모임당 진행 중 요청은 1개.
  */
 @Entity
 @Table(name = "cancel_request")
