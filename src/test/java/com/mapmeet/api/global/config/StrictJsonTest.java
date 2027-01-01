@@ -61,6 +61,13 @@ class StrictJsonTest extends IntegrationTestSupport {
 		assertThat(this.jsonMapper.readValue("\"저녁 \\ud83d\\ude00\"", String.class)).isEqualTo("저녁 😀");
 	}
 
+	/** 제목 자리의 123이 "123"으로 저장됐다 */
+	@ParameterizedTest
+	@ValueSource(strings = { "123", "1.5", "true" })
+	void 문자열_자리의_숫자와_불리언은_읽지_않는다(String json) {
+		assertRejected(json, String.class);
+	}
+
 	private void assertRejected(String json, Class<?> type) {
 		assertThatExceptionOfType(DatabindException.class).isThrownBy(() -> this.jsonMapper.readValue(json, type));
 	}
