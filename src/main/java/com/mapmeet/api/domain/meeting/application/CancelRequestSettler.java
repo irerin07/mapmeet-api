@@ -24,6 +24,11 @@ class CancelRequestSettler {
 
 	private final ParticipationRepository participationRepository;
 
+	/** 이 모임에 진행 중인 요청이 없으면 아무것도 하지 않는다 */
+	void settlePending(long meetingId, LocalDateTime now) {
+		this.cancelRequestRepository.findPending(meetingId).ifPresent((request) -> settle(request, now));
+	}
+
 	void settle(CancelRequest request, LocalDateTime now) {
 		long meetingId = request.getMeeting().getId();
 		request.settle(this.cancelRequestRepository.tally(meetingId, request.getId()), now);

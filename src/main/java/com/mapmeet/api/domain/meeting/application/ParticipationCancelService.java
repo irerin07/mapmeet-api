@@ -33,6 +33,8 @@ public class ParticipationCancelService {
 
 	private final LateCancelRecorder lateCancelRecorder;
 
+	private final CancelRequestSettler cancelRequestSettler;
+
 	private final TransactionOperations transactionOperations;
 
 	/**
@@ -77,6 +79,9 @@ public class ParticipationCancelService {
 		if (participation.isLateCancel()) {
 			this.lateCancelRecorder.recordLateCancel(participation);
 		}
+
+		// 나간 사람을 빼면 남은 참가자의 과반이 정해질 수 있다
+		this.cancelRequestSettler.settlePending(meetingId, now);
 	}
 
 	/** 이 회원이 지금 취소할 수 있는 신청이나 참가를 돌려준다 */
