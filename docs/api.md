@@ -517,6 +517,8 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 
 집합 시각 전까지만 요청할 수 있다. 한 모임에 진행 중인 요청은 하나뿐이고, 거절된 뒤에는 다시 요청할 수 있다. 승인을 기다리는 신청이 있어도 요청할 수 있다.
 
+결과가 날 때까지 새 참가 신청과 방장의 승인은 막힌다(`CANCEL_REQUEST_IN_PROGRESS`). 신청 거절과 참가 취소는 그대로 할 수 있다.
+
 응답 201:
 
 ```json
@@ -616,6 +618,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 409 | `REAPPLY_REJECTED` | 이 모임에서 방장이 신청을 거절한 적이 있음 (신청 마감까지 승인받지 못해 자동으로 거절된 것은 막지 않는다) | `message`를 보여 준다. 이 모임에는 다시 신청할 수 없다 |
 | 409 | `REAPPLY_CANCEL_LIMIT` | 이 모임 참가를 3번 취소함 | `message`를 보여 준다. 이 모임에는 다시 신청할 수 없다 |
 | 409 | `MEETING_NOT_ACTIVE` | 종료·취소된 모임 | 모임 상세를 다시 불러온다 |
+| 409 | `CANCEL_REQUEST_IN_PROGRESS` | 방장이 참가자에게 모임 취소 동의를 받는 중 | `message`를 보여 준다. 취소가 거절되면 다시 신청할 수 있다 |
 | 409 | `MEETING_PLACE_HIDDEN` | 모임 장소가 원본 데이터에서 사라져 숨겨짐. 이미 들어온 신청과 참가는 그대로다 | `message`를 보여 준다 |
 | 409 | `APPLICATION_CLOSED` | 신청 마감 시각이 지남 | 신청 버튼을 '신청 마감'으로 바꾼다 |
 | 409 | `MEETING_FULL` | 정원이 참 (승인제 모임도 정원이 차면 신청을 받지 않는다) | 신청 버튼을 '마감'으로 바꾼다 |
@@ -698,6 +701,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 409 | `PARTICIPATION_NOT_PENDING` | 이미 승인·거절했거나 신청자가 취소함 | 신청자 목록을 다시 불러온다 |
 | 409 | `MEETING_NOT_ACTIVE` | 종료·취소된 모임 | 모임 상세를 다시 불러온다 |
 | 409 | `APPLICATION_CLOSED` | 신청 마감 시각이 지남 | 승인·거절 버튼을 숨긴다 |
+| 409 | `CANCEL_REQUEST_IN_PROGRESS` | 모임 취소 동의를 받는 중 | `message`를 보여 주고 결과가 나올 때까지 승인 버튼을 숨긴다. 거절은 할 수 있다 |
 | 409 | `APPLICANT_NOT_AVAILABLE` | 지금은 승인할 수 없는 신청자. 이유는 알려 주지 않는다 | `message`를 보여 준다. 나중에 승인할 수 있게 될 수 있고, 거절은 지금도 할 수 있다 |
 | 409 | `APPLICANT_NOT_ELIGIBLE` | 신청한 뒤 바뀐 성별·연령대 조건에 신청자가 맞지 않음 | `message`를 보여 준다. 거절은 할 수 있다 |
 | 409 | `MEETING_FULL` | 정원이 참 | `message`를 보여 준다. 정원을 늘리면 승인할 수 있다 |

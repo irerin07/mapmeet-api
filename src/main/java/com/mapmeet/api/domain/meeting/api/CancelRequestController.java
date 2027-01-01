@@ -45,7 +45,7 @@ public class CancelRequestController {
 			.of(CancelRequestResponse.from(this.cancelRequestQueryService.findLatest(memberId, meetingId)));
 	}
 
-	/** 참가자가 취소 요청에 동의하거나반대한다. 과반이 정해지면 그 자리에서 결과가 난다 */
+	/** 참가자가 취소 요청에 동의하거나 반대한다. 과반이 정해지면 그 자리에서 결과가 난다 */
 	@PostMapping("/api/meetings/{meetingId}/cancel-requests/{cancelRequestId}/votes")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void vote(@AuthenticationPrincipal Long memberId, @PathVariable long meetingId,

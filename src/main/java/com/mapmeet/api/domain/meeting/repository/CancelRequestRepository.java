@@ -19,6 +19,11 @@ public interface CancelRequestRepository extends JpaRepository<CancelRequest, Lo
 			""")
 	Optional<CancelRequest> findPending(@Param("meetingId") long meetingId);
 
+	/** 참가자의 동의를 받는 중인 모임인지. 시간이 다 됐는데 아직 결과를 내지 못한 요청도 센다 */
+	default boolean existsPending(long meetingId) {
+		return findPending(meetingId).isPresent();
+	}
+
 	/** 다른 모임의 요청 ID를 이 모임 주소로 보내면 없는 요청으로 본다 */
 	Optional<CancelRequest> findByIdAndMeetingId(long id, long meetingId);
 

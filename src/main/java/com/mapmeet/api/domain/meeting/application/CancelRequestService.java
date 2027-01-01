@@ -54,7 +54,7 @@ public class CancelRequestService {
 		}
 
 		// 모임을 잠갔으므로 다른 요청이 끼어들지 못한다. 잠금을 빠뜨린 코드는 uk_cancel_request_pending이 막는다
-		if (this.cancelRequestRepository.findPending(meetingId).isPresent()) {
+		if (this.cancelRequestRepository.existsPending(meetingId)) {
 			throw new ApiException(ErrorCode.CANCEL_REQUEST_IN_PROGRESS);
 		}
 

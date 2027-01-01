@@ -7,6 +7,7 @@ import java.util.Optional;
 import com.mapmeet.api.domain.meeting.domain.ApplicationHistory;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.Participation;
+import com.mapmeet.api.domain.meeting.repository.CancelRequestRepository;
 import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
 import com.mapmeet.api.domain.meeting.repository.ParticipationRepository;
 import com.mapmeet.api.domain.member.application.MemberLock;
@@ -37,6 +38,8 @@ public class ParticipationApplyService {
 	private final MeetingRepository meetingRepository;
 
 	private final ParticipationRepository participationRepository;
+
+	private final CancelRequestRepository cancelRequestRepository;
 
 	private final TransactionOperations transactionOperations;
 
@@ -149,7 +152,7 @@ public class ParticipationApplyService {
 		}
 	}
 
-	private static void checkCanApply(Meeting meeting, Member member, ApplicationHistory history, LocalDateTime now) {
+	private void checkCanApply(Meeting meeting, Member member, ApplicationHistory history, LocalDateTime now) {
 		if (history.isRejected()) {
 			throw new ApiException(ErrorCode.REAPPLY_REJECTED);
 		}
@@ -166,9 +169,14 @@ public class ParticipationApplyService {
 	}
 
 	/** 승인제 모임도 정원이 차면 모집중이 아니므로 신청을 받지 않는다 */
-	private static void checkAcceptingApplications(Meeting meeting, LocalDateTime now) {
+	private void checkAcceptingApplications(Meeting meeting, LocalDateTime now) {
 		if (!meeting.isActive()) {
 			throw new ApiException(ErrorCode.MEETING_NOT_ACTIVE);
+		}
+
+		// 곧 없어질 수 있는 모임에 사람을 들이지 않는다 (2027-01-01 사용자 결정)
+		if (this.cancelRequestRepository.existsPending(meeting.getId())) {
+			throw new ApiException(ErrorCode.CANCEL_REQUEST_IN_PROGRESS);
 		}
 
 		// 지도에는 안 나오지만 모임 주소를 아는 사람이 신청할 수 있다
