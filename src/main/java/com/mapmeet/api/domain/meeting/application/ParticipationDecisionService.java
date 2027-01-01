@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.Participation;
+import com.mapmeet.api.domain.meeting.repository.CancelRequestRepository;
 import com.mapmeet.api.domain.meeting.repository.MeetingRepository;
 import com.mapmeet.api.domain.meeting.repository.ParticipationRepository;
 import com.mapmeet.api.domain.member.application.MemberReader;
@@ -31,6 +32,8 @@ public class ParticipationDecisionService {
 
 	private final ParticipationRepository participationRepository;
 
+	private final CancelRequestRepository cancelRequestRepository;
+
 	/**
 	 * 신청할 때가 아니라 지금의 참가 조건과 정원으로 본다. 승인하지 못한 신청은 승인 대기로 남는다. 방장이 조건을 고치는 사이 옛 조건으로 승인하지
 	 * 않도록 모임을 잠근다
@@ -42,6 +45,11 @@ public class ParticipationDecisionService {
 		Meeting meeting = this.meetingLock.lock(meetingId);
 		Participation participation = getPending(memberId, meeting, participationId, now);
 		Member applicant = participation.getMember();
+
+		// 곧 없어질 수 있는 모임에 사람을 들이지 않고, 투표하는 사이 대상이 늘지 않게 한다. 거절은 막지 않는다 (2027-01-01 사용자 결정)
+		if (this.cancelRequestRepository.existsPending(meetingId)) {
+			throw new ApiException(ErrorCode.CANCEL_REQUEST_IN_PROGRESS);
+		}
 
 		// 신청한 뒤 탈퇴했거나 제재를 받은 회원이다. 제재 사실이 드러나지 않게 방장에게 이유는 알리지 않는다
 		if (applicant.isWithdrawn() || applicant.isBanned() || applicant.isRestrictedAt(now)) {

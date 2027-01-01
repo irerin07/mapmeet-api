@@ -71,6 +71,25 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
 	List<OverdueApplication> findOverdueApplicationsOf(@Param("meetingId") long meetingId,
 			@Param("now") LocalDateTime now);
 
+	/** 이 회원이 지금 이 모임의 승인된 참가자인지. 방장은 참가자로 보지 않는다 */
+	@Query("""
+			select count(p) > 0 from Participation p
+			where p.meeting.id = :meetingId
+			  and p.member.id = :memberId
+			  and p.role = com.mapmeet.api.domain.meeting.domain.ParticipationRole.PARTICIPANT
+			  and p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.APPROVED
+			""")
+	boolean existsApprovedParticipant(@Param("meetingId") long meetingId, @Param("memberId") long memberId);
+
+	/** 이 모임에서 승인을 기다리는 신청의 ID. 먼저 신청한 순 */
+	@Query("""
+			select p.id from Participation p
+			where p.meeting.id = :meetingId
+			  and p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED
+			order by p.id
+			""")
+	List<Long> findWaitingIds(@Param("meetingId") long meetingId);
+
 	/** 이 모임에 승인을 기다리는 신청이 있는지. 신청 마감이 지났는데 아직 자동 거절하지 못한 것도 센다 */
 	@Query("""
 			select count(p) > 0 from Participation p

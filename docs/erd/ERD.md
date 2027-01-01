@@ -8,7 +8,7 @@
 
 ![ERD](erd.svg)
 
-> erd.svg는 V23까지 반영한 그림입니다 (2026-12-30, [erd.mmd](erd.mmd)에서 생성).
+> erd.svg는 V24까지 반영한 그림입니다 (2027-01-01, [erd.mmd](erd.mmd)에서 생성).
 
 이미지가 보이지 않으면 아래 Mermaid 원본([erd.mmd](erd.mmd))을 쓰세요. 따옴표 없이 작성해 어느 Mermaid 뷰어에서도 그대로 그려집니다. 컬럼 설명은 [schema.sql](schema.sql)의 COMMENT에 있습니다.
 
@@ -169,7 +169,7 @@ erDiagram
         BIGINT id PK
         BIGINT meeting_id FK
         VARCHAR reason
-        TINYINT eligible_count
+        SMALLINT eligible_count
         ENUM status
         DATETIME expires_at
     }
@@ -272,7 +272,7 @@ erDiagram
 | 단계 제재 | `penalty_event` → `sanction` | 최근 90일, `revoked_at IS NULL`, 노쇼 + 방장 노쇼 + 취소 이의 인정(`HOST_CANCEL`) + ⌊늦은 취소 ÷ 3⌋ 횟수로 단계를 정함. 제한 종료 시각은 `member.restricted_until`에 캐시. 4회 이상이면 그때마다 30일 제한, 5회째부터는 30일 제한과 함께 영구 정지 후보로 운영자 검토 건을 만듦(2026-12-20 결정, 검토 건의 스키마는 미정: `docs/backlog.md`) |
 | 방장 1명 | `participation.host_meeting_id` UNIQUE, `ck_participation_host` | 모임당 HOST 행 1개. HOST 행은 APPROVED·CANCELED만 가능 |
 | 참가자 없는 모임의 방장 취소 | `meeting(status, cancel_type, canceled_at)`, `participation(status)` | 방장만, RECRUITING·FULL이고 `meet_at + 48시간 > 지금`이면 취소(`NO_PARTICIPANTS`). 48시간이 되면 자동 종료 작업이 돌기 전이어도 거부한다(`Meeting.isCancelableAt`, 2026-12-27 사용자 결정). 승인된 참가자가 있거나 승인 대기 신청이 있으면 거부하고, 대기 신청은 방장이 먼저 거절해야 한다(2026-12-27 사용자 결정). 신청 마감이 지난 대기 신청은 먼저 자동 거절하고, 다른 요청의 잠금 때문에 다 거절하지 못했으면 409 `REQUEST_IN_PROGRESS`. 이 거절은 방장의 요청일 때만 한다. 모임 행만 잠근다(`MeetingCancelService`) |
-| 방장 취소 과반수 동의 | `cancel_request`, `cancel_vote`, `uk_cancel_request_pending` | 모임당 진행 중(PENDING) 요청은 1개, 1인 1표. 동의 = 명시적 동의 + 2시간 무응답. 동의가 `eligible_count`의 과반이 되면 즉시 승인. 반대가 과반이 되면 즉시 거절 |
+| 방장 취소 과반수 동의 | `cancel_request`, `cancel_vote`, `uk_cancel_request_pending` | 모임당 진행 중(PENDING) 요청은 1개, 1인 1표. 집합 시각 전까지만 요청. 동의 = 명시적 동의 + 2시간 무응답. 집합까지 2시간 10분이 안 남았으면 집합 시각에 끝나고, 이때의 무응답은 동의로 세지 않아 거절된다. 10분은 끝내는 작업이 집합 전에 돌 시간이다. 집합 전에 끝난 요청도 끝내는 작업이 집합 시각이나 그 뒤에 돌면 거절한다(`CancelRequest.settle`). 과반은 `eligible_count`(요청할 때의 기록)가 아니라 **지금 승인된 참가자**(방장 제외)로 센다: 나간 사람은 표와 대상에서 빠지고, 모두 나가면 거절로 닫는다(`CancelRequestRepository.tally`, `CancelTally`). 동의가 과반이면 즉시 승인해 모임을 취소하고(`AGREED`) 남은 대기 신청은 자동 거절(`auto_rejected`), 반대가 과반이거나 모두 투표했는데 동수이면 즉시 거절. 요청 중에는 신청과 승인을 막고 거절과 참가 취소는 막지 않는다. 시간이 다 된 요청은 1분마다 도는 작업이 끝내고, 그 전에 참가자가 나가거나 방장이 다시 요청하면 먼저 끝낸다(`CancelRequestExpiryService`). 표를 세는 처리는 모두 모임 행을 잠근다 (2027-01-01 사용자 결정) |
 | 방장 종료 | `meeting(status, ended_at)`, `meeting.checkin_end_at` | 방장은 체크인 마감 시각부터 종료할 수 있다(`Meeting.isEndableAt`, 2026-12-27 사용자 결정). 종료해도 노쇼 판정 대상에서 빠지면 안 되므로, 판정은 `status`가 아니라 `attendance_judged_at`으로 고른다 |
 | 자동 종료 | `meeting.meet_at`, `idx_meeting_status_meet` | 10분마다 도는 작업이 `meet_at + 48시간`이 된 진행 중 모임을 ENDED로 바꿈(`Meeting.autoEndCutoff`). 모임마다 "아직 진행 중일 때만" 바꾸는 UPDATE 한 번으로 처리(`MeetingRepository.endActive`) |
 | 신청 이력 보존 | `participation` 신청 1번 = 1행, `uk_participation_active` | 거절·취소 뒤 재신청하면 새 행(허용 범위는 아래 재신청 제한). 진행 중(REQUESTED·APPROVED) 기록만 회원·모임당 1개. 스팸 판단과 이의 검토 때 지난 신청을 조회 |
@@ -280,7 +280,7 @@ erDiagram
 | 제재를 받은 신청자의 승인 | 스키마 제약 없음 | 신청한 뒤 참가 제한(`restricted_until > 지금`)이나 영구 정지에 걸린 회원은 승인하지 못하고 REQUESTED로 남긴다. 마감 전에 제한이 풀리면 승인할 수 있다. 방장에게는 이유를 알리지 않는다(`APPLICANT_NOT_AVAILABLE`). 바로 입장은 신청할 때 검사한다 (2026-12-25 사용자 결정) |
 | 숨긴 장소의 모임 신청 | `place.active` | 새 신청은 거부한다(`MEETING_PLACE_HIDDEN`). 모임은 그대로 진행되고, 이미 들어온 신청의 승인·거절은 막지 않는다 (2026-12-25 사용자 결정) |
 | 신청자 목록에 보이는 정보 | `participation(status, requested_at)`, `member` | 방장만. 닉네임, 운영자 표시, 사진, 소개, 신청 시각만 준다. 성별·나이는 본인인증 정보라 주지 않고, 조건은 서버가 검사한다 (2026-12-25 사용자 결정) |
-| 과도한 생성·취소 | `meeting.cancel_type`, `ck_meeting_cancel`, `member.create_restricted_until`, `sanction(CREATE_RESTRICT_7D)` | 취소 유형(참가자 없음·동의·운영자)을 반드시 기록. 참가자 없는 취소가 최근 24시간 3회면 마지막 취소 + 24시간까지 개설 불가(`sanction` 행은 만들지 않고, 종료 시각을 `create_restricted_until`에 씀. 이미 더 늦은 값이 있으면 유지: `MemberRestrictionRepository.restrictCreateUntil`). 횟수를 세려고 잠그지 않으므로, 여러 모임을 동시에 취소하면 제한이 걸리지 않을 수 있다. 24시간 안에 다시 취소하면 그때 걸린다(2026-12-29 사용자 결정). 동의 취소가 최근 30일 3회면 개설만 7일 제한(단계 제재와 별도). 취소 이의가 인정되면 방장 참가 행에 `HOST_CANCEL` 1건(한 모임 1회) |
+| 과도한 생성·취소 | `meeting.cancel_type`, `ck_meeting_cancel`, `member.create_restricted_until`, `sanction(CREATE_RESTRICT_7D)` | 취소 유형(참가자 없음·동의·운영자)을 반드시 기록. 참가자 없는 취소가 최근 24시간 3회면 마지막 취소 + 24시간까지 개설 불가(`sanction` 행은 만들지 않고, 종료 시각을 `create_restricted_until`에 씀. 이미 더 늦은 값이 있으면 유지: `MemberRestrictionRepository.restrictCreateUntil`). 횟수를 세려고 잠그지 않으므로, 여러 모임을 동시에 취소하면 제한이 걸리지 않을 수 있다. 24시간 안에 다시 취소하면 그때 걸린다(2026-12-29 사용자 결정). 동의 취소가 최근 30일 3회면 마지막 취소부터 7일 동안 개설만 제한(단계 제재와 별도). 종료 시각은 같은 칸에 쓰고 `sanction` 행도 남긴다(`CancelRequestSettler`, `CreateRestrictionRecorder`를 제재 도메인이 구현). 취소 이의가 인정되면 방장 참가 행에 `HOST_CANCEL` 1건(한 모임 1회) |
 | 탈퇴 처리 | `withdraw_member` 프로시저, `withdrawn_member_archive`, `ck_member_profile` | 이메일·실명·성별·생년월일·닉네임·프로필 사진은 보관 테이블로 옮겨 1년 보관(운영자만 조회, 사진 파일도 파기 때 함께 삭제). 회원 행은 비우고 화면에는 '탈퇴한 회원'. 소개·비밀번호·CI·리프레시 토큰은 즉시 삭제(CI는 제재 이력이 있으면 재가입 제한 테이블로). 참가·출석·모임·채팅 기록은 유지 |
 | 탈퇴 1년 뒤 파기 | `purge_withdrawn_member` 프로시저 | 배치가 `purge_at`이 지난 회원마다 호출. 보관 개인정보, 위반·제재 기록, 처리가 끝난 관련 신고를 삭제. 처리 중인 신고는 남기고 다음 실행 때 지움. 지워지는 신고를 근거로 한 다른 회원의 제재는 근거 링크만 끊고 유지 |
 | 탈퇴 조건 | `participation(member_id, status)` | 참가한 모임 중 RECRUITING·FULL 상태에서 REQUESTED·APPROVED인 것이 하나라도 있으면 거부. 회원 행부터 잠근 뒤 확인해, 겹친 신청이 끝나길 기다렸다가 판단한다(`withdraw_member`, Flyway V18, V21). 잠금이 유지되도록 트랜잭션 안에서, 다른 조회보다 먼저 부른다 |
