@@ -23,6 +23,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `POST /api/meetings/{meetingId}/end` | 모임 종료 (방장만) | 필요 |
 | `POST /api/meetings/{meetingId}/cancel` | 모임 취소 (방장만, 참가자가 없을 때) | 필요 |
 | `POST /api/meetings/{meetingId}/cancel-requests` | 모임 취소 요청 (방장만, 참가자가 있을 때) | 필요 |
+| `GET /api/meetings/{meetingId}/cancel-requests/latest` | 마지막 모임 취소 요청 보기 (방장과 승인된 참가자) | 필요 |
 | `POST /api/meetings/{meetingId}/cancel-requests/{cancelRequestId}/votes` | 모임 취소 요청에 동의·반대 (승인된 참가자만) | 필요 |
 | `POST /api/meetings/{meetingId}/participations` | 참가 신청 | 필요 |
 | `POST /api/meetings/{meetingId}/participations/me/cancel` | 참가 취소 (내 신청이나 참가) | 필요 |
@@ -531,8 +532,43 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 409 | `MEETING_NOT_ACTIVE` | 이미 종료·취소된 모임 | 모임 상세를 다시 불러온다 |
 | 409 | `CANCEL_REQUEST_NOT_NEEDED` | 승인된 참가자가 없음 | 모임 상세를 다시 불러오고 `POST /api/meetings/{meetingId}/cancel`로 취소하게 한다 |
 | 409 | `CANCEL_REQUEST_TOO_LATE` | 집합 시각이 됨 | 취소 요청 버튼을 집합 시각(`meetAt`) 전까지만 보여 준다 |
-| 409 | `CANCEL_REQUEST_IN_PROGRESS` | 이미 진행 중인 요청이 있음. 응답을 받지 못해 다시 보낸 경우도 이 오류다 | 진행 중인 요청을 보여 준다 |
+| 409 | `CANCEL_REQUEST_IN_PROGRESS` | 이미 진행 중인 요청이 있음. 응답을 받지 못해 다시 보낸 경우도 이 오류다 | `GET /api/meetings/{meetingId}/cancel-requests/latest`로 진행 중인 요청을 보여 준다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
+
+### `GET /api/meetings/{meetingId}/cancel-requests/latest`
+
+이 모임의 마지막 취소 요청을 본다. 방장과 승인된 참가자만 볼 수 있고, 모임이 취소된 뒤에도 볼 수 있다.
+
+응답 200:
+
+```json
+{
+  "data": {
+    "cancelRequestId": 7,
+    "reason": "갑자기 일이 생겼어요",
+    "status": "PENDING",
+    "expiresAt": "2027-01-04T12:00:00",
+    "silenceCountsAsAgreement": true,
+    "myVote": null
+  }
+}
+```
+
+| 필드 | 설명 |
+|---|---|
+| `status` | `PENDING`(진행 중), `APPROVED`(동의를 얻어 모임이 취소됨), `REJECTED`(거절되어 모임이 그대로임) |
+| `expiresAt` | 이 시각이 되면 투표를 받지 않고 결과를 낸다. 결과가 나오기까지 1분쯤 걸릴 수 있어 그동안은 `PENDING`이다 |
+| `silenceCountsAsAgreement` | `true`면 끝날 때까지 응답하지 않은 참가자를 동의로 센다. `false`면 과반이 직접 동의해야 취소된다. 참가자에게 이 사실을 알린다 |
+| `myVote` | 내 표. 동의 `true`, 반대 `false`, 아직 투표하지 않았으면 `null`. 방장은 늘 `null` |
+
+누가 반대했는지 짐작할 수 있어 표 수는 주지 않는다. 투표 버튼은 `status`가 `PENDING`이고 `expiresAt` 전이며 `myVote`가 `null`인 참가자에게만 보여 준다.
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 401 | `UNAUTHORIZED` | 로그인하지 않음 | 로그인 화면으로 |
+| 403 | `NOT_MEETING_PARTICIPANT` | 방장도 승인된 참가자도 아님 | 방장과 승인된 참가자에게만 불러온다 |
+| 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
+| 404 | `CANCEL_REQUEST_NOT_FOUND` | 취소를 요청한 적이 없음 | 취소 요청 영역을 숨긴다 |
 
 ### `POST /api/meetings/{meetingId}/cancel-requests/{cancelRequestId}/votes`
 

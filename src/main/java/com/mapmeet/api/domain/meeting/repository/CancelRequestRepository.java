@@ -22,6 +22,9 @@ public interface CancelRequestRepository extends JpaRepository<CancelRequest, Lo
 	/** 다른 모임의 요청 ID를 이 모임 주소로 보내면 없는 요청으로 본다 */
 	Optional<CancelRequest> findByIdAndMeetingId(long id, long meetingId);
 
+	/** 이 모임의 마지막 취소 요청. 거절된 뒤 다시 요청하면 여러 개가 쌓인다 */
+	Optional<CancelRequest> findFirstByMeetingIdOrderByIdDesc(long meetingId);
+
 	/** 지금까지의 표. 방장을 뺀, 지금 승인된 참가자만 센다. 투표한 뒤 나간 사람은 대상에서도 표에서도 빠진다 */
 	@Query("""
 			select new com.mapmeet.api.domain.meeting.domain.CancelTally(
