@@ -109,8 +109,13 @@ public class CancelRequest {
 		this.resolvedAt = now;
 	}
 
+	/** 끝내는 작업이 밀린 사이 모임이 종료됐으면 취소할 모임이 없으므로 거절로 닫는다 */
 	private CancelRequestStatus resultAtExpiry(CancelTally tally) {
-		return countsSilenceAsAgreement() ? tally.withSilenceAgreed().result() : CancelRequestStatus.REJECTED;
+		if (!this.meeting.isActive() || !countsSilenceAsAgreement()) {
+			return CancelRequestStatus.REJECTED;
+		}
+
+		return tally.withSilenceAgreed().result();
 	}
 
 }

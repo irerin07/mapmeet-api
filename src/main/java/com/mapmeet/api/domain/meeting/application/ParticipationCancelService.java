@@ -35,11 +35,15 @@ public class ParticipationCancelService {
 
 	private final CancelRequestSettler cancelRequestSettler;
 
+	private final CancelRequestExpiryService cancelRequestExpiryService;
+
 	private final TransactionOperations transactionOperations;
 
 	/**
 	 * 승인 대기 신청은 자리를 차지하지 않으므로 모임을 잠그지 않고 취소한다. 승인된 참가이거나 취소하는 사이 승인됐으면, 모임을 잠그고 처음부터 다시
-	 * 확인한 뒤 자리를 비운다. 트랜잭션을 나누는 까닭은 앞의 조회가 본 옛 값을 잠근 뒤에도 계속 보게 되기 때문이다
+	 * 확인한 뒤 자리를 비운다. 트랜잭션을 나누는 까닭은 앞의 조회가 본 옛 값을 잠근 뒤에도 계속 보게 되기 때문이다.
+	 * <p>
+	 * 시간이 다 된 취소 요청은 나가기 전의 참가자로 먼저 결과를 낸다. 나간 뒤에 내면 반대한 사람의 표가 빠져 결과가 뒤집힌다
 	 */
 	public void cancel(long memberId, long meetingId) {
 		LocalDateTime now = LocalDateTime.now(this.clock);
@@ -47,6 +51,7 @@ public class ParticipationCancelService {
 			.equals(this.transactionOperations.execute((status) -> cancelIfPending(memberId, meetingId, now)));
 
 		if (!canceled) {
+			this.cancelRequestExpiryService.closeExpiredOf(meetingId, now);
 			this.transactionOperations.executeWithoutResult((status) -> cancelLocked(memberId, meetingId, now));
 		}
 	}

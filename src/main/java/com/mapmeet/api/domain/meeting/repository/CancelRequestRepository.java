@@ -1,5 +1,7 @@
 package com.mapmeet.api.domain.meeting.repository;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import com.mapmeet.api.domain.meeting.domain.CancelRequest;
@@ -23,6 +25,20 @@ public interface CancelRequestRepository extends JpaRepository<CancelRequest, Lo
 	default boolean existsPending(long meetingId) {
 		return findPending(meetingId).isPresent();
 	}
+
+	/** 시간이 다 됐는데 아직 결과를 내지 못한 요청이 있는 모임인지 */
+	default boolean existsExpired(long meetingId, LocalDateTime now) {
+		return findPending(meetingId).filter((request) -> request.isExpiredAt(now)).isPresent();
+	}
+
+	/** 시간이 다 됐는데 아직 결과를 내지 못한 요청이 있는 모임의 ID. 먼저 요청한 순. 종료된 모임에 남은 요청도 찾는다 */
+	@Query("""
+			select r.meeting.id from CancelRequest r
+			where r.status = com.mapmeet.api.domain.meeting.domain.CancelRequestStatus.PENDING
+			  and r.expiresAt <= :now
+			order by r.id
+			""")
+	List<Long> findMeetingIdsOfExpired(@Param("now") LocalDateTime now);
 
 	/** 다른 모임의 요청 ID를 이 모임 주소로 보내면 없는 요청으로 본다 */
 	Optional<CancelRequest> findByIdAndMeetingId(long id, long meetingId);
