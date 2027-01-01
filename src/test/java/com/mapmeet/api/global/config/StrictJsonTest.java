@@ -1,11 +1,13 @@
 package com.mapmeet.api.global.config;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import java.time.LocalDate;
 
 import com.mapmeet.api.global.common.Gender;
 import com.mapmeet.api.support.IntegrationTestSupport;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.DatabindException;
@@ -45,6 +47,18 @@ class StrictJsonTest extends IntegrationTestSupport {
 	@ValueSource(strings = { "\"\"", "\" \"", "\"4\"" })
 	void 정수_자리의_문자열은_읽지_않는다(String json) {
 		assertRejected(json, Integer.class);
+	}
+
+	/** 이모지 하나는 두 조각으로 나뉘어 있고, 한 조각만 있으면 DB에 '?'로 저장된다 */
+	@ParameterizedTest
+	@ValueSource(strings = { "\"\\ud83d\"", "\"\\ude00\"", "\"\\ude00\\ud83d\"", "\"저녁 \\ud83d 모임\"" })
+	void 짝이_깨진_이모지가_든_문자열은_읽지_않는다(String json) {
+		assertRejected(json, String.class);
+	}
+
+	@Test
+	void 온전한_이모지는_그대로_읽는다() {
+		assertThat(this.jsonMapper.readValue("\"저녁 \\ud83d\\ude00\"", String.class)).isEqualTo("저녁 😀");
 	}
 
 	private void assertRejected(String json, Class<?> type) {
