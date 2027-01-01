@@ -244,6 +244,11 @@ public class Meeting extends BaseTimeEntity {
 		this.cancelType = CancelType.NO_PARTICIPANTS;
 	}
 
+	/** 집합 시각이 됐는지. 이때부터는 참가자에게 취소 동의를 구할 수 없다 */
+	public boolean hasStartedAt(LocalDateTime now) {
+		return !now.isBefore(this.meetAt);
+	}
+
 	/** 방장 말고 승인된 사람이 있는지 (승인 인원은 방장을 포함한다) */
 	public boolean hasApprovedParticipants() {
 		return this.approvedCount > 1;

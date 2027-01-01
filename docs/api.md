@@ -22,6 +22,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `PUT /api/meetings/{meetingId}` | 모임 수정 (방장만) | 필요 |
 | `POST /api/meetings/{meetingId}/end` | 모임 종료 (방장만) | 필요 |
 | `POST /api/meetings/{meetingId}/cancel` | 모임 취소 (방장만, 참가자가 없을 때) | 필요 |
+| `POST /api/meetings/{meetingId}/cancel-requests` | 모임 취소 요청 (방장만, 참가자가 있을 때) | 필요 |
 | `POST /api/meetings/{meetingId}/participations` | 참가 신청 | 필요 |
 | `POST /api/meetings/{meetingId}/participations/me/cancel` | 참가 취소 (내 신청이나 참가) | 필요 |
 | `GET /api/meetings/{meetingId}/applicants` | 승인을 기다리는 신청자 목록 (방장만) | 필요 |
@@ -488,7 +489,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 
 취소하면 `status`가 `CANCELED`가 되고 되돌릴 수 없다. 24시간 안에 3번 취소하면 마지막 취소부터 24시간 동안 모임을 만들 수 없다(`POST /api/meetings`가 `CREATE_RESTRICTED`).
 
-승인된 참가자가 있는 모임을 참가자 동의를 받아 취소하는 API는 아직 없다.
+승인된 참가자가 있는 모임은 참가자의 동의를 받아야 한다. `POST /api/meetings/{meetingId}/cancel-requests`를 쓴다.
 
 응답 204 (본문 없음). 모임 상세와 내 모임을 다시 불러온다.
 
@@ -498,9 +499,39 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 403 | `NOT_MEETING_HOST` | 방장이 아님 | 취소 버튼을 방장에게만 보여 준다 |
 | 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
 | 409 | `MEETING_NOT_ACTIVE` | 이미 종료·취소된 모임 (자동 종료 포함), 또는 집합 48시간이 지난 모임 | 모임 상세를 다시 불러온다. 집합 48시간이 지났으면 `status`가 아직 `RECRUITING`·`FULL`이어도 취소 버튼을 숨긴다 |
-| 409 | `CANCEL_REQUIRES_AGREEMENT` | 승인된 참가자가 있음 | `message`를 보여 주고 모임 상세를 다시 불러온다 |
+| 409 | `CANCEL_REQUIRES_AGREEMENT` | 승인된 참가자가 있음 | 모임 상세를 다시 불러오고, 취소 사유를 적어 동의를 구하는 화면으로 보낸다 |
 | 409 | `PENDING_APPLICATIONS_EXIST` | 승인을 기다리는 신청이 있음 | `message`를 보여 주고 신청자 목록으로 보낸다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 회원이나 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음. 또는 신청 마감이 지난 신청을 아직 거절하지 못함 | 잠시 뒤 다시 보낸다 |
+
+### `POST /api/meetings/{meetingId}/cancel-requests`
+
+승인된 참가자가 있는 모임을 취소하려고 방장이 참가자에게 동의를 구한다. 모임은 바로 취소되지 않는다. 방장을 뺀 승인된 참가자의 과반이 동의하면 취소된다.
+
+| 필드 | 타입 | 규칙 |
+|---|---|---|
+| `reason` | string | 필수. 취소 사유, 500자까지. 참가자에게 그대로 보인다 |
+
+요청은 2시간 뒤에 끝난다. 그때까지 응답하지 않은 참가자는 동의한 것으로 본다. 집합까지 2시간이 남지 않았으면 집합 시각에 끝나고, 이때는 응답하지 않은 참가자를 동의로 세지 않는다. 그 전에 과반이 직접 동의해야 취소된다.
+
+집합 시각 전까지만 요청할 수 있다. 한 모임에 진행 중인 요청은 하나뿐이고, 거절된 뒤에는 다시 요청할 수 있다. 승인을 기다리는 신청이 있어도 요청할 수 있다.
+
+응답 201:
+
+```json
+{"data": {"cancelRequestId": 7}}
+```
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 400 | `VALIDATION_FAILED` | 사유가 비었거나 500자를 넘음 | 입력칸 옆에 `fieldErrors`를 보여 준다 |
+| 401 | `UNAUTHORIZED` | 로그인하지 않았거나, 탈퇴한 회원의 남은 토큰 | 로그인 화면으로 |
+| 403 | `NOT_MEETING_HOST` | 방장이 아님 | 취소 버튼을 방장에게만 보여 준다 |
+| 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
+| 409 | `MEETING_NOT_ACTIVE` | 이미 종료·취소된 모임 | 모임 상세를 다시 불러온다 |
+| 409 | `CANCEL_REQUEST_NOT_NEEDED` | 승인된 참가자가 없음 | 모임 상세를 다시 불러오고 `POST /api/meetings/{meetingId}/cancel`로 취소하게 한다 |
+| 409 | `CANCEL_REQUEST_TOO_LATE` | 집합 시각이 됨 | 취소 요청 버튼을 집합 시각(`meetAt`) 전까지만 보여 준다 |
+| 409 | `CANCEL_REQUEST_IN_PROGRESS` | 이미 진행 중인 요청이 있음. 응답을 받지 못해 다시 보낸 경우도 이 오류다 | 진행 중인 요청을 보여 준다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
 ### `POST /api/meetings/{meetingId}/participations`
 
