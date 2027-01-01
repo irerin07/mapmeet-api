@@ -32,6 +32,9 @@ spring:
   # 본문의 형식이 틀린 값을 비슷한 다른 값으로 바꿔 읽지 않고 400 INVALID_REQUEST로 거절한다 (StrictJsonTest)
   jackson:
     default-leniency: false   # 켜 두면 날짜·시각 끝의 Z(UTC)를 떼고 읽고, 날짜 자리의 숫자를 1970년부터 센 날수로 읽는다
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true   # 꺼 두면 1이나 "1"을 enum에 적힌 순서로 읽는다
 
 mapmeet:
   identity:

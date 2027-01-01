@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import java.time.LocalDate;
 
+import com.mapmeet.api.global.common.Gender;
 import com.mapmeet.api.support.IntegrationTestSupport;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -23,6 +24,13 @@ class StrictJsonTest extends IntegrationTestSupport {
 	@ValueSource(strings = { "9000", "\"1990-01-01T23:00:00Z\"", "\"1990-01-01T23:00:00\"" })
 	void 날짜_자리의_숫자와_시각은_읽지_않는다(String json) {
 		assertRejected(json, LocalDate.class);
+	}
+
+	/** 숫자는 enum에 적힌 순서로 읽혔다 (0은 MALE) */
+	@ParameterizedTest
+	@ValueSource(strings = { "0", "\"0\"" })
+	void enum_자리의_숫자는_읽지_않는다(String json) {
+		assertRejected(json, Gender.class);
 	}
 
 	private void assertRejected(String json, Class<?> type) {
