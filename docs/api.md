@@ -1,6 +1,6 @@
 # API 문서 (프런트엔드용)
 
-기준일: 2026-12-31. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
+기준일: 2027-01-01. 이 문서가 API의 기준이다. 같은 내용을 Claude Docs 'mapmeet API 문서'(https://claude.ai/artifact/LZ5XJ8M979rMpX7v9JMxsX)에 사본으로 둔다.
 
 API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드포인트마다 메서드와 경로를 코드 표기로 쓴 `###` 제목(예: ### `GET /api/categories`)이 있어야 하고, 빠지거나 없는 API가 적혀 있으면 `ApiDocsCoverageTest`가 빌드를 실패시킨다.
 
@@ -40,7 +40,8 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 ### 요청
 
 - 본문은 JSON(`Content-Type: application/json`)이다. 다른 형식이면 415 `UNSUPPORTED_MEDIA_TYPE`
-- 날짜는 `"1995-03-15"`, 날짜·시각은 `"2027-01-04T10:00:00"` (한국 시각, 시간대 표기 없음)
+- 날짜는 `"1995-03-15"`, 날짜·시각은 `"2027-01-04T10:00:00"` (한국 시각, 시간대 표기 없음). 끝에 `Z`나 `+09:00`을 붙이면 400이다. JavaScript의 `toISOString()`은 UTC에 `Z`를 붙이므로 쓰지 않는다
+- 값은 문서에 적힌 타입 그대로 보낸다. 서버가 비슷한 값으로 바꿔 읽지 않으므로 숫자 자리의 `""`·`"4"`·`4.9`, enum 자리의 `1`, 날짜 자리의 `""`는 400 `INVALID_REQUEST`다. 비운 입력칸은 `""`가 아니라 `null`로 보낸다
 - 로그인이 필요한 API는 헤더에 액세스 토큰을 넣는다: `Authorization: Bearer {accessToken}`. 위 목록에서 "불필요"가 아닌 API는 모두 로그인이 필요하고, 토큰이 없거나 잘못되면 401 `UNAUTHORIZED`
 
 ### 응답
@@ -73,7 +74,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 
 | 상태 | code | 언제 |
 |---|---|---|
-| 400 | `INVALID_REQUEST` | 본문·파라미터를 읽을 수 없음 (JSON 문법 오류, 없는 enum 값, 숫자 자리에 문자, UTF-8이 아닌 글자). 주소에 `//`나 `;`가 있음 |
+| 400 | `INVALID_REQUEST` | 본문·파라미터를 읽을 수 없음 (JSON 문법 오류, 없는 enum 값, 숫자 자리에 문자열이나 소수, enum 자리에 숫자, 시각 끝의 `Z`, UTF-8이 아닌 글자, 짝이 깨진 이모지). 주소에 `//`나 `;`, `%2F`처럼 쓸 수 없는 글자가 있음 |
 | 400 | `VALIDATION_FAILED` | 입력값 규칙 위반 (`fieldErrors` 참고) |
 | 401 | `UNAUTHORIZED` | 로그인이 필요한 API에 토큰이 없거나 잘못됨·만료됨 |
 | 403 | `ACCESS_DENIED` | 권한 없음 (운영자 전용 API 등) |
