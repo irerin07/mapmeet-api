@@ -16,6 +16,9 @@ import java.util.stream.Collectors;
 
 import com.jayway.jsonpath.JsonPath;
 import com.mapmeet.api.domain.category.domain.Category;
+import com.mapmeet.api.domain.meeting.domain.AgeBand;
+import com.mapmeet.api.domain.meeting.domain.GenderCondition;
+import com.mapmeet.api.domain.meeting.domain.JoinType;
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
 import com.mapmeet.api.domain.member.domain.Member;
@@ -73,6 +76,24 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 		ResultActions result = create(host, body).andExpect(status().isCreated());
 
 		assertThat(fixtures.find(Meeting.class, meetingIdOf(result)).getCapacity()).isNull();
+	}
+
+	@Test
+	void 개설할_때_고른_참가_방식과_참가_조건과_카카오맵_링크가_저장된다() throws Exception {
+		Member host = fixtures.member((m) -> m.gender(Gender.FEMALE).birthDate(LocalDate.of(1995, 1, 1)));
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+		body.put("joinType", "INSTANT");
+		body.put("genderCondition", "FEMALE");
+		body.put("ageBands", List.of("THIRTIES", "FORTIES"));
+		body.put("kakaoMapUrl", "https://kko.to/AbCdEf");
+
+		ResultActions result = create(host, body).andExpect(status().isCreated());
+
+		Meeting meeting = fixtures.find(Meeting.class, meetingIdOf(result));
+		assertThat(meeting.getJoinType()).isEqualTo(JoinType.INSTANT);
+		assertThat(meeting.getGenderCondition()).isEqualTo(GenderCondition.FEMALE);
+		assertThat(meeting.getAgeBands()).containsExactlyInAnyOrder(AgeBand.THIRTIES, AgeBand.FORTIES);
+		assertThat(meeting.getKakaoMapUrl()).isEqualTo("https://kko.to/AbCdEf");
 	}
 
 	@Test
