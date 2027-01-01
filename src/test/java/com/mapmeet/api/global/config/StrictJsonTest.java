@@ -1,0 +1,32 @@
+package com.mapmeet.api.global.config;
+
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+
+import java.time.LocalDate;
+
+import com.mapmeet.api.support.IntegrationTestSupport;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.DatabindException;
+import tools.jackson.databind.json.JsonMapper;
+
+import org.springframework.beans.factory.annotation.Autowired;
+
+/** 형식이 틀린 값을 비슷한 다른 값으로 바꿔 읽지 않는다. 요청 본문을 읽는 앱의 JsonMapper를 그대로 쓴다 */
+class StrictJsonTest extends IntegrationTestSupport {
+
+	@Autowired
+	private JsonMapper jsonMapper;
+
+	/** 숫자는 1970-01-01부터 센 날수로, 시각이 붙은 값은 시각을 버리고 읽혔다 */
+	@ParameterizedTest
+	@ValueSource(strings = { "9000", "\"1990-01-01T23:00:00Z\"", "\"1990-01-01T23:00:00\"" })
+	void 날짜_자리의_숫자와_시각은_읽지_않는다(String json) {
+		assertRejected(json, LocalDate.class);
+	}
+
+	private void assertRejected(String json, Class<?> type) {
+		assertThatExceptionOfType(DatabindException.class).isThrownBy(() -> this.jsonMapper.readValue(json, type));
+	}
+
+}
