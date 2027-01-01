@@ -225,7 +225,7 @@ CREATE TABLE cancel_request (
     id              BIGINT        NOT NULL AUTO_INCREMENT,
     meeting_id      BIGINT        NOT NULL,
     reason          VARCHAR(500)  NOT NULL,
-    eligible_count  TINYINT UNSIGNED NOT NULL COMMENT '요청 시점의 승인 참가자 수 (방장 제외)',
+    eligible_count  SMALLINT UNSIGNED NOT NULL COMMENT '요청 시점의 승인 참가자 수 (방장 제외)',
     status          ENUM('PENDING','APPROVED','REJECTED') NOT NULL DEFAULT 'PENDING',
     requested_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     expires_at      DATETIME      NOT NULL COMMENT 'requested_at + 2시간',

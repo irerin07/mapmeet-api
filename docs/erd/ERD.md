@@ -8,7 +8,7 @@
 
 ![ERD](erd.svg)
 
-> erd.svg는 V23까지 반영한 그림입니다 (2026-12-30, [erd.mmd](erd.mmd)에서 생성).
+> erd.svg는 V24까지 반영한 그림입니다 (2027-01-01, [erd.mmd](erd.mmd)에서 생성).
 
 이미지가 보이지 않으면 아래 Mermaid 원본([erd.mmd](erd.mmd))을 쓰세요. 따옴표 없이 작성해 어느 Mermaid 뷰어에서도 그대로 그려집니다. 컬럼 설명은 [schema.sql](schema.sql)의 COMMENT에 있습니다.
 
@@ -169,7 +169,7 @@ erDiagram
         BIGINT id PK
         BIGINT meeting_id FK
         VARCHAR reason
-        TINYINT eligible_count
+        SMALLINT eligible_count
         ENUM status
         DATETIME expires_at
     }

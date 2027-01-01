@@ -40,7 +40,7 @@ public class CancelRequest {
 	private String reason;
 
 	/** 요청 시점의 승인 참가자 수 (방장 제외) */
-	@Column(name = "eligible_count", nullable = false, columnDefinition = "tinyint unsigned")
+	@Column(name = "eligible_count", nullable = false, columnDefinition = "smallint unsigned")
 	private int eligibleCount;
 
 	@Enumerated(EnumType.STRING)

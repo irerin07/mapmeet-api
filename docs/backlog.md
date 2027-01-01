@@ -75,10 +75,6 @@
 
 지금은 틀린 결과가 나오지 않거나, 앞의 일이 끝나야 하는 것이다.
 
-### 동의 취소의 대상 인원이 255명까지만 저장됨 (과반수 동의 취소 전)
-- 문제: 정원은 V8에서 999까지 넓혔지만 `cancel_request.eligible_count`는 `TINYINT UNSIGNED` 그대로라, 256을 넣으면 저장에 실패한다. 아직 쓰는 기능이 없다
-- 할 일: 새 마이그레이션으로 `SMALLINT UNSIGNED`로 넓히고 `CancelRequest`와 ERD를 맞춘다
-
 ### 낡은 테스트 주석
 - `ParticipationApplyApiTest`의 "취소 API가 아직 없어", `MeetingEditTest`의 "종료·취소는 아직 만들지 않은 기능이라"는 기능이 생겨 맞지 않다. 다음에 그 파일을 고칠 때 바로잡는다
 
