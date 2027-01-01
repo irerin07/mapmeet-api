@@ -62,6 +62,10 @@ public enum ErrorCode {
 	CANCEL_REQUEST_NOT_NEEDED(HttpStatus.CONFLICT, "승인된 참가자가 없는 모임은 동의 없이 바로 취소할 수 있습니다."),
 	CANCEL_REQUEST_TOO_LATE(HttpStatus.CONFLICT, "집합 시각이 지나 취소를 요청할 수 없습니다."),
 	CANCEL_REQUEST_IN_PROGRESS(HttpStatus.CONFLICT, "참가자에게 취소 동의를 받고 있는 모임입니다. 결과가 나온 뒤 다시 시도해 주세요."),
+	CANCEL_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "취소 요청을 찾을 수 없습니다."),
+	CANCEL_REQUEST_CLOSED(HttpStatus.CONFLICT, "이미 끝난 취소 요청입니다."),
+	NOT_MEETING_PARTICIPANT(HttpStatus.FORBIDDEN, "승인된 참가자만 할 수 있습니다."),
+	ALREADY_VOTED(HttpStatus.CONFLICT, "이미 투표했습니다. 투표는 바꿀 수 없습니다."),
 
 	// 참가 신청
 	HOST_CANNOT_APPLY(HttpStatus.CONFLICT, "방장은 이미 참가 중이라 신청할 수 없습니다."),

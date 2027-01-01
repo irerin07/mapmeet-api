@@ -29,6 +29,15 @@ class ParticipationDecisionRepositoryImpl implements ParticipationDecisionReposi
 	}
 
 	@Override
+	public int rejectPendingAutomatically(long participationId, LocalDateTime now) {
+		return updatePending("""
+				update Participation p
+				set p.status = ParticipationStatus.REJECTED, p.autoRejected = true, p.decidedAt = :now
+				where p.id = :id and p.status = ParticipationStatus.REQUESTED
+				""", participationId, now);
+	}
+
+	@Override
 	public int cancelPending(long participationId, LocalDateTime now) {
 		return updatePending("""
 				update Participation p set p.status = ParticipationStatus.CANCELED, p.canceledAt = :now

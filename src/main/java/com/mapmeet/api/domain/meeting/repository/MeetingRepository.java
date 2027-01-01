@@ -109,6 +109,23 @@ public interface MeetingRepository
 			""")
 	int releaseSeat(@Param("id") long id);
 
+	/**
+	 * 참가자의 동의를 얻은 모집중·마감 모임을 취소한다. 부르는 쪽이 모임을 잠그고 부른다. {@link #releaseSeat}과 같은 트랜잭션에서
+	 * 쓰이므로 엔티티로 바꾸지 않는다. 엔티티를 저장하면 비운 자리가 옛 값으로 돌아간다. JPQL은 {@code @UpdateTimestamp}를 채우지
+	 * 않아 수정 시각도 함께 넣는다
+	 */
+	@Modifying(flushAutomatically = true)
+	@Query("""
+			update Meeting m
+			set m.status = com.mapmeet.api.domain.meeting.domain.MeetingStatus.CANCELED,
+			    m.cancelType = com.mapmeet.api.domain.meeting.domain.CancelType.AGREED,
+			    m.canceledAt = :now, m.updatedAt = :now
+			where m.id = :id
+			  and m.status in (com.mapmeet.api.domain.meeting.domain.MeetingStatus.RECRUITING,
+			                   com.mapmeet.api.domain.meeting.domain.MeetingStatus.FULL)
+			""")
+	int cancelByAgreement(@Param("id") long id, @Param("now") LocalDateTime now);
+
 	/** 같은 개설 요청 키로 이미 만든 모임 (uk_meeting_host_create_request_key) */
 	@Query("select m from Meeting m where m.host.id = :hostId and m.createRequestKey = :key")
 	Optional<Meeting> findByCreateRequestKey(@Param("hostId") Long hostId, @Param("key") String key);

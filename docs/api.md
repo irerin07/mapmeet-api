@@ -23,6 +23,7 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 | `POST /api/meetings/{meetingId}/end` | 모임 종료 (방장만) | 필요 |
 | `POST /api/meetings/{meetingId}/cancel` | 모임 취소 (방장만, 참가자가 없을 때) | 필요 |
 | `POST /api/meetings/{meetingId}/cancel-requests` | 모임 취소 요청 (방장만, 참가자가 있을 때) | 필요 |
+| `POST /api/meetings/{meetingId}/cancel-requests/{cancelRequestId}/votes` | 모임 취소 요청에 동의·반대 (승인된 참가자만) | 필요 |
 | `POST /api/meetings/{meetingId}/participations` | 참가 신청 | 필요 |
 | `POST /api/meetings/{meetingId}/participations/me/cancel` | 참가 취소 (내 신청이나 참가) | 필요 |
 | `GET /api/meetings/{meetingId}/applicants` | 승인을 기다리는 신청자 목록 (방장만) | 필요 |
@@ -531,6 +532,29 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 | 409 | `CANCEL_REQUEST_NOT_NEEDED` | 승인된 참가자가 없음 | 모임 상세를 다시 불러오고 `POST /api/meetings/{meetingId}/cancel`로 취소하게 한다 |
 | 409 | `CANCEL_REQUEST_TOO_LATE` | 집합 시각이 됨 | 취소 요청 버튼을 집합 시각(`meetAt`) 전까지만 보여 준다 |
 | 409 | `CANCEL_REQUEST_IN_PROGRESS` | 이미 진행 중인 요청이 있음. 응답을 받지 못해 다시 보낸 경우도 이 오류다 | 진행 중인 요청을 보여 준다 |
+| 409 | `REQUEST_IN_PROGRESS` | 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
+
+### `POST /api/meetings/{meetingId}/cancel-requests/{cancelRequestId}/votes`
+
+승인된 참가자가 방장의 취소 요청에 동의하거나 반대한다. 한 번만 할 수 있고 바꿀 수 없다.
+
+| 필드 | 타입 | 규칙 |
+|---|---|---|
+| `agree` | boolean | 필수. 동의면 `true`, 반대면 `false` |
+
+방장을 뺀 승인된 참가자의 과반이 동의하면 그 자리에서 모임이 취소되고(`status`가 `CANCELED`), 승인을 기다리던 신청은 모두 거절된다. 과반이 반대하거나 모두 투표했는데 동수이면 요청이 거절되고 모임은 그대로다.
+
+응답 204 (본문 없음). 내 표로 결과가 났을 수 있으니 모임 상세를 다시 불러온다.
+
+| 상태 | code | 언제 | 화면에서 할 일 |
+|---|---|---|---|
+| 400 | `VALIDATION_FAILED` | `agree`가 없음 | 동의나 반대를 고르게 한다 |
+| 401 | `UNAUTHORIZED` | 로그인하지 않았거나, 탈퇴한 회원의 남은 토큰 | 로그인 화면으로 |
+| 403 | `NOT_MEETING_PARTICIPANT` | 방장이거나, 승인된 참가자가 아님 | 투표 버튼을 승인된 참가자에게만 보여 준다 |
+| 404 | `MEETING_NOT_FOUND` | 없는 모임 | 이전 화면으로 돌아간다 |
+| 404 | `CANCEL_REQUEST_NOT_FOUND` | 이 모임에 없는 취소 요청 | 모임 상세를 다시 불러온다 |
+| 409 | `CANCEL_REQUEST_CLOSED` | 이미 결과가 났거나 시간이 다 된 요청 | `message`를 보여 주고 모임 상세를 다시 불러온다 |
+| 409 | `ALREADY_VOTED` | 이미 투표함. 응답을 받지 못해 다시 보낸 경우도 이 오류다 | 투표한 것으로 보여 준다 |
 | 409 | `REQUEST_IN_PROGRESS` | 같은 모임의 앞선 요청을 처리하느라 3초 안에 차례가 오지 않음 | 잠시 뒤 다시 보낸다 |
 
 ### `POST /api/meetings/{meetingId}/participations`

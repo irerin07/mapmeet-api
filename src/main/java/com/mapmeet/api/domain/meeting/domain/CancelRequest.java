@@ -81,6 +81,15 @@ public class CancelRequest {
 		return !now.isBefore(this.expiresAt);
 	}
 
+	/** 아직 투표를 받는지. 시간이 다 됐으면 끝내는 작업이 돌기 전이어도 받지 않는다. 늦게 온 표로 결과가 바뀌면 안 된다 */
+	public boolean acceptsVotesAt(LocalDateTime now) {
+		return this.status == CancelRequestStatus.PENDING && !isExpiredAt(now);
+	}
+
+	public boolean isApproved() {
+		return this.status == CancelRequestStatus.APPROVED;
+	}
+
 	/**
 	 * 끝날 때까지 응답하지 않은 참가자를 동의로 세는지. 집합 시각에 끝나는 요청은 세지 않는다. 세면 오지 않은 방장이 무응답을 모아 취소하고 노쇼를
 	 * 피할 수 있다

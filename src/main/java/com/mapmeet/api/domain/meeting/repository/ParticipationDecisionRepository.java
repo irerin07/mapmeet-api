@@ -18,6 +18,9 @@ public interface ParticipationDecisionRepository {
 	/** 방장이 승인 대기 신청을 거절한다. 이미 결정·취소됐으면 0 */
 	int rejectPending(long participationId, LocalDateTime now);
 
+	/** 모임이 취소돼 승인 대기 신청을 자동 거절한다. 방장이 거절한 것이 아니라고 표시를 남긴다. 이미 결정·취소됐으면 0 */
+	int rejectPendingAutomatically(long participationId, LocalDateTime now);
+
 	/** 신청자가 승인 대기 신청을 취소한다. 이미 결정·취소됐으면 0. 승인된 참가는 자리도 비워야 하므로 바꾸지 않는다 */
 	int cancelPending(long participationId, LocalDateTime now);
 
