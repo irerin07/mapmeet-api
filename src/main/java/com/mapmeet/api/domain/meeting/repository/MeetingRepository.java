@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
+import com.mapmeet.api.domain.meeting.domain.RecentAgreedCancels;
 import com.mapmeet.api.domain.meeting.domain.RecentCancels;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -55,6 +56,20 @@ public interface MeetingRepository
 			  and m.canceledAt > :after
 			""")
 	long countCancelsWithoutParticipantsAfter(@Param("hostId") Long hostId, @Param("after") LocalDateTime after);
+
+	/** 이 방장이 최근 30일 안에 참가자의 동의를 받아 취소한 모임의 수. 잦은 취소로 개설을 막을지 정할 때 쓴다 */
+	default long countRecentCancelsByAgreement(Long hostId, LocalDateTime now) {
+		return countCancelsByAgreementAfter(hostId, RecentAgreedCancels.windowStart(now));
+	}
+
+	/** 이 시각보다 뒤에 동의로 취소한 모임의 수. 참가자 없이 취소했거나 운영자가 취소한 모임은 세지 않는다 */
+	@Query("""
+			select count(m) from Meeting m
+			where m.host.id = :hostId
+			  and m.cancelType = com.mapmeet.api.domain.meeting.domain.CancelType.AGREED
+			  and m.canceledAt > :after
+			""")
+	long countCancelsByAgreementAfter(@Param("hostId") Long hostId, @Param("after") LocalDateTime after);
 
 	/** 방장이 종료하지 않아 자동 종료할 모임의 ID */
 	default List<Long> findIdsToEndAutomatically(LocalDateTime now) {

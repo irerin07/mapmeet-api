@@ -85,4 +85,14 @@ public class Sanction extends BaseCreatedEntity {
 		this.reason = reason;
 	}
 
+	/** 동의 취소가 잦은 방장의 7일 개설 제한. 참가는 막지 않고 단계 제재로 세지 않는다 */
+	public static Sanction createRestriction(Member host, LocalDateTime startsAt, LocalDateTime endsAt) {
+		return Sanction.builder()
+			.member(host)
+			.type(SanctionType.CREATE_RESTRICT_7D)
+			.startsAt(startsAt)
+			.endsAt(endsAt)
+			.build();
+	}
+
 }
