@@ -3,6 +3,7 @@ package com.mapmeet.api.domain.meeting.repository;
 import java.util.Optional;
 
 import com.mapmeet.api.domain.meeting.domain.CancelRequest;
+import com.mapmeet.api.domain.meeting.domain.CancelTally;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -17,5 +18,17 @@ public interface CancelRequestRepository extends JpaRepository<CancelRequest, Lo
 			  and r.status = com.mapmeet.api.domain.meeting.domain.CancelRequestStatus.PENDING
 			""")
 	Optional<CancelRequest> findPending(@Param("meetingId") long meetingId);
+
+	/** 지금까지의 표. 방장을 뺀, 지금 승인된 참가자만 센다. 투표한 뒤 나간 사람은 대상에서도 표에서도 빠진다 */
+	@Query("""
+			select new com.mapmeet.api.domain.meeting.domain.CancelTally(
+			       count(p), count(case when v.agree = true then 1 end), count(case when v.agree = false then 1 end))
+			from Participation p
+			left join CancelVote v on v.member = p.member and v.cancelRequest.id = :cancelRequestId
+			where p.meeting.id = :meetingId
+			  and p.role = com.mapmeet.api.domain.meeting.domain.ParticipationRole.PARTICIPANT
+			  and p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.APPROVED
+			""")
+	CancelTally tally(@Param("meetingId") long meetingId, @Param("cancelRequestId") long cancelRequestId);
 
 }
