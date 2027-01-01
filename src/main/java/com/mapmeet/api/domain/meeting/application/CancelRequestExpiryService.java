@@ -33,7 +33,7 @@ public class CancelRequestExpiryService {
 
 		for (long meetingId : this.cancelRequestRepository.findMeetingIdsOfExpired(now)) {
 			try {
-				close(meetingId, now);
+				close(meetingId);
 			}
 			catch (RuntimeException ex) {
 				logFailure(meetingId, ex);
@@ -47,15 +47,16 @@ public class CancelRequestExpiryService {
 	 */
 	void closeExpiredOf(long meetingId, LocalDateTime now) {
 		if (this.cancelRequestRepository.existsExpired(meetingId, now)) {
-			close(meetingId, now);
+			close(meetingId);
 		}
 	}
 
-	private void close(long meetingId, LocalDateTime now) {
+	private void close(long meetingId) {
 		this.transactionOperations.executeWithoutResult((status) -> {
 			// 트랜잭션의 첫 DB 읽기여야 한다 (MeetingLock 참고). 이 앞에 조회를 넣지 않는다
 			this.meetingLock.lock(meetingId);
-			this.cancelRequestSettler.settlePending(meetingId, now);
+			// 잠금이나 앞 모임들을 기다리는 사이 집합 시각이 됐을 수 있어 찾을 때의 시각이 아니라 지금 시각으로 본다
+			this.cancelRequestSettler.settlePending(meetingId, LocalDateTime.now(this.clock));
 		});
 	}
 

@@ -48,7 +48,7 @@ public class Participation {
 	@Column(nullable = false, columnDefinition = "enum('REQUESTED','APPROVED','REJECTED','CANCELED')")
 	private ParticipationStatus status;
 
-	/** 신청 마감 때 승인 대기 상태라 자동 거절됨 */
+	/** 신청 마감 때나 동의를 얻어 모임이 취소될 때 승인 대기 상태라 자동 거절됨 */
 	@Column(name = "auto_rejected", nullable = false)
 	private boolean autoRejected;
 

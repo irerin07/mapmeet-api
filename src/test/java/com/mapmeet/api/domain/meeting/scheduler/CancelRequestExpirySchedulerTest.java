@@ -6,6 +6,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDateTime;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
 
 import com.mapmeet.api.domain.meeting.domain.CancelRequest;
 import com.mapmeet.api.domain.meeting.domain.CancelRequestStatus;
@@ -23,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -128,6 +132,30 @@ class CancelRequestExpirySchedulerTest extends IntegrationTestSupport {
 		assertThat(statusOf(busy)).isEqualTo(CancelRequestStatus.APPROVED);
 	}
 
+	@Test
+	void 작업이_잠금을_기다리는_사이_집합_시각이_되면_거절된다() {
+		CancelRequest request = openAt(this.meeting.getMeetAt().minusHours(2).minusMinutes(1));
+		clock.set(request.getExpiresAt());
+
+		startsWhileWaiting(this.scheduler::closeExpiredCancelRequests);
+
+		assertThat(statusOf(request)).isEqualTo(CancelRequestStatus.REJECTED);
+		assertThat(reloaded(this.meeting).getStatus()).isEqualTo(MeetingStatus.RECRUITING);
+	}
+
+	@Test
+	void 방장의_재요청이_잠금을_기다리는_사이_집합_시각이_되면_앞_요청은_거절된다() {
+		CancelRequest request = openAt(this.meeting.getMeetAt().minusHours(2).minusMinutes(1));
+		clock.set(request.getExpiresAt());
+		AtomicReference<MvcResult> response = new AtomicReference<>();
+
+		startsWhileWaiting(() -> response.set(requestAgainQuietly()));
+
+		assertThat(statusOf(request)).isEqualTo(CancelRequestStatus.REJECTED);
+		assertThat(reloaded(this.meeting).getStatus()).isEqualTo(MeetingStatus.RECRUITING);
+		assertThat(response.get().getResponse().getStatus()).isEqualTo(409);
+	}
+
 	/** 반대한 사람이 시간이 다 된 뒤 나가서 거절될 요청을 승인으로 바꾸지 못한다 */
 	@Test
 	void 작업이_돌기_전에_반대한_참가자가_나가도_요청은_거절된다() throws Exception {
@@ -204,6 +232,29 @@ class CancelRequestExpirySchedulerTest extends IntegrationTestSupport {
 			.perform(post("/api/meetings/{meetingId}/cancel-requests", this.meeting.getId()).with(auth.as(member))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"reason\": \"다시 부탁드려요\"}"));
+	}
+
+	/** 모임을 잡아 두어 action을 기다리게 하고, 그사이 집합 시각이 되게 한다 */
+	private void startsWhileWaiting(Runnable action) {
+		Thread waiting = new Thread(action);
+		new TransactionTemplate(this.transactionManager).executeWithoutResult((status) -> {
+			this.jdbcTemplate.queryForObject("select id from meeting where id = ? for update", Long.class,
+					this.meeting.getId());
+			waiting.start();
+			LockSupport.parkNanos(TimeUnit.SECONDS.toNanos(1));
+			assertThat(waiting.isAlive()).isTrue();
+			clock.set(this.meeting.getMeetAt());
+		});
+		join(waiting);
+	}
+
+	private MvcResult requestAgainQuietly() {
+		try {
+			return requestAgain(this.host).andReturn();
+		}
+		catch (Exception ex) {
+			throw new IllegalStateException(ex);
+		}
 	}
 
 	/** lockAtLeastFor 동안 쥐고 있는 잠금을 풀어 다음 실행을 흉내 낸다 */

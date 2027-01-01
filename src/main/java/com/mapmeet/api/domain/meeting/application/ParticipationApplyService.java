@@ -167,9 +167,8 @@ public class ParticipationApplyService {
 			throw new ApiException(ErrorCode.PARTICIPATION_CONDITION_NOT_MET);
 		}
 
-		// 곧 없어질 수 있는 모임에 사람을 들이지 않는다 (2027-01-01 사용자 결정). 기다렸다 다시 신청하라고 알리므로, 기다려도 안 되는
-		// 이유를 모두
-		// 본 뒤에 확인한다
+		// 곧 없어질 수 있는 모임에 사람을 들이지 않는다 (2027-01-01 사용자 결정).
+		// 기다렸다 다시 신청하라고 알리므로, 기다려도 안 되는 이유를 모두 본 뒤에 확인한다
 		if (this.cancelRequestRepository.existsPending(meeting.getId())) {
 			throw new ApiException(ErrorCode.CANCEL_REQUEST_IN_PROGRESS);
 		}
