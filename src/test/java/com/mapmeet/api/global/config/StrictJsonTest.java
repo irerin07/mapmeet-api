@@ -33,6 +33,13 @@ class StrictJsonTest extends IntegrationTestSupport {
 		assertRejected(json, Gender.class);
 	}
 
+	/** 소수점 아래를 버리고 읽혔다 */
+	@ParameterizedTest
+	@ValueSource(classes = { Integer.class, Long.class })
+	void 정수_자리의_소수는_읽지_않는다(Class<?> type) {
+		assertRejected("4.9", type);
+	}
+
 	private void assertRejected(String json, Class<?> type) {
 		assertThatExceptionOfType(DatabindException.class).isThrownBy(() -> this.jsonMapper.readValue(json, type));
 	}
