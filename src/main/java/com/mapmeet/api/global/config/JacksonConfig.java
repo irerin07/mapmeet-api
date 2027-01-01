@@ -1,7 +1,11 @@
 package com.mapmeet.api.global.config;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
 import tools.jackson.databind.cfg.CoercionAction;
 import tools.jackson.databind.cfg.CoercionInputShape;
+import tools.jackson.databind.module.SimpleModule;
 import tools.jackson.databind.type.LogicalType;
 
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
@@ -26,6 +30,14 @@ public class JacksonConfig {
 				(coercions) -> coercions.setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
 					.setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
 					.setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail));
+	}
+
+	@Bean
+	JsonMapperBuilderCustomizer readDatesFromIsoTextOnly() {
+		return (builder) -> builder.addModule(new SimpleModule("iso-text-dates")
+			.addDeserializer(LocalDate.class, new IsoTextDeserializer<>(LocalDate.class, LocalDate::parse))
+			.addDeserializer(LocalDateTime.class,
+					new IsoTextDeserializer<>(LocalDateTime.class, LocalDateTime::parse)));
 	}
 
 }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import com.mapmeet.api.global.common.Gender;
 import com.mapmeet.api.support.IntegrationTestSupport;
@@ -66,6 +67,20 @@ class StrictJsonTest extends IntegrationTestSupport {
 	@ValueSource(strings = { "123", "1.5", "true" })
 	void 문자열_자리의_숫자와_불리언은_읽지_않는다(String json) {
 		assertRejected(json, String.class);
+	}
+
+	/** 시각 배열은 초의 소수점 아래를 버리고 읽혔다 */
+	@Test
+	void 날짜와_시각_자리의_배열은_읽지_않는다() {
+		assertRejected("[1990,1,1]", LocalDate.class);
+		assertRejected("[2027,1,10,19,0,0.9]", LocalDateTime.class);
+	}
+
+	@Test
+	void 문서에_적힌_날짜와_시각은_그대로_읽는다() {
+		assertThat(this.jsonMapper.readValue("\"1990-01-01\"", LocalDate.class)).isEqualTo(LocalDate.of(1990, 1, 1));
+		assertThat(this.jsonMapper.readValue("\"2027-01-10T19:00:00\"", LocalDateTime.class))
+			.isEqualTo(LocalDateTime.of(2027, 1, 10, 19, 0));
 	}
 
 	private void assertRejected(String json, Class<?> type) {
