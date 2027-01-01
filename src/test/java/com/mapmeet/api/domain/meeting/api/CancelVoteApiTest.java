@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDateTime;
+
 import com.mapmeet.api.domain.meeting.domain.CancelRequest;
 import com.mapmeet.api.domain.meeting.domain.CancelRequestStatus;
 import com.mapmeet.api.domain.meeting.domain.CancelType;
@@ -81,6 +83,9 @@ class CancelVoteApiTest extends IntegrationTestSupport {
 		assertThat(canceled.getCancelType()).isEqualTo(CancelType.AGREED);
 		assertThat(canceled.getCanceledAt()).isEqualTo(clock.now());
 		assertThat(canceled.getApprovedCount()).isEqualTo(4);
+		assertThat(this.jdbcTemplate.queryForObject("select updated_at from meeting where id = ?", LocalDateTime.class,
+				this.meeting.getId()))
+			.isEqualTo(clock.now());
 	}
 
 	@Test

@@ -1,0 +1,78 @@
+package com.mapmeet.api.domain.meeting.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.mock;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+
+import com.mapmeet.api.domain.meeting.repository.CancelRequestRepository;
+import com.mapmeet.api.global.error.ApiException;
+import com.mapmeet.api.global.error.ErrorCode;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.transaction.support.TransactionOperations;
+
+/** 취소 요청 하나를 끝내지 못했을 때. 실제 잠금 대기로 실패하는 흐름은 CancelRequestExpirySchedulerTest가 맡는다 */
+@ExtendWith(OutputCaptureExtension.class)
+class CancelRequestExpiryServiceTest {
+
+	private static final long FAILING = 21;
+
+	private static final long NEXT = 22;
+
+	private final CancelRequestRepository cancelRequestRepository = mock(CancelRequestRepository.class);
+
+	private final CancelRequestSettler settler = mock(CancelRequestSettler.class);
+
+	private final CancelRequestExpiryService service = new CancelRequestExpiryService(
+			Clock.system(ZoneId.of("Asia/Seoul")), mock(MeetingLock.class), this.cancelRequestRepository, this.settler,
+			TransactionOperations.withoutTransaction());
+
+	@Test
+	void 다시_해도_풀리지_않는_실패는_error로_남기고_다음_요청을_끝낸다(CapturedOutput output) {
+		failWith(new IllegalStateException("버그"));
+
+		this.service.closeExpired();
+
+		assertThat(output).containsPattern("ERROR.*모임 21").contains("IllegalStateException: 버그");
+		then(this.settler).should().settlePending(eq(NEXT), any(LocalDateTime.class));
+	}
+
+	@Test
+	void 잠금_때문에_실패하면_warn으로_남기고_다음_요청을_끝낸다(CapturedOutput output) {
+		failWith(new ApiException(ErrorCode.REQUEST_IN_PROGRESS));
+
+		this.service.closeExpired();
+
+		assertThat(output).containsPattern("WARN.*모임 21").doesNotContainPattern("ERROR.*모임 21");
+		then(this.settler).should().settlePending(eq(NEXT), any(LocalDateTime.class));
+	}
+
+	/** 저장하다 난 교착은 ApiException으로 바뀌지 않고 그대로 온다 */
+	@Test
+	void 교착으로_실패하면_warn으로_남긴다(CapturedOutput output) {
+		failWith(new CannotAcquireLockException("Deadlock"));
+
+		this.service.closeExpired();
+
+		assertThat(output).containsPattern("WARN.*모임 21").doesNotContainPattern("ERROR.*모임 21");
+	}
+
+	private void failWith(RuntimeException failure) {
+		given(this.cancelRequestRepository.findMeetingIdsOfExpired(any())).willReturn(List.of(FAILING, NEXT));
+		willThrow(failure).given(this.settler).settlePending(eq(FAILING), any(LocalDateTime.class));
+	}
+
+}
