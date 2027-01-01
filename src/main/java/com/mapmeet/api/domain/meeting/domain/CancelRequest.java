@@ -100,7 +100,7 @@ public class CancelRequest {
 
 	/** 지금까지의 표로 승인하거나 거절한다. 아직 과반이 정해지지 않았고 시간이 남았으면 그대로 둔다 */
 	public void settle(CancelTally tally, LocalDateTime now) {
-		CancelRequestStatus result = isExpiredAt(now) ? resultAtExpiry(tally) : tally.result();
+		CancelRequestStatus result = isExpiredAt(now) ? resultAtExpiry(tally, now) : tally.result();
 		if (result == CancelRequestStatus.PENDING) {
 			return;
 		}
@@ -109,9 +109,12 @@ public class CancelRequest {
 		this.resolvedAt = now;
 	}
 
-	/** 끝내는 작업이 밀린 사이 모임이 종료됐으면 취소할 모임이 없으므로 거절로 닫는다 */
-	private CancelRequestStatus resultAtExpiry(CancelTally tally) {
-		if (!this.meeting.isActive() || !countsSilenceAsAgreement()) {
+	/**
+	 * 집합 시각이 됐으면 그 전에 끝난 요청이라도 거절한다. 끝내는 작업은 1분마다 돌고 밀릴 수도 있어, 이미 모인 사람들의 모임을 무응답으로 취소하게
+	 * 된다 (2027-01-01 사용자 결정). 그사이 모임이 종료됐으면 취소할 모임이 없으므로 역시 거절로 닫는다
+	 */
+	private CancelRequestStatus resultAtExpiry(CancelTally tally, LocalDateTime now) {
+		if (!this.meeting.isActive() || this.meeting.hasStartedAt(now)) {
 			return CancelRequestStatus.REJECTED;
 		}
 

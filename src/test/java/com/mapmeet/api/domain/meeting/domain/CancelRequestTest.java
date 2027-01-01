@@ -57,6 +57,20 @@ class CancelRequestTest {
 		assertThat(request.getStatus()).isEqualTo(CancelRequestStatus.REJECTED);
 	}
 
+	/** 끝내는 작업이 늦게 돌아도, 모이기로 한 시각이 된 모임을 무응답으로 취소하지 않는다 */
+	@Test
+	void 집합_시각_전에_끝난_요청도_집합_시각이_되도록_결론이_안_났으면_거절된다() {
+		LocalDateTime requestedAt = MEET_AT.minusHours(2).minusSeconds(30);
+
+		CancelRequest before = requestedAt(requestedAt);
+		before.settle(new CancelTally(3, 1, 0), MEET_AT.minusSeconds(1));
+		assertThat(before.getStatus()).isEqualTo(CancelRequestStatus.APPROVED);
+
+		CancelRequest late = requestedAt(requestedAt);
+		late.settle(new CancelTally(3, 1, 0), MEET_AT);
+		assertThat(late.getStatus()).isEqualTo(CancelRequestStatus.REJECTED);
+	}
+
 	@Test
 	void 집합_시각에_끝나는_요청도_그_전에_과반이_동의하면_승인된다() {
 		LocalDateTime now = MEET_AT.minusMinutes(1);
