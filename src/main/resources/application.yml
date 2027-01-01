@@ -29,6 +29,15 @@ spring:
     formcontent:
       filter:
         enabled: false
+  # 본문의 형식이 틀린 값을 비슷한 다른 값으로 바꿔 읽지 않고 400 INVALID_REQUEST로 거절한다 (StrictJsonTest)
+  jackson:
+    mapper:
+      allow-coercion-of-scalars: false   # 켜 두면 숫자 자리의 "4"를 4로 읽는다. 빈 문자열과 문자열 자리는 JacksonConfig가 막는다
+    deserialization:
+      accept-float-as-int: false   # 켜 두면 4.9를 4로 읽는다
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true   # 꺼 두면 1을 enum에 적힌 순서로 읽는다
 
 mapmeet:
   identity:

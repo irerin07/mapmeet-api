@@ -117,6 +117,18 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 		assertThat(this.jdbcTemplate.queryForObject("select count(*) from meeting", Long.class)).isZero();
 	}
 
+	/** Z는 UTC라는 뜻이다. 떼고 저장하면 한국 시각보다 9시간 이른 모임이 된다 */
+	@Test
+	void 집합_시각에_Z가_붙어_있으면_400_INVALID_REQUEST() throws Exception {
+		Member host = fixtures.member();
+		Map<String, Object> body = body(fixtures.place(), fixtures.category("FOOD"));
+		body.put("meetAt", "2027-01-10T10:00:00Z");
+
+		create(host, body).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+		assertThat(this.jdbcTemplate.queryForObject("select count(*) from meeting", Long.class)).isZero();
+	}
+
 	@Test
 	void 없는_장소면_404_PLACE_NOT_FOUND() throws Exception {
 		Member host = fixtures.member();
