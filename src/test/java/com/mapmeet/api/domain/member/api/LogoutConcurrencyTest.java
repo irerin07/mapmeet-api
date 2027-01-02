@@ -74,6 +74,22 @@ class LogoutConcurrencyTest extends IntegrationTestSupport {
 		assertBothSucceed(member, () -> logout(refreshToken), () -> withdraw(member));
 	}
 
+	@Test
+	void 회원_행을_3초_넘게_기다린_로그아웃은_409이고_다시_보내면_204이다() throws Exception {
+		Member member = memberVerifiedByPhone();
+		String refreshToken = login(member);
+
+		new TransactionTemplate(this.transactionManager).executeWithoutResult((status) -> {
+			this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
+					member.getId());
+
+			assertThat(CompletableFuture.supplyAsync(() -> logout(refreshToken)).orTimeout(30, TimeUnit.SECONDS).join())
+				.isEqualTo(409);
+		});
+
+		assertThat(logout(refreshToken)).isEqualTo(204);
+	}
+
 	/** 두 요청이 모두 토큰을 지우려는 자리에서 만나도록 토큰 행을 잡아 둔다 */
 	private void assertBothSucceed(Member member, Supplier<Integer> first, Supplier<Integer> second) throws Exception {
 		List<Long> tokenIds = this.jdbcTemplate.queryForList("select id from refresh_token where member_id = ?",
