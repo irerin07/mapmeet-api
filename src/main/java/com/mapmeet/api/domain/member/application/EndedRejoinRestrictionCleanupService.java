@@ -21,7 +21,12 @@ public class EndedRejoinRestrictionCleanupService {
 	/** 지운 제한 수를 돌려준다 */
 	@Transactional
 	public int deleteEnded() {
-		return this.rejoinRestrictionRepository.deleteEnded(LocalDateTime.now(this.clock));
+		LocalDateTime now = LocalDateTime.now(this.clock);
+
+		return this.rejoinRestrictionRepository.findEndedCiHashes(now)
+			.stream()
+			.mapToInt((ciHash) -> this.rejoinRestrictionRepository.deleteEnded(ciHash, now))
+			.sum();
 	}
 
 }

@@ -1,0 +1,69 @@
+package com.mapmeet.api.domain.member.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+
+import com.mapmeet.api.domain.member.repository.RejoinRestrictionRepository;
+import com.mapmeet.api.support.IntegrationTestSupport;
+import com.mapmeet.api.support.LockWaits;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** 끝난 재가입 제한을 지우는 주기 작업이, 같은 사람의 제한을 다시 남기는 탈퇴와 겹친 경우 */
+class RejoinRestrictionCleanupLockTest extends IntegrationTestSupport {
+
+	private static final String CI_HASH = "a".repeat(64);
+
+	@Autowired
+	EndedRejoinRestrictionCleanupService cleanupService;
+
+	@Autowired
+	RejoinRestrictionRepository rejoinRestrictionRepository;
+
+	@Autowired
+	JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	PlatformTransactionManager transactionManager;
+
+	/** 둘이 기본 키와 CI 해시 인덱스를 반대 순서로 잠그면 서로 기다린다. 기본 키를 잡아 두어 둘 다 중간에서 멈추게 한다 */
+	@Test
+	void 정리와_탈퇴가_같은_제한에서_만나도_둘_다_끝나고_새_제한이_남는다() throws Exception {
+		this.jdbcTemplate.update(
+				"insert into rejoin_restriction (ci_hash, reason, expires_at) values (?, 'SANCTIONED', ?)", CI_HASH,
+				this.clock.now().minusDays(1));
+		Long id = this.jdbcTemplate.queryForObject("select id from rejoin_restriction", Long.class);
+
+		List<CompletableFuture<Void>> sent = new TransactionTemplate(this.transactionManager).execute((status) -> {
+			this.jdbcTemplate.queryForObject("select id from rejoin_restriction where id = ? for update", Long.class,
+					id);
+			CompletableFuture<Void> cleanup = CompletableFuture.runAsync(this.cleanupService::deleteEnded);
+			LockWaits.awaitCount("delete", 1);
+			CompletableFuture<Void> withdrawal = CompletableFuture.runAsync(this::restrictAgain);
+			LockWaits.awaitCount("insert into rejoin_restriction", 1);
+
+			return List.of(cleanup, withdrawal);
+		});
+
+		for (CompletableFuture<Void> request : sent) {
+			request.get(30, TimeUnit.SECONDS);
+		}
+		assertThat(
+				this.rejoinRestrictionRepository.existsByCiHashAndExpiresAtAfter(CI_HASH, this.clock.now().plusDays(1)))
+			.isTrue();
+	}
+
+	private void restrictAgain() {
+		new TransactionTemplate(this.transactionManager)
+			.executeWithoutResult((status) -> this.rejoinRestrictionRepository.saveOrExtend(CI_HASH, "SANCTIONED",
+					this.clock.now().plusYears(1)));
+	}
+
+}
