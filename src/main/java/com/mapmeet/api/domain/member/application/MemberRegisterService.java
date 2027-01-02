@@ -38,12 +38,13 @@ public class MemberRegisterService {
 	@Transactional
 	public SignupResult register(Member member, Set<AgreementType> agreements) {
 		LocalDateTime now = LocalDateTime.now(this.clock);
-		// 해시를 계산하는 사이 걸린 재가입 제한도 막도록 저장하기 직전에 확인한다
+		// 같은 사람이 탈퇴하는 중이면 저장이 유니크 제약에서 탈퇴를 기다린다. 그 탈퇴가 남긴 재가입 제한도 보도록 저장한 뒤에 확인한다. 앞에 다른
+		// 조회를 두면 탈퇴 전의 스냅샷을 계속 보게 된다
+		this.memberRepository.saveAndFlush(member);
 		if (this.rejoinRestrictionRepository.existsByCiHashAndExpiresAtAfter(member.getCiHash(), now)) {
 			throw new ApiException(ErrorCode.REJOIN_RESTRICTED);
 		}
 
-		this.memberRepository.saveAndFlush(member);
 		this.memberAgreementRepository
 			.saveAll(agreements.stream().map((type) -> MemberAgreement.agree(member, type, now)).toList());
 
