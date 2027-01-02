@@ -67,6 +67,21 @@ class WithdrawalApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 모임_개설_제한_중에_탈퇴하면_그_제한이_끝날_때까지_재가입을_막는다() throws Exception {
+		Member member = this.fixtures.member();
+		LocalDateTime restrictedUntil = this.clock.now().plusDays(3);
+		this.jdbcTemplate.update("update member set create_restricted_until = ? where id = ?", restrictedUntil,
+				member.getId());
+
+		withdraw(member, TestFixtures.RAW_PASSWORD).andExpect(status().isNoContent());
+
+		assertThat(this.jdbcTemplate.queryForObject(
+				"select expires_at from rejoin_restriction where ci_hash = ? and reason = 'CREATE_RESTRICTED'",
+				LocalDateTime.class, member.getCiHash()))
+			.isEqualTo(restrictedUntil);
+	}
+
+	@Test
 	void 비밀번호가_틀리면_400_WRONG_PASSWORD이고_탈퇴하지_않는다() throws Exception {
 		Member member = this.fixtures.member();
 		login(member);

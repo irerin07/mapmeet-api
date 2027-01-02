@@ -99,7 +99,7 @@ class PasswordHashingTest extends IntegrationTestSupport {
 	@Test
 	void 재설정할_때_비밀번호_해시를_계산하는_사이_탈퇴하면_404이고_비밀번호가_다시_저장되지_않는다() throws Exception {
 		Member member = memberVerifiedByPhone();
-		whileEncoding(() -> this.jdbcTemplate.update("call withdraw_member(?, ?)", member.getId(), this.clock.now()));
+		whileEncoding(() -> withdrawMember(member.getId()));
 
 		reset().andExpect(status().isNotFound()).andExpect(jsonPath("$.error.code").value("MEMBER_NOT_FOUND"));
 

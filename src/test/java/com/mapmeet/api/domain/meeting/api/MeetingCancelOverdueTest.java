@@ -71,7 +71,7 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 	void 탈퇴한_방장의_남은_토큰이면_401이고_남은_신청을_거절하지_않는다() {
 		this.jdbcTemplate.update("update meeting set status = 'ENDED', ended_at = ? where id = ?",
 				LocalDateTime.now(clock), this.meeting.getId());
-		this.jdbcTemplate.update("call withdraw_member(?, ?)", this.host.getId(), LocalDateTime.now(clock));
+		withdrawMember(this.host.getId());
 
 		MockHttpServletResponse response = cancel();
 
@@ -84,7 +84,7 @@ class MeetingCancelOverdueTest extends IntegrationTestSupport {
 	@Test
 	void 탈퇴한_회원의_대기_신청도_자동_거절하고_취소한다() {
 		Member withdrawn = fixtures.member();
-		this.jdbcTemplate.update("call withdraw_member(?, ?)", withdrawn.getId(), LocalDateTime.now(clock));
+		withdrawMember(withdrawn.getId());
 		Participation left = fixtures.requested(this.meeting, withdrawn);
 
 		MockHttpServletResponse response = cancel();

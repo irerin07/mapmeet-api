@@ -1,5 +1,7 @@
 package com.mapmeet.api.support;
 
+import com.mapmeet.api.domain.member.application.MemberLock;
+import com.mapmeet.api.domain.member.application.MemberWithdrawer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 
@@ -9,6 +11,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * API·서비스 통합 테스트의 부모 클래스. 전체 애플리케이션 + 실제 MySQL로 돈다.
@@ -41,6 +45,15 @@ public abstract class IntegrationTestSupport {
 	@Autowired
 	private DatabaseCleaner databaseCleaner;
 
+	@Autowired
+	private PlatformTransactionManager harnessTransactionManager;
+
+	@Autowired
+	private MemberLock memberLock;
+
+	@Autowired
+	private MemberWithdrawer memberWithdrawer;
+
 	@BeforeEach
 	void resetHarnessClock() {
 		this.clock.reset();
@@ -49,6 +62,12 @@ public abstract class IntegrationTestSupport {
 	@AfterEach
 	void cleanHarnessDatabase() {
 		this.databaseCleaner.clean();
+	}
+
+	/** 실제 탈퇴 코드로 지금 탈퇴시킨다. 비밀번호 확인만 건너뛴다. 트랜잭션 안에서 부르면 거기에 참여한다 */
+	protected void withdrawMember(long memberId) {
+		new TransactionTemplate(this.harnessTransactionManager).executeWithoutResult(
+				(status) -> this.memberWithdrawer.withdraw(this.memberLock.lockActive(memberId), this.clock.now()));
 	}
 
 }

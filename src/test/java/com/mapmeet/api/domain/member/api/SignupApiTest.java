@@ -208,7 +208,7 @@ class SignupApiTest extends IntegrationTestSupport {
 		this.jdbcTemplate.update(
 				"insert into sanction (member_id, type, starts_at, ends_at) values (?, 'RESTRICT_7D', ?, ?)", memberId,
 				this.clock.now().minusDays(30), this.clock.now().minusDays(23));
-		this.jdbcTemplate.update("call withdraw_member(?, ?)", memberId, this.clock.now());
+		withdrawMember(memberId);
 
 		signup(verification(ADULT_BIRTH, "01099990000"), "bad2@test.dev", "password123", "다시옴")
 			.andExpect(status().isForbidden())
@@ -257,7 +257,7 @@ class SignupApiTest extends IntegrationTestSupport {
 	@Test
 	void 제재_이력이_없는_탈퇴_회원은_바로_다시_가입할_수_있다() throws Exception {
 		long memberId = signupAndGetId(verification(ADULT_BIRTH, "01012121212"), "again@test.dev", "재가입");
-		this.jdbcTemplate.update("call withdraw_member(?, ?)", memberId, this.clock.now());
+		withdrawMember(memberId);
 
 		// 탈퇴하면 이메일·닉네임·CI가 회원 행에서 지워지므로 같은 값으로 다시 가입할 수 있다
 		signup(verification(ADULT_BIRTH, "01012121212"), "again@test.dev", "password123", "재가입")

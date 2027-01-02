@@ -62,8 +62,7 @@ class ParticipationApplyLockTest extends IntegrationTestSupport {
 
 	@Test
 	void 탈퇴가_먼저_시작됐으면_끝나길_기다렸다가_401이고_신청이_남지_않는다() throws Exception {
-		MockHttpServletResponse response = applyDuring(() -> this.jdbcTemplate.update("call withdraw_member(?, ?)",
-				this.applicant.getId(), LocalDateTime.now(clock)), false);
+		MockHttpServletResponse response = applyDuring(() -> withdrawMember(this.applicant.getId()), false);
 
 		assertThat(response.getStatus()).isEqualTo(401);
 		assertThat(applicationCount()).isZero();

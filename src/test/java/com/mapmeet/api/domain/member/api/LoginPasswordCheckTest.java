@@ -61,8 +61,7 @@ class LoginPasswordCheckTest extends IntegrationTestSupport {
 	@Test
 	void 비밀번호를_비교하는_사이_탈퇴하면_401_INVALID_CREDENTIALS이고_토큰이_남지_않는다() throws Exception {
 		Member member = this.fixtures.member();
-		whileComparing(
-				() -> this.jdbcTemplate.update("call withdraw_member(?, '2027-01-04 10:00:00')", member.getId()));
+		whileComparing(() -> withdrawMember(member.getId()));
 
 		login(member.getEmail()).andExpect(status().isUnauthorized())
 			.andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"));

@@ -337,7 +337,7 @@ class MeetingEditApiTest extends IntegrationTestSupport {
 		clock.set(meeting.getCancelDeadlineAt());
 		this.jdbcTemplate.update("update meeting set status = 'ENDED', ended_at = ? where id = ?",
 				LocalDateTime.now(clock), meeting.getId());
-		this.jdbcTemplate.update("call withdraw_member(?, ?)", host.getId(), LocalDateTime.now(clock));
+		withdrawMember(host.getId());
 
 		edit(host, meeting.getId(), bodyOf(meeting)).andExpect(status().isUnauthorized());
 
