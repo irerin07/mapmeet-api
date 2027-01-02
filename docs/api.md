@@ -699,6 +699,7 @@ GET /api/meetings?categoryId=1&categoryId=2&from=2027-01-08&to=2027-01-10
 ```
 
 - `participationId`: 승인·거절 API에 넣는 값
+- `nickname`: 탈퇴한 회원이면 `null`. 화면은 '탈퇴한 회원'으로 보여 준다 (신청 마감이 지난 신청에만 생긴다)
 - `admin`: `true`면 닉네임 옆에 운영자 배지를 단다
 - `profileImageUrl`, `bio`: 정하지 않았으면 `null`
 - 승인·거절하면 그 신청이 목록에서 빠져 뒤의 신청이 앞 페이지로 당겨진다. 처리한 뒤에는 1페이지부터 다시 불러온다
