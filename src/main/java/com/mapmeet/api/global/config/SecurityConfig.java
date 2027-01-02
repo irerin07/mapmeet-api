@@ -1,5 +1,6 @@
 package com.mapmeet.api.global.config;
 
+import com.mapmeet.api.global.security.AccountAccessReader;
 import com.mapmeet.api.global.security.JwtAuthenticationFilter;
 import com.mapmeet.api.global.security.JwtTokenProvider;
 import com.mapmeet.api.global.security.SecurityErrorHandler;
@@ -20,7 +21,7 @@ public class SecurityConfig {
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtTokenProvider tokenProvider,
-			SecurityErrorHandler securityErrorHandler) throws Exception {
+			AccountAccessReader accountAccessReader, SecurityErrorHandler securityErrorHandler) throws Exception {
 		http.csrf(AbstractHttpConfigurer::disable)
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)
@@ -35,7 +36,8 @@ public class SecurityConfig {
 				.authenticated())
 			.exceptionHandling(
 					ex -> ex.authenticationEntryPoint(securityErrorHandler).accessDeniedHandler(securityErrorHandler))
-			.addFilterBefore(new JwtAuthenticationFilter(tokenProvider), UsernamePasswordAuthenticationFilter.class);
+			.addFilterBefore(new JwtAuthenticationFilter(tokenProvider, accountAccessReader),
+					UsernamePasswordAuthenticationFilter.class);
 		return http.build();
 	}
 
