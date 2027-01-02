@@ -19,6 +19,11 @@ public class ReportPurger {
 		return this.reportRepository.findResolvedIdsRelatedTo(memberId);
 	}
 
+	/** 지워도 되는 신고가 있는 탈퇴 회원. 보관 기간이 지났는지는 보지 않는다 */
+	public List<Long> findWithdrawnMembersWithPurgeable() {
+		return this.reportRepository.findWithdrawnMemberIdsWithResolved();
+	}
+
 	public void delete(List<Long> reportIds) {
 		this.reportRepository.deleteAllByIdInBatch(reportIds);
 	}

@@ -21,4 +21,20 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 			""")
 	List<Long> findResolvedIdsRelatedTo(@Param("memberId") long memberId);
 
+	/** 처리가 끝난 신고와 관련된 탈퇴 회원. 무엇이 관련된 신고인지는 {@code findResolvedIdsRelatedTo}와 같다 */
+	@Query("""
+			select m.id from Report r join r.reporter m
+			where r.status = com.mapmeet.api.domain.report.domain.ReportStatus.RESOLVED and m.withdrawnAt is not null
+			union
+			select m.id from Report r join r.targetMember m
+			where r.status = com.mapmeet.api.domain.report.domain.ReportStatus.RESOLVED and m.withdrawnAt is not null
+			union
+			select m.id from Report r join r.targetMessage message join message.sender m
+			where r.status = com.mapmeet.api.domain.report.domain.ReportStatus.RESOLVED and m.withdrawnAt is not null
+			union
+			select m.id from Report r join r.targetParticipation participation join participation.member m
+			where r.status = com.mapmeet.api.domain.report.domain.ReportStatus.RESOLVED and m.withdrawnAt is not null
+			""")
+	List<Long> findWithdrawnMemberIdsWithResolved();
+
 }

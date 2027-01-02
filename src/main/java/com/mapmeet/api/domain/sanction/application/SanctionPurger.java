@@ -31,4 +31,9 @@ class SanctionPurger implements MemberRecordPurger {
 		this.reportPurger.delete(reportIds);
 	}
 
+	@Override
+	public List<Long> findWithdrawnMembersWithPurgeableReports() {
+		return this.reportPurger.findWithdrawnMembersWithPurgeable();
+	}
+
 }

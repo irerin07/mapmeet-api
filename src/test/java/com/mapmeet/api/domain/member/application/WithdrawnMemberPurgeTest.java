@@ -31,6 +31,9 @@ class WithdrawnMemberPurgeTest extends IntegrationTestSupport {
 	MemberPurgeService memberPurgeService;
 
 	@Autowired
+	WithdrawnMemberPurgeService withdrawnMemberPurgeService;
+
+	@Autowired
 	WithdrawalCompleteService withdrawalCompleteService;
 
 	@Autowired
@@ -113,6 +116,32 @@ class WithdrawnMemberPurgeTest extends IntegrationTestSupport {
 		assertThat(ids("select id from report")).isEmpty();
 		assertThat(ids("select id from sanction where type = 'BAN' and report_id is null"))
 			.containsExactly(ban.getId());
+	}
+
+	/** 첫 파기 때 보관 정보를 지우므로, 보관 기한만 보면 이 회원을 다시 찾지 못해 신고가 영원히 남는다 */
+	@Test
+	void 파기할_때_처리_중이던_신고는_처리가_끝난_뒤_다음_실행에서_지운다() {
+		List<Report> reports = reportsAboutWithdrawn();
+		withdraw();
+		this.memberPurgeService.purge(this.withdrawn.getId());
+		assertThat(ids("select id from report")).hasSize(4);
+		reports.forEach(this::resolve);
+
+		this.withdrawnMemberPurgeService.purgeDue();
+
+		assertThat(ids("select id from report")).isEmpty();
+	}
+
+	@Test
+	void 아직_보관_중인_탈퇴_회원과_활동_중인_회원의_처리된_신고는_지우지_않는다() {
+		reportsAboutWithdrawn().forEach(this::resolve);
+		withdraw();
+		Member active = this.fixtures.member();
+		resolve(save(Report.againstMember(active, this.other, ReportReasonCode.SPAM, "활동 중인 회원의 신고")));
+
+		this.withdrawnMemberPurgeService.purgeDue();
+
+		assertThat(ids("select id from report")).hasSize(5);
 	}
 
 	/** 탈퇴 회원이 신고자, 대상, 대상 메시지를 쓴 사람, 대상 참가 기록의 주인인 신고 하나씩 */
