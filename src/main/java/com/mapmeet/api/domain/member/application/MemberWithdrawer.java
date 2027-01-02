@@ -8,6 +8,8 @@ import com.mapmeet.api.domain.member.domain.WithdrawnMemberArchive;
 import com.mapmeet.api.domain.member.repository.RefreshTokenRepository;
 import com.mapmeet.api.domain.member.repository.RejoinRestrictionRepository;
 import com.mapmeet.api.domain.member.repository.WithdrawnMemberArchiveRepository;
+import com.mapmeet.api.global.error.ApiException;
+import com.mapmeet.api.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Component;
@@ -19,6 +21,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class MemberWithdrawer {
 
+	private final UnfinishedMeetingChecker unfinishedMeetingChecker;
+
 	private final RestrictionHistoryChecker restrictionHistoryChecker;
 
 	private final RejoinRestrictionRepository rejoinRestrictionRepository;
@@ -29,6 +33,10 @@ public class MemberWithdrawer {
 
 	/** member는 {@link MemberLock#lockActive}로 잠그고 읽은 회원이어야 한다 */
 	public void withdraw(Member member, LocalDateTime now) {
+		if (this.unfinishedMeetingChecker.hasUnfinishedMeeting(member.getId(), now)) {
+			throw new ApiException(ErrorCode.WITHDRAW_ACTIVE_MEETING);
+		}
+
 		boolean sanctioned = this.restrictionHistoryChecker.hasParticipationRestriction(member.getId());
 		RejoinRestriction.onWithdrawal(member, sanctioned, now)
 			.ifPresent(this.rejoinRestrictionRepository::saveOrExtend);

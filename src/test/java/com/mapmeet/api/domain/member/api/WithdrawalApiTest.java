@@ -2,6 +2,7 @@ package com.mapmeet.api.domain.member.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDateTime;
@@ -63,6 +64,49 @@ class WithdrawalApiTest extends IntegrationTestSupport {
 			.isEqualTo(this.clock.now().plusYears(1));
 		assertThat(this.fixtures.find(Participation.class, participation.getId()).getMember().getId())
 			.isEqualTo(member.getId());
+	}
+
+	@Test
+	void 비밀번호가_틀리면_400_WRONG_PASSWORD이고_탈퇴하지_않는다() throws Exception {
+		Member member = this.fixtures.member();
+		login(member);
+
+		withdraw(member, "wrongpassword1").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("WRONG_PASSWORD"));
+
+		assertNotWithdrawn(member);
+	}
+
+	@Test
+	void 끝나지_않은_모임이_있으면_409_WITHDRAW_ACTIVE_MEETING이고_탈퇴하지_않는다() throws Exception {
+		Member member = this.fixtures.member();
+		this.fixtures.meeting(member);
+		login(member);
+
+		withdraw(member, TestFixtures.RAW_PASSWORD).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("WITHDRAW_ACTIVE_MEETING"));
+
+		assertNotWithdrawn(member);
+	}
+
+	@Test
+	void 로그인하지_않으면_401() throws Exception {
+		this.mockMvc.perform(post("/api/me/withdrawal").contentType(MediaType.APPLICATION_JSON).content("""
+				{"password": "password1!"}""")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void 비밀번호를_비우면_400_VALIDATION_FAILED() throws Exception {
+		withdraw(this.fixtures.member(), "").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+	}
+
+	private void assertNotWithdrawn(Member member) {
+		Member found = this.fixtures.find(Member.class, member.getId());
+		assertThat(found.isWithdrawn()).isFalse();
+		assertThat(found.getEmail()).isEqualTo(member.getEmail());
+		assertThat(count("select count(*) from withdrawn_member_archive where member_id = ?", member.getId())).isZero();
+		assertThat(count("select count(*) from refresh_token where member_id = ?", member.getId())).isEqualTo(1);
 	}
 
 	private ResultActions withdraw(Member member, String password) throws Exception {

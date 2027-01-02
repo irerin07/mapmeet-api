@@ -1,6 +1,6 @@
 package com.mapmeet.api.domain.member.api;
 
-import com.mapmeet.api.domain.member.application.WithdrawalCompleteService;
+import com.mapmeet.api.domain.member.application.WithdrawalService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -18,12 +18,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class WithdrawalController {
 
-	private final WithdrawalCompleteService withdrawalCompleteService;
+	private final WithdrawalService withdrawalService;
 
 	@PostMapping("/api/me/withdrawal")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void withdraw(@AuthenticationPrincipal Long memberId, @Valid @RequestBody WithdrawalRequest request) {
-		this.withdrawalCompleteService.withdraw(memberId);
+		this.withdrawalService.withdraw(memberId, request.password());
 	}
 
 }
