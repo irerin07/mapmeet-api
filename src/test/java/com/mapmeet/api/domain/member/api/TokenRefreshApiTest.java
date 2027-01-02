@@ -130,7 +130,7 @@ class TokenRefreshApiTest extends IntegrationTestSupport {
 	void 로그인한_뒤_탈퇴하면_리프레시_토큰이_지워져_401() throws Exception {
 		Member member = this.fixtures.member();
 		String token = loginRefreshToken(member);
-		this.jdbcTemplate.update("call withdraw_member(?, '2027-01-04 11:00:00')", member.getId());
+		withdrawMember(member.getId());
 
 		refresh(token).andExpect(status().isUnauthorized())
 			.andExpect(jsonPath("$.error.code").value("INVALID_REFRESH_TOKEN"));

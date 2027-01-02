@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 
 import com.jayway.jsonpath.JsonPath;
+import com.mapmeet.api.global.security.JwtTokenProvider;
 import com.mapmeet.api.support.IntegrationTestSupport;
 import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.AfterEach;
@@ -28,6 +29,9 @@ class ConnectionShortageApiTest extends IntegrationTestSupport {
 
 	@Autowired
 	DataSource dataSource;
+
+	@Autowired
+	JwtTokenProvider jwtTokenProvider;
 
 	private final List<Connection> held = new ArrayList<>();
 
@@ -63,6 +67,20 @@ class ConnectionShortageApiTest extends IntegrationTestSupport {
 		MockHttpServletResponse response = this.mockMvc
 			.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
 					{"email": "andy@test.dev", "password": "password1234"}"""))
+			.andReturn()
+			.getResponse();
+
+		assertThat(response.getStatus()).isEqualTo(503);
+		assertThat(JsonPath.<String>read(response.getContentAsString(), "$.error.code")).isEqualTo("SERVER_BUSY");
+	}
+
+	/** 토큰이 있으면 컨트롤러에 오기 전에 회원 상태부터 조회한다. 거기서 실패해도 같은 오류여야 한다 */
+	@Test
+	void 회원_상태를_확인하다_DB_연결을_얻지_못해도_503_SERVER_BUSY() throws Exception {
+		String token = this.jwtTokenProvider.createAccessToken(1L, "USER");
+
+		MockHttpServletResponse response = this.mockMvc
+			.perform(get("/api/me/meetings").header("Authorization", "Bearer " + token))
 			.andReturn()
 			.getResponse();
 

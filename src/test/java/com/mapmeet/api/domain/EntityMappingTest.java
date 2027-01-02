@@ -215,11 +215,11 @@ class EntityMappingTest extends RepositoryTestSupport {
 	}
 
 	@Test
-	void 탈퇴_프로시저가_만든_보관_정보를_엔티티로_읽는다() {
+	void 탈퇴할_때_만든_보관_정보를_엔티티로_읽는다() {
 		em.flush();
-		em.createNativeQuery("call withdraw_member(:id, '2027-01-20 00:00:00')")
-			.setParameter("id", guest.getId())
-			.executeUpdate();
+		LocalDateTime withdrawnAt = LocalDateTime.of(2027, 1, 20, 0, 0);
+		em.persist(WithdrawnMemberArchive.of(guest, withdrawnAt));
+		guest.withdraw(withdrawnAt);
 		Long id = guest.getId();
 		reload();
 

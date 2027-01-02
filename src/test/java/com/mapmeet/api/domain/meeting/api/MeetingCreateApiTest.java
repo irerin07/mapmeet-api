@@ -237,7 +237,7 @@ class MeetingCreateApiTest extends IntegrationTestSupport {
 	@Test
 	void 탈퇴한_회원의_남은_토큰이면_401_UNAUTHORIZED() throws Exception {
 		Member host = fixtures.member();
-		this.jdbcTemplate.update("call withdraw_member(?, ?)", host.getId(), clock.now());
+		withdrawMember(host.getId());
 
 		create(host, body(fixtures.place(), fixtures.category("FOOD"))).andExpect(status().isUnauthorized())
 			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));

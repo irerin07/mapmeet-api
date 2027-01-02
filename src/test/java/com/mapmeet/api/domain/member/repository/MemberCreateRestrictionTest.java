@@ -11,8 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * 모임 개설 제한(7일 제한, 24시간 개설 금지)은 종료 시각을 create_restricted_until 하나에 쓴다. 탈퇴 프로시저가 이 칸을 보고
- * 재가입을 막는다.
+ * 모임 개설 제한(7일 제한, 24시간 개설 금지)은 종료 시각을 create_restricted_until 하나에 쓴다. 탈퇴할 때
+ * RejoinRestriction이 이 칸을 보고 재가입을 막는다.
  */
 class MemberCreateRestrictionTest extends RepositoryTestSupport {
 

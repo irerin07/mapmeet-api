@@ -19,7 +19,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 회원. 탈퇴하면 행은 남기고 개인정보 컬럼을 비운다(withdraw_member 프로시저). 탈퇴 회원이 아니면 비밀번호·실명·성별·생년월일·닉네임이 반드시
+ * 회원. 탈퇴하면 행은 남기고 개인정보 컬럼을 비운다({@link #withdraw}). 탈퇴 회원이 아니면 비밀번호·실명·성별·생년월일·닉네임이 반드시
  * 있어야 한다(ck_member_profile).
  */
 @Entity
@@ -82,7 +82,7 @@ public class Member extends BaseTimeEntity {
 
 	/**
 	 * 모임 개설만 막는 제한 종료 시각 (과도한 생성·취소). {@code MemberRestrictionRepository}가 이 칸만 바꾼다.
-	 * sanction 행 없이 이 칸만으로도 탈퇴 프로시저가 제한이 끝날 때까지 재가입을 막는다
+	 * sanction 행 없이 이 칸만으로도 {@link RejoinRestriction}이 제한이 끝날 때까지 재가입을 막는다
 	 */
 	@Column(name = "create_restricted_until")
 	private LocalDateTime createRestrictedUntil;
@@ -108,6 +108,24 @@ public class Member extends BaseTimeEntity {
 	/** 7일·30일 참가 제한의 종료 시각을 쓴다 (sanction의 캐시). 제한 기간에는 참가와 개설을 모두 막는다 */
 	public void restrictUntil(LocalDateTime until) {
 		this.restrictedUntil = until;
+	}
+
+	/**
+	 * 탈퇴한다. 행은 남기고 개인정보를 비운다. 1년 보관할 값은 비우기 전에 {@link WithdrawnMemberArchive}로 옮긴다. 탈퇴해도
+	 * 되는지는 부르는 쪽이 회원을 잠그고 먼저 확인한다
+	 */
+	public void withdraw(LocalDateTime now) {
+		this.email = null;
+		this.passwordHash = null;
+		this.realName = null;
+		this.gender = null;
+		this.birthDate = null;
+		this.ciHash = null;
+		this.nickname = null;
+		this.profileImageUrl = null;
+		this.bio = null;
+		this.status = MemberStatus.WITHDRAWN;
+		this.withdrawnAt = now;
 	}
 
 	/** 영구 정지된 회원인지 */

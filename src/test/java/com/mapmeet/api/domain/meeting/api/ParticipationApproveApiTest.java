@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
-import java.time.LocalDateTime;
 
 import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.MeetingStatus;
@@ -166,7 +165,7 @@ class ParticipationApproveApiTest extends IntegrationTestSupport {
 	void 탈퇴한_회원의_신청도_409_APPLICANT_NOT_AVAILABLE() throws Exception {
 		Member host = fixtures.member();
 		Member withdrawn = fixtures.member();
-		this.jdbcTemplate.update("call withdraw_member(?, ?)", withdrawn.getId(), LocalDateTime.now(clock));
+		withdrawMember(withdrawn.getId());
 		Meeting meeting = fixtures.meeting(host);
 		Participation participation = fixtures.requested(meeting, withdrawn);
 

@@ -56,13 +56,16 @@ public class SignupService {
 			throw new ApiException(ErrorCode.UNDERAGE);
 		}
 
+		String ciHash = this.ciHasher.hash(identity.ci());
+		this.memberRegisterService.checkNotRestricted(ciHash);
+
 		Member member = Member.builder()
 			.email(command.email())
 			.passwordHash(this.passwordEncoder.encode(command.password()))
 			.realName(identity.realName())
 			.gender(identity.gender())
 			.birthDate(identity.birthDate())
-			.ciHash(this.ciHasher.hash(identity.ci()))
+			.ciHash(ciHash)
 			.nickname(command.nickname())
 			.build();
 

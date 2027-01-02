@@ -87,18 +87,7 @@ t('개설 제한에 종료 시각 없으면 거부', S + "(5,'CREATE_RESTRICT_7D
 t('취소 이의 인정 → 방장 노쇼 1회 환산', PA + "((SELECT id FROM meeting WHERE title='Y1'),5,'HOST','APPROVED'); " + PE + "(5,'HOST_CANCEL',(SELECT id FROM participation WHERE role='HOST' AND member_id=5),'2027-01-04 10:00'); SELECT SUM(type IN ('NO_SHOW','HOST_NO_SHOW','HOST_CANCEL')) FROM penalty_event WHERE member_id=5 AND revoked_at IS NULL", want='1')
 t('같은 모임 이의 두 번째 인정은 중복 기록 거부', PE + "(5,'HOST_CANCEL',(SELECT id FROM participation WHERE role='HOST' AND member_id=5),'2027-01-04 11:00')", 'fail')
 
-W = "CALL withdraw_member({m}, '2027-01-20 00:00')"
-t('진행 중 신청이 있으면 탈퇴 거부', W.format(m=4), 'fail')
 t('탈퇴 아닌 회원의 실명 비우기 거부', "UPDATE member SET real_name=NULL WHERE id=1", 'fail')
-t('탈퇴 (회원3, 7일 제한 이력 있음)', "UPDATE member SET profile_image_url='https://img.test/p3.jpg', bio='소개글' WHERE id=3; " + W.format(m=3) + "; SELECT CONCAT(status,'/',IFNULL(nickname,'NULL'),'/',IFNULL(real_name,'NULL'),'/',IFNULL(ci_hash,'NULL')) FROM member WHERE id=3", want='WITHDRAWN/NULL/NULL/NULL')
-t('개인정보·프로필 사진은 1년 분리 보관', "SELECT CONCAT(real_name,'/',nickname,'/',profile_image_url,'/',purge_at) FROM withdrawn_member_archive WHERE member_id=3", want='이름3/닉3/https://img.test/p3.jpg/2028-01-20 00:00:00')
-t('회원 행의 프로필 사진·소개는 즉시 비움', "SELECT CONCAT(IFNULL(profile_image_url,'NULL'),'/',IFNULL(bio,'NULL'),'/',IFNULL(password_hash,'NULL')) FROM member WHERE id=3", want='NULL/NULL/NULL')
-t('제재 이력 있으면 CI 1년 재가입 제한', "SELECT CONCAT(reason,'/',expires_at) FROM rejoin_restriction WHERE ci_hash=REPEAT('3',64)", want='SANCTIONED/2028-01-20 00:00:00')
-t('참가 기록은 그대로 남음', "SELECT COUNT(*) FROM participation WHERE member_id=3", want='3')
-t('같은 이메일·닉네임으로 새 가입 가능', M.format(x='') + "('u3@t.dev','h','새회원','MALE','1990-01-01',REPEAT('9',64),'닉3')")
-t('파기: 제재·위반·보관 정보 삭제, 처리 중 신고는 남김', "CALL purge_withdrawn_member(3); SELECT CONCAT((SELECT COUNT(*) FROM penalty_event WHERE member_id=3),',',(SELECT COUNT(*) FROM sanction WHERE member_id=3),',',(SELECT COUNT(*) FROM withdrawn_member_archive WHERE member_id=3),',',(SELECT COUNT(*) FROM report WHERE reporter_id=3))", want='0,0,0,1')
-t('신고 처리 후 다시 파기하면 신고도 삭제', "UPDATE report SET status='RESOLVED' WHERE reporter_id=3; CALL purge_withdrawn_member(3); SELECT COUNT(*) FROM report WHERE reporter_id=3", want='0')
-t('파기된 신고를 근거로 한 다른 회원 영구 정지는 유지', "UPDATE participation SET status='CANCELED' WHERE member_id=2 AND status IN ('REQUESTED','APPROVED'); " + W.format(m=2) + "; UPDATE report SET status='RESOLVED' WHERE reporter_id=2; CALL purge_withdrawn_member(2); SELECT CONCAT(type,'/',IFNULL(report_id,'NULL')) FROM sanction WHERE member_id=4", want='BAN/NULL')
 
 subprocess.run(['docker','exec','erd-verify','mysql','-uroot','-pverify','-e','DROP DATABASE IF EXISTS meetup; CREATE DATABASE meetup'], capture_output=True)
 good, _, err = q(open(SCHEMA, encoding='utf-8').read())

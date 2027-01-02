@@ -37,7 +37,7 @@ CREATE TABLE member (
     )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 탈퇴 회원 개인정보 분리 보관 (분쟁 대응, 탈퇴 후 1년. 프로필 사진 포함, 소개·비밀번호는 즉시 삭제). 운영자만 조회. 기간이 지나면 purge_withdrawn_member로 파기
+-- 탈퇴 회원 개인정보 분리 보관 (분쟁 대응, 탈퇴 후 1년. 프로필 사진 포함, 소개·비밀번호는 즉시 삭제). 운영자만 조회. 기간이 지나면 앱의 주기 작업이 파기
 CREATE TABLE withdrawn_member_archive (
     member_id     BIGINT        NOT NULL,
     email         VARCHAR(255)  NULL,
@@ -358,69 +358,6 @@ CREATE TABLE report (
 
 ALTER TABLE sanction
     ADD CONSTRAINT fk_sanction_report FOREIGN KEY (report_id) REFERENCES report (id);
-
--- ---------------------------------------------------------------
--- 탈퇴와 기록 파기
--- ---------------------------------------------------------------
-DELIMITER //
--- 탈퇴: 개인정보를 보관 테이블로 옮기고 회원 행은 비운다. 참가·출석·채팅 기록은 그대로 둔다
-CREATE PROCEDURE withdraw_member(IN p_member_id BIGINT, IN p_now DATETIME)
-BEGIN
-    DECLARE v_banned BOOLEAN DEFAULT FALSE;
-    DECLARE v_sanctioned BOOLEAN DEFAULT FALSE;
-    DECLARE v_ci CHAR(64);
-    DECLARE v_create_restricted_until DATETIME;
-    DECLARE v_count INT;
-    -- 진행 중 참가를 확인하기 전에 잠근다. 신청도 참가 행을 넣기 전에 회원 행을 잠그므로 앞선 신청이 끝난 뒤의 상태를 본다
-    SELECT ci_hash, status = 'BANNED', create_restricted_until INTO v_ci, v_banned, v_create_restricted_until
-      FROM member WHERE id = p_member_id FOR UPDATE;
-    -- IF EXISTS와 SET x = EXISTS는 읽은 행을 잠그므로 쓰지 않는다. SELECT ... INTO는 잠그지 않는다
-    SELECT COUNT(*) INTO v_count FROM participation p JOIN meeting m ON m.id = p.meeting_id
-     WHERE p.member_id = p_member_id AND p.status IN ('REQUESTED','APPROVED')
-       AND m.status IN ('RECRUITING','FULL');
-    IF v_count > 0 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'WITHDRAW_ACTIVE_MEETING';
-    END IF;
-    SELECT COUNT(*) > 0 INTO v_sanctioned FROM sanction
-     WHERE member_id = p_member_id AND type IN ('RESTRICT_7D','RESTRICT_30D') AND revoked_at IS NULL;
-    IF v_ci IS NOT NULL AND (v_banned OR v_sanctioned) THEN
-        INSERT INTO rejoin_restriction (ci_hash, reason, expires_at)
-        VALUES (v_ci, IF(v_banned,'BANNED','SANCTIONED'), p_now + INTERVAL IF(v_banned,5,1) YEAR)
-        ON DUPLICATE KEY UPDATE reason = VALUES(reason), expires_at = GREATEST(expires_at, VALUES(expires_at));
-    ELSEIF v_ci IS NOT NULL AND v_create_restricted_until > p_now THEN
-        -- 개설 제한은 제재 이력이 아니지만, 탈퇴로 피하지 못하게 진행 중이면 그 종료 시각까지 막는다
-        INSERT INTO rejoin_restriction (ci_hash, reason, expires_at)
-        VALUES (v_ci, 'CREATE_RESTRICTED', v_create_restricted_until)
-        ON DUPLICATE KEY UPDATE reason = VALUES(reason), expires_at = GREATEST(expires_at, VALUES(expires_at));
-    END IF;
-    INSERT INTO withdrawn_member_archive (member_id, email, real_name, gender, birth_date, nickname, profile_image_url, withdrawn_at, purge_at)
-    SELECT id, email, real_name, gender, birth_date, nickname, profile_image_url, p_now, p_now + INTERVAL 1 YEAR FROM member WHERE id = p_member_id;
-    UPDATE member SET email = NULL, password_hash = NULL, real_name = NULL, gender = NULL, birth_date = NULL,
-           ci_hash = NULL, nickname = NULL, profile_image_url = NULL, bio = NULL,
-           status = 'WITHDRAWN', withdrawn_at = p_now
-     WHERE id = p_member_id;
-    DELETE FROM refresh_token WHERE member_id = p_member_id;
-END//
-
--- 탈퇴 1년 뒤 파기 (배치가 purge_at이 지난 회원마다 호출). 처리 중인 신고는 남기고, 끝나면 다음 실행 때 지운다
-CREATE PROCEDURE purge_withdrawn_member(IN p_member_id BIGINT)
-BEGIN
-    CREATE TEMPORARY TABLE IF NOT EXISTS tmp_purge_report (id BIGINT PRIMARY KEY);
-    DELETE FROM tmp_purge_report;
-    INSERT INTO tmp_purge_report
-    SELECT r.id FROM report r
-     WHERE r.status = 'RESOLVED'
-       AND (r.reporter_id = p_member_id OR r.target_member_id = p_member_id
-            OR r.target_message_id IN (SELECT id FROM chat_message WHERE sender_id = p_member_id)
-            OR r.target_participation_id IN (SELECT id FROM participation WHERE member_id = p_member_id));
-    UPDATE sanction SET report_id = NULL WHERE report_id IN (SELECT id FROM tmp_purge_report);
-    DELETE FROM sanction WHERE member_id = p_member_id;
-    DELETE FROM penalty_event WHERE member_id = p_member_id;
-    DELETE FROM report WHERE id IN (SELECT id FROM tmp_purge_report);
-    DELETE FROM withdrawn_member_archive WHERE member_id = p_member_id;
-    DROP TEMPORARY TABLE tmp_purge_report;
-END//
-DELIMITER ;
 
 -- ---------------------------------------------------------------
 -- 초기 데이터

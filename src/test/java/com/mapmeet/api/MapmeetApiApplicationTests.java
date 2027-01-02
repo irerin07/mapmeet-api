@@ -37,11 +37,11 @@ class MapmeetApiApplicationTests extends IntegrationTestSupport {
 	}
 
 	@Test
-	void flyway가_필요한_프로시저를_모두_만든다() {
+	void 규칙을_앱_코드에_두어_DB에_프로시저가_없다() {
 		List<String> procedures = jdbcTemplate.queryForList(
 				"SELECT routine_name FROM information_schema.routines WHERE routine_schema = DATABASE() AND routine_type = 'PROCEDURE'",
 				String.class);
-		assertThat(procedures).contains("withdraw_member", "purge_withdrawn_member");
+		assertThat(procedures).isEmpty();
 	}
 
 	@Test
@@ -65,7 +65,7 @@ class MapmeetApiApplicationTests extends IntegrationTestSupport {
 
 	@Test
 	void 유효한_토큰이면_인증을_통과한다() throws Exception {
-		String token = jwtTokenProvider.createAccessToken(1L, "USER");
+		String token = auth.accessToken(fixtures.member());
 		// 아직 없는 경로라 404지만, 401이 아니면 인증 필터를 통과한 것이다
 		mockMvc.perform(get("/api/not-found-for-auth-test").header("Authorization", "Bearer " + token))
 			.andExpect(status().isNotFound());

@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.OverdueApplication;
 import com.mapmeet.api.domain.meeting.domain.Participation;
 import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
@@ -71,6 +72,20 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
 	List<OverdueApplication> findOverdueApplicationsOf(@Param("meetingId") long meetingId,
 			@Param("now") LocalDateTime now);
 
+	/**
+	 * {@link #findOverdueApplications}와 같은 신청을 이 회원이 남긴 모임. 여럿을 잠글 때 순서가 같도록 번호 순으로 돌려준다
+	 */
+	@Query("""
+			select m.id from Participation p
+			join p.meeting m
+			where p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED
+			  and m.cancelDeadlineAt <= :now
+			  and p.member.id = :memberId
+			order by m.id
+			""")
+	List<Long> findMeetingIdsWithOverdueApplicationOf(@Param("memberId") long memberId,
+			@Param("now") LocalDateTime now);
+
 	/** 이 회원이 지금 이 모임의 승인된 참가자인지. 방장은 참가자로 보지 않는다 */
 	@Query("""
 			select count(p) > 0 from Participation p
@@ -97,5 +112,28 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
 			  and p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED
 			""")
 	boolean existsWaitingApplication(@Param("meetingId") long meetingId);
+
+	/**
+	 * 이 회원이 열었거나 참가하거나 신청한 모임 중 아직 끝나지 않은 것이 있는지. 하나라도 있으면 탈퇴할 수 없다. 신청 마감이 지난 승인 대기와 자동
+	 * 종료할 때가 된 모임은 주기 작업이 돌기 전이어도 이미 거절되고 끝난 것으로 본다
+	 */
+	default boolean existsUnfinished(long memberId, LocalDateTime now) {
+		return existsInActiveMeetingMetAfter(memberId, Meeting.autoEndCutoff(now), now);
+	}
+
+	/** 이 시각(metAfter)보다 늦게 집합하는 모집중·마감 모임에 승인됐거나, 마감 전의 승인을 기다리는지 (방장도 승인된 참가로 센다) */
+	@Query("""
+			select count(p) > 0 from Participation p
+			join p.meeting m
+			where p.member.id = :memberId
+			  and m.status in (com.mapmeet.api.domain.meeting.domain.MeetingStatus.RECRUITING,
+			                   com.mapmeet.api.domain.meeting.domain.MeetingStatus.FULL)
+			  and m.meetAt > :metAfter
+			  and (p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.APPROVED
+			       or (p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED
+			           and m.cancelDeadlineAt > :now))
+			""")
+	boolean existsInActiveMeetingMetAfter(@Param("memberId") long memberId, @Param("metAfter") LocalDateTime metAfter,
+			@Param("now") LocalDateTime now);
 
 }

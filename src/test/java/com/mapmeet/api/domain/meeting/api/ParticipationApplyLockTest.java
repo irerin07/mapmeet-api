@@ -62,8 +62,7 @@ class ParticipationApplyLockTest extends IntegrationTestSupport {
 
 	@Test
 	void 탈퇴가_먼저_시작됐으면_끝나길_기다렸다가_401이고_신청이_남지_않는다() throws Exception {
-		MockHttpServletResponse response = applyDuring(() -> this.jdbcTemplate.update("call withdraw_member(?, ?)",
-				this.applicant.getId(), LocalDateTime.now(clock)), false);
+		MockHttpServletResponse response = applyDuring(() -> withdrawMember(this.applicant.getId()), false);
 
 		assertThat(response.getStatus()).isEqualTo(401);
 		assertThat(applicationCount()).isZero();
@@ -136,6 +135,15 @@ class ParticipationApplyLockTest extends IntegrationTestSupport {
 			.update("update meeting set gender_condition = 'FEMALE' where id = ?", this.meeting.getId()), false);
 
 		assertThat(errorCodeOf(response)).isEqualTo("PARTICIPATION_CONDITION_NOT_MET");
+		assertThat(applicationCount()).isZero();
+	}
+
+	@Test
+	void 기다리는_사이_영구_정지되면_403이고_신청이_남지_않는다() throws Exception {
+		MockHttpServletResponse response = applyDuring(() -> this.jdbcTemplate
+			.update("update member set status = 'BANNED' where id = ?", this.applicant.getId()), false);
+
+		assertThat(errorCodeOf(response)).isEqualTo("BANNED_MEMBER");
 		assertThat(applicationCount()).isZero();
 	}
 
