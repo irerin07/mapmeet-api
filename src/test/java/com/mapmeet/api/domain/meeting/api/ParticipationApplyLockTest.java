@@ -138,6 +138,15 @@ class ParticipationApplyLockTest extends IntegrationTestSupport {
 		assertThat(applicationCount()).isZero();
 	}
 
+	@Test
+	void 기다리는_사이_영구_정지되면_403이고_신청이_남지_않는다() throws Exception {
+		MockHttpServletResponse response = applyDuring(() -> this.jdbcTemplate
+			.update("update member set status = 'BANNED' where id = ?", this.applicant.getId()), false);
+
+		assertThat(errorCodeOf(response)).isEqualTo("BANNED_MEMBER");
+		assertThat(applicationCount()).isZero();
+	}
+
 	/** 다른 트랜잭션이 끝나기 전에 신청한다. finishesInside면 그 트랜잭션이 끝나기 전에 신청이 끝나야 한다 */
 	private MockHttpServletResponse applyDuring(Runnable other, boolean finishesInside) throws Exception {
 		CompletableFuture<MockHttpServletResponse> response = inTransaction(() -> {

@@ -74,6 +74,32 @@ class WithdrawalConcurrencyTest extends IntegrationTestSupport {
 		assertThat(fixtures.find(Member.class, member.getId()).isWithdrawn()).isTrue();
 	}
 
+	/** 신청과 늦은 참가 취소는 모임을 잠근 뒤 회원을 잠근다. 탈퇴가 회원부터 잠그면 서로 기다린다 */
+	@Test
+	void 마감_지난_신청의_모임을_기다리는_동안_회원을_잠그지_않는다() {
+		Member member = fixtures.member();
+		Meeting meeting = fixtures.meeting(fixtures.member());
+		fixtures.requested(meeting, member);
+		clock.set(meeting.getCancelDeadlineAt());
+
+		CompletableFuture<Void> withdrawal = new TransactionTemplate(this.transactionManager).execute((status) -> {
+			this.jdbcTemplate.queryForObject("select id from meeting where id = ? for update", Long.class,
+					meeting.getId());
+			CompletableFuture<Void> sent = CompletableFuture.runAsync(() -> withdraw(member));
+			settle();
+
+			assertThat(sent).isNotDone();
+			assertThatCode(() -> this.jdbcTemplate
+				.queryForObject("select id from member where id = ? for update nowait", Long.class, member.getId()))
+				.doesNotThrowAnyException();
+
+			return sent;
+		});
+
+		withdrawal.orTimeout(30, TimeUnit.SECONDS).join();
+		assertThat(fixtures.find(Member.class, member.getId()).isWithdrawn()).isTrue();
+	}
+
 	/** 탈퇴 버튼을 두 번 눌러 둘 다 회원 행 앞에서 만난 경우. 회원을 공유 잠금으로 읽으면 둘이 함께 바꾸려다 교착이 난다 */
 	@Test
 	void 동시에_온_두_탈퇴는_하나만_되고_나머지는_401이다() {

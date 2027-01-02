@@ -16,9 +16,9 @@ public interface RejoinRestrictionRepository extends JpaRepository<RejoinRestric
 	/** 제한 종료 시각(expires_at)이 지금보다 뒤면 아직 제한 중이다 */
 	boolean existsByCiHashAndExpiresAtAfter(String ciHash, LocalDateTime now);
 
-	/** 끝난 제한의 CI 해시. 가입을 막는지 보는 {@code existsByCiHashAndExpiresAtAfter}와 반대 조건이다 */
-	@Query("select r.ciHash from RejoinRestriction r where r.expiresAt <= :now")
-	List<String> findEndedCiHashes(@Param("now") LocalDateTime now);
+	/** 끝난 제한. 가입을 막는지 보는 {@code existsByCiHashAndExpiresAtAfter}와 반대 조건이다 */
+	@Query("select r from RejoinRestriction r where r.expiresAt <= :now")
+	List<RejoinRestriction> findEnded(@Param("now") LocalDateTime now);
 
 	/**
 	 * 이 사람의 제한이 끝났으면 지운다. 찾은 뒤 지우기까지 다시 제한됐으면 그대로 둔다. {@code saveOrExtend}처럼 CI 해시로 찾아야

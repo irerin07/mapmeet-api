@@ -60,6 +60,27 @@ class RejoinRestrictionCleanupLockTest extends IntegrationTestSupport {
 			.isTrue();
 	}
 
+	/** 지우면 탈퇴가 방금 남긴 제한이 없어져 바로 다시 가입할 수 있다 */
+	@Test
+	void 정리가_찾은_뒤_다시_제한되면_지우지_않는다() throws Exception {
+		this.jdbcTemplate.update(
+				"insert into rejoin_restriction (ci_hash, reason, expires_at) values (?, 'SANCTIONED', ?)", CI_HASH,
+				this.clock.now().minusDays(1));
+
+		CompletableFuture<Integer> cleanup = new TransactionTemplate(this.transactionManager).execute((status) -> {
+			this.rejoinRestrictionRepository.saveOrExtend(CI_HASH, "SANCTIONED", this.clock.now().plusYears(1));
+			CompletableFuture<Integer> sent = CompletableFuture.supplyAsync(this.cleanupService::deleteEnded);
+			LockWaits.awaitCount("delete", 1);
+
+			return sent;
+		});
+
+		assertThat(cleanup.get(30, TimeUnit.SECONDS)).isZero();
+		assertThat(
+				this.rejoinRestrictionRepository.existsByCiHashAndExpiresAtAfter(CI_HASH, this.clock.now().plusDays(1)))
+			.isTrue();
+	}
+
 	private void restrictAgain() {
 		new TransactionTemplate(this.transactionManager)
 			.executeWithoutResult((status) -> this.rejoinRestrictionRepository.saveOrExtend(CI_HASH, "SANCTIONED",

@@ -31,7 +31,11 @@ public class MemberWithdrawer {
 
 	private final RefreshTokenRepository refreshTokenRepository;
 
-	/** member는 {@link MemberLock#lockActive}로 잠그고 읽은 회원이어야 한다 */
+	/**
+	 * member는 {@link MemberLock#lockActive}로 잠그고 읽은 회원이어야 한다. 그 앞에 같은 now로 찾은 마감 지난 신청의
+	 * 모임도 잠가야 한다({@link UnfinishedMeetingChecker#lockMeetings}). 잠그지 않으면 마감 전에 온 승인이 탈퇴한
+	 * 회원을 승인한다
+	 */
 	public void withdraw(Member member, LocalDateTime now) {
 		if (this.unfinishedMeetingChecker.hasUnfinishedMeeting(member.getId(), now)) {
 			throw new ApiException(ErrorCode.WITHDRAW_ACTIVE_MEETING);
