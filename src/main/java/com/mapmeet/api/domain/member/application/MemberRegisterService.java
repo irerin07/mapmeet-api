@@ -35,6 +35,16 @@ public class MemberRegisterService {
 
 	private final TokenIssuer tokenIssuer;
 
+	/**
+	 * 재가입 제한 중이면 403. {@code register}도 확인하지만 회원을 넣은 뒤라, 이미 제한된 사람은 여기서 먼저 거른다. 넣었다가 되돌리면
+	 * 같은 사람이 연타한 가입끼리 교착이 난다. {@code register}의 트랜잭션 안에서 부르면 탈퇴 전의 스냅샷을 보게 되므로 밖에서 부른다
+	 */
+	public void checkNotRestricted(String ciHash) {
+		if (this.rejoinRestrictionRepository.existsByCiHashAndExpiresAtAfter(ciHash, LocalDateTime.now(this.clock))) {
+			throw new ApiException(ErrorCode.REJOIN_RESTRICTED);
+		}
+	}
+
 	@Transactional
 	public SignupResult register(Member member, Set<AgreementType> agreements) {
 		LocalDateTime now = LocalDateTime.now(this.clock);
