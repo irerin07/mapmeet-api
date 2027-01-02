@@ -80,7 +80,8 @@ API를 추가·변경·삭제하는 PR은 이 문서도 함께 고친다. 엔드
 |---|---|---|
 | 400 | `INVALID_REQUEST` | 본문·파라미터를 읽을 수 없음 (JSON 문법 오류, 없는 enum 값, 숫자 자리에 문자열이나 소수, enum 자리에 숫자, 시각 끝의 `Z`, UTF-8이 아닌 글자, 짝이 깨진 이모지). 주소에 `//`나 `;`, `%2F`처럼 쓸 수 없는 글자가 있음 |
 | 400 | `VALIDATION_FAILED` | 입력값 규칙 위반 (`fieldErrors` 참고) |
-| 401 | `UNAUTHORIZED` | 로그인이 필요한 API에 토큰이 없거나 잘못됨·만료됨 |
+| 401 | `UNAUTHORIZED` | 로그인이 필요한 API에 토큰이 없거나 잘못됨·만료됨. 탈퇴한 회원의 남은 토큰 |
+| 403 | `BANNED_MEMBER` | 로그인이 필요한 API에 영구 정지된 회원의 남은 토큰을 보냄. `message`를 보여 주고, 저장한 토큰을 지운 뒤 로그인 화면으로 보낸다 |
 | 403 | `ACCESS_DENIED` | 권한 없음 (운영자 전용 API 등) |
 | 404 | `NOT_FOUND` | 없는 주소 |
 | 405 | `METHOD_NOT_ALLOWED` | 받지 않는 HTTP 메서드 |

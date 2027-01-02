@@ -1,5 +1,7 @@
 package com.mapmeet.api.global.security;
 
+import com.mapmeet.api.global.error.ApiException;
+import com.mapmeet.api.global.error.ErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -20,16 +22,22 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 @Component
 public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDeniedHandler, RequestRejectedHandler {
 
+	/** 토큰은 맞지만 영구 정지된 회원이라 로그인시키지 않은 요청에 붙는 표시 */
+	static final String BANNED_ATTRIBUTE = SecurityErrorHandler.class.getName() + ".BANNED";
+
 	private final HandlerExceptionResolver resolver;
 
 	public SecurityErrorHandler(@Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
 		this.resolver = resolver;
 	}
 
+	/** 로그인하지 않은 요청. 영구 정지된 회원이면 다시 로그인하라고 하지 않고 정지 사실을 알린다 */
 	@Override
 	public void commence(HttpServletRequest request, HttpServletResponse response,
 			AuthenticationException authException) {
-		this.resolver.resolveException(request, response, null, authException);
+		Exception reason = (request.getAttribute(BANNED_ATTRIBUTE) != null) ? new ApiException(ErrorCode.BANNED_MEMBER)
+				: authException;
+		this.resolver.resolveException(request, response, null, reason);
 	}
 
 	@Override

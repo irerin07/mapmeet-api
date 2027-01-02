@@ -18,7 +18,7 @@ class MemberAccessReader implements AccountAccessReader {
 	public AccountAccess accessOf(long memberId) {
 		return this.memberRepository.findById(memberId)
 			.filter((member) -> !member.isWithdrawn())
-			.map((member) -> AccountAccess.ALLOWED)
+			.map((member) -> member.isBanned() ? AccountAccess.BANNED : AccountAccess.ALLOWED)
 			.orElse(AccountAccess.GONE);
 	}
 

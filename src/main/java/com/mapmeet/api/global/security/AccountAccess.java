@@ -5,6 +5,9 @@ public enum AccountAccess {
 
 	ALLOWED,
 
+	/** 영구 정지된 회원 */
+	BANNED,
+
 	/** 탈퇴했거나 없는 회원 */
 	GONE
 
