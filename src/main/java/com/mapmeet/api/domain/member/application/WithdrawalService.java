@@ -26,7 +26,7 @@ public class WithdrawalService {
 			throw new ApiException(ErrorCode.WRONG_PASSWORD);
 		}
 
-		this.withdrawalCompleteService.withdraw(memberId);
+		this.withdrawalCompleteService.withdraw(memberId, member.getPasswordHash());
 	}
 
 }
