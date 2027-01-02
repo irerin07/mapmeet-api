@@ -237,9 +237,9 @@ erDiagram
 |---|---|---|
 | CI 중복 가입 방지 | `member.ci_hash` UNIQUE | 원문 CI는 저장하지 않고 HMAC-SHA256만 저장 |
 | 가입 동의 기록 | `member_agreement`, `uk_member_agreement` | 동의한 항목마다 한 행(약관 버전·동의 시각). 필수 4개(이용약관, 개인정보 수집·이용, 제재용 CI 보관, 위치정보) + 선택 1개(마케팅). 필수 누락 검사는 애플리케이션이 한다. 회원 행이 남으므로 탈퇴·파기 후에도 근거로 남는다 |
-| 재가입 제한 1년/5년 | `rejoin_restriction` | 탈퇴 시 `member.ci_hash`를 비우고, 제재 이력이 있으면 여기로 옮김. 가입 때 두 테이블을 모두 조회. 만료 행은 배치로 삭제 |
+| 재가입 제한 1년/5년 | `rejoin_restriction` | 탈퇴 시 `member.ci_hash`를 비우고, 제재 이력이 있으면 여기로 옮김. 가입 때 두 테이블을 모두 조회. 끝난 행은 매일 04:20에 삭제(`EndedRejoinRestrictionCleanupScheduler`). 가입은 회원을 저장한 뒤에 제한을 확인해, 겹친 탈퇴가 남긴 제한도 막음 |
 | 제재 이력 = 7일 이상 참가 제한 | `sanction.type IN (RESTRICT_7D, RESTRICT_30D)` 이면서 `revoked_at IS NULL` | 받은 시점은 따지지 않음. 경고만 받은 회원은 탈퇴 즉시 CI 파기. 개설 제한(`CREATE_RESTRICT_7D`)은 제재 이력이 아님 |
-| 진행 중인 개설 제한은 끝날 때까지 재가입 제한 | `withdraw_member`, `rejoin_restriction.reason = CREATE_RESTRICTED` (Flyway V4~V6) | 탈퇴 때 `member.create_restricted_until`이 탈퇴 시각보다 뒤면 CI를 그 시각까지 남김. 참가 제한 이력이나 영구 정지가 있으면 그 사유(1년·5년)만 남김. 참가자 없는 취소 3회의 24시간 개설 금지도 `create_restricted_until`에 쓰므로 같은 규칙으로 막힘 |
+| 진행 중인 개설 제한은 끝날 때까지 재가입 제한 | `RejoinRestriction.onWithdrawal`, `rejoin_restriction.reason = CREATE_RESTRICTED` (Flyway V4) | 탈퇴 때 `member.create_restricted_until`이 탈퇴 시각보다 뒤면 CI를 그 시각까지 남김. 참가 제한 이력이나 영구 정지가 있으면 그 사유(1년·5년)만 남김. 참가자 없는 취소 3회의 24시간 개설 금지도 `create_restricted_until`에 쓰므로 같은 규칙으로 막힘 |
 | 같은 장소 모임 묶기 | `meeting.place_id` | 지도 핀 = 진행 중 모임이 있는 `place` |
 | 지도 영역 조회 | `place.location` SPATIAL | `MBRContains(영역, location)`과 보이는 `meeting`을 조인(`MeetingRepository.findPlacePins`). 장소 핀은 위도·경도 폭이 각각 0.3도까지인 영역만(`MapArea.fitsPlacePins`, 넘으면 400 `MAP_AREA_TOO_LARGE`). 좌표는 소수 7자리로 반올림 |
 | 지도에 보이는 모임 | `meeting(status, checkin_end_at, cancel_deadline_at)` | 항상 숨김: 취소·종료, `checkin_end_at <= 지금`, 숨긴 장소(`place.active = FALSE`). '신청 가능만'(기본)이면 RECRUITING이면서 `cancel_deadline_at > 지금`만. 핀·장소 목록·시군구 묶음·시도 묶음·전체 목록·비회원 모임 수가 같은 조건(`MeetingConditions.visible`, 숨긴 장소는 `PlaceExpressions.active`)을 쓴다 (2026-12-21 지도에서 모임 찾기) |
@@ -281,9 +281,9 @@ erDiagram
 | 숨긴 장소의 모임 신청 | `place.active` | 새 신청은 거부한다(`MEETING_PLACE_HIDDEN`). 모임은 그대로 진행되고, 이미 들어온 신청의 승인·거절은 막지 않는다 (2026-12-25 사용자 결정) |
 | 신청자 목록에 보이는 정보 | `participation(status, requested_at)`, `member` | 방장만. 닉네임, 운영자 표시, 사진, 소개, 신청 시각만 준다. 성별·나이는 본인인증 정보라 주지 않고, 조건은 서버가 검사한다 (2026-12-25 사용자 결정) |
 | 과도한 생성·취소 | `meeting.cancel_type`, `ck_meeting_cancel`, `member.create_restricted_until`, `sanction(CREATE_RESTRICT_7D)` | 취소 유형(참가자 없음·동의·운영자)을 반드시 기록. 참가자 없는 취소가 최근 24시간 3회면 마지막 취소 + 24시간까지 개설 불가(`sanction` 행은 만들지 않고, 종료 시각을 `create_restricted_until`에 씀. 이미 더 늦은 값이 있으면 유지: `MemberRestrictionRepository.restrictCreateUntil`). 횟수를 세려고 잠그지 않으므로, 여러 모임을 동시에 취소하면 제한이 걸리지 않을 수 있다. 24시간 안에 다시 취소하면 그때 걸린다(2026-12-29 사용자 결정). 동의 취소가 최근 30일 3회면 마지막 취소부터 7일 동안 개설만 제한(단계 제재와 별도). 종료 시각은 같은 칸에 쓰고 `sanction` 행도 남긴다(`CancelRequestSettler`, `CreateRestrictionRecorder`를 제재 도메인이 구현). 취소 이의가 인정되면 방장 참가 행에 `HOST_CANCEL` 1건(한 모임 1회) |
-| 탈퇴 처리 | `withdraw_member` 프로시저, `withdrawn_member_archive`, `ck_member_profile` | 이메일·실명·성별·생년월일·닉네임·프로필 사진은 보관 테이블로 옮겨 1년 보관(운영자만 조회, 사진 파일도 파기 때 함께 삭제). 회원 행은 비우고 화면에는 '탈퇴한 회원'. 소개·비밀번호·CI·리프레시 토큰은 즉시 삭제(CI는 제재 이력이 있으면 재가입 제한 테이블로). 참가·출석·모임·채팅 기록은 유지 |
-| 탈퇴 1년 뒤 파기 | `purge_withdrawn_member` 프로시저 | 배치가 `purge_at`이 지난 회원마다 호출. 보관 개인정보, 위반·제재 기록, 처리가 끝난 관련 신고를 삭제. 처리 중인 신고는 남기고 다음 실행 때 지움. 지워지는 신고를 근거로 한 다른 회원의 제재는 근거 링크만 끊고 유지 |
-| 탈퇴 조건 | `participation(member_id, status)` | 참가한 모임 중 RECRUITING·FULL 상태에서 REQUESTED·APPROVED인 것이 하나라도 있으면 거부. 회원 행부터 잠근 뒤 확인해, 겹친 신청이 끝나길 기다렸다가 판단한다(`withdraw_member`, Flyway V18, V21). 잠금이 유지되도록 트랜잭션 안에서, 다른 조회보다 먼저 부른다 |
+| 탈퇴 처리 | `MemberWithdrawer` (프로시저는 Flyway V25에서 삭제), `withdrawn_member_archive`, `ck_member_profile` | 이메일·실명·성별·생년월일·닉네임·프로필 사진은 보관 테이블로 옮겨 1년 보관(운영자만 조회, 사진 파일도 파기 때 함께 삭제). 회원 행은 비우고 화면에는 '탈퇴한 회원'. 소개·비밀번호·CI·리프레시 토큰은 즉시 삭제(CI는 제재 이력이 있으면 재가입 제한 테이블로). 참가·출석·모임·채팅 기록은 유지. 탈퇴할 때 비밀번호를 다시 확인한다 (2027-01-02 사용자 결정). 남은 액세스 토큰은 요청마다 회원 상태를 확인해 탈퇴는 401, 영구 정지는 403으로 막는다 |
+| 탈퇴 1년 뒤 파기 | `WithdrawnMemberPurgeScheduler`, `MemberPurgeService` (프로시저는 Flyway V25에서 삭제) | 매일 04:10에 `purge_at`이 된 회원을 한 명씩 파기. 보관 개인정보, 위반·제재 기록, 처리가 끝난 관련 신고를 삭제. 처리 중인 신고는 남기고, 처리가 끝나면 다음 실행 때 지움(보관 정보가 없는 탈퇴 회원의 처리된 신고를 찾는다). 지워지는 신고를 근거로 한 다른 회원의 제재는 근거 링크만 끊고 유지 |
+| 탈퇴 조건 | `participation(member_id, status)` | 참가한 모임 중 RECRUITING·FULL 상태에서 REQUESTED·APPROVED인 것이 하나라도 있으면 거부. 신청 마감이 지났지만 아직 자동 거절되지 않은 신청과, 집합 48시간이 지났지만 아직 자동 종료되지 않은 모임은 막지 않는다 (2027-01-02 사용자 결정). 회원 행부터 잠근 뒤 확인해, 겹친 신청이 끝나길 기다렸다가 판단한다(`MemberLock.lockActive`). 모임과 참가는 잠그지 않는다 |
 | 신고 대상 1개 | `ck_report_one_target` | 대상 FK 4개 중 정확히 하나만 채움 |
 | 이의 종류별 대상 | `ck_report_type_target` | 출석 이의는 참가 행, 취소 이의는 모임이 대상 |
 | 이의 1회 | `uk_report_attendance_appeal`, `uk_report_cancel_appeal` | 참가 1건당 출석 이의 1번, 참가자 1명당 모임 취소 이의 1번 |
@@ -296,9 +296,9 @@ erDiagram
 
 ## 실행 검증 (MySQL 8.4.8, 2026-12-17)
 
-Docker의 MySQL 8 컨테이너에 [schema.sql](schema.sql)을 적용했습니다. 테이블 14개, FK 25개, CHECK 9개, 프로시저 2개가 오류 없이 생성됐고, 한글 초기 데이터도 정상 저장됐습니다. 이후 추가한 `member_agreement`(Flyway V2)와 `refresh_token`의 `family_id`·`used_at`(Flyway V3)은 이 스크립트가 아니라 통합 테스트(`MapmeetApiApplicationTests` 테이블 15개, `EntityMappingTest` 컬럼 매핑)로 확인합니다.
+Docker의 MySQL 8 컨테이너에 [schema.sql](schema.sql)을 적용했습니다. 테이블 14개, FK 25개, CHECK 9개가 오류 없이 생성됐고, 한글 초기 데이터도 정상 저장됐습니다. 이후 추가한 `member_agreement`(Flyway V2)와 `refresh_token`의 `family_id`·`used_at`(Flyway V3)은 이 스크립트가 아니라 통합 테스트(`MapmeetApiApplicationTests` 테이블 15개, `EntityMappingTest` 컬럼 매핑)로 확인합니다.
 
-[verify_schema.py](verify_schema.py)로 데이터를 넣어 규칙 74개를 검사했고 **74개 모두 통과**했습니다. 거부 테스트 26개는 모두 의도한 제약에 막힌 것을 오류 메시지로 확인했습니다. 매번 빈 DB에서 다시 시작합니다.
+[verify_schema.py](verify_schema.py)로 데이터를 넣어 규칙 64개를 검사했고 **64개 모두 통과**했습니다(2027-01-02에 탈퇴·파기 프로시저 검사를 Java 테스트로 옮기고 다시 확인). 거부 테스트 25개는 모두 의도한 제약에 막힌 것을 오류 메시지로 확인했습니다. 매번 빈 DB에서 다시 시작합니다.
 
 | 영역 | 확인한 것 |
 |---|---|
@@ -309,7 +309,7 @@ Docker의 MySQL 8 컨테이너에 [schema.sql](schema.sql)을 적용했습니다
 | 방장 취소 | 진행 중 요청 1개, 재투표 거부, 부결 후 새 요청 가능 |
 | 제재 | 노쇼 중복 기록 거부, 90일 환산(노쇼 + ⌊늦은 취소 ÷ 3⌋), 이의 인정 후 환산 0, 제재 기간 규칙 |
 | 과도한 생성·취소 | 취소 유형 없는 취소 거부, 24시간 참가자 없는 취소 3회와 개설 가능 시각 계산, 30일 동의 취소 3회 집계, 개설 제한 7일(참가 제한과 별도), 취소 이의 인정 1회 환산과 중복 거부 |
-| 탈퇴·파기 | 진행 중 신청이 있으면 탈퇴 거부, 탈퇴 아닌 회원의 개인정보 비우기 거부, 탈퇴 후 회원 행 비움(프로필 사진·소개·비밀번호 포함)·개인정보와 프로필 사진 1년 분리 보관·CI 1년 재가입 제한, 참가 기록 유지, 같은 이메일·닉네임 새 가입, 파기 시 처리 중 신고만 남김, 처리 후 재파기, 다른 회원 제재 유지 |
+| 탈퇴 | 탈퇴 아닌 회원의 개인정보 비우기 거부. 탈퇴와 파기는 앱 코드가 하므로 Java 테스트(`WithdrawalApiTest`, `WithdrawnMemberPurgeTest`)가 확인한다 |
 | 신고·이의 | 대상 1개, 이의 종류별 대상, 출석·취소 이의 1회 제한, 메시지 신고, 신고 근거 영구 정지 |
 
 **DB로 막지 않고 애플리케이션이 지켜야 하는 것:** 진행 중 모임 3개 제한, 재신청 제한(거절된 모임, 같은 모임 취소 3회), 신청 마감 후 자동 거절, 모임 수정 범위, 이의 기한 48시간, 2시간 무응답 = 동의, 투표자가 승인 참가자인지 확인, 성별·연령 조건 검사.

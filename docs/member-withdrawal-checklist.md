@@ -50,7 +50,7 @@
 
 ### 마무리
 - [x] C22. 테스트가 부르는 `call withdraw_member`를 Java 탈퇴로 바꾸고 프로시저 둘을 지우는 마이그레이션 추가
-- [ ] C23. ERD·`schema.sql`·`verify_schema.py`·`docs/api.md` 맞추기, 로드맵·백로그 정리
+- [x] C23. ERD·`schema.sql`·`verify_schema.py`·`docs/api.md` 맞추기, 로드맵·백로그 정리
 - [ ] C24. `rule-reviewer` 검토와 `/harden`
 - [ ] C25. 기획서·업데이트 로그·API 문서 사본 반영 (요청 시)
 
