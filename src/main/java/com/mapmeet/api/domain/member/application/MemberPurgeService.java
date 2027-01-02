@@ -18,8 +18,8 @@ public class MemberPurgeService {
 	/** 여러 번 불러도 된다. 회원 행은 비어 있는 채로 남아 참가·채팅 기록이 계속 가리킨다 */
 	@Transactional
 	public void purge(long memberId) {
+		this.withdrawnMemberArchiveRepository.deleteArchive(memberId);
 		this.memberRecordPurger.purgeRecords(memberId);
-		this.withdrawnMemberArchiveRepository.deleteById(memberId);
 	}
 
 }
