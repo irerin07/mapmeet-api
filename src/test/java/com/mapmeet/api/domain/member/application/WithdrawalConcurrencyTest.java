@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -71,6 +72,36 @@ class WithdrawalConcurrencyTest extends IntegrationTestSupport {
 		});
 
 		assertThat(fixtures.find(Member.class, member.getId()).isWithdrawn()).isTrue();
+	}
+
+	/** 탈퇴 버튼을 두 번 눌러 둘 다 회원 행 앞에서 만난 경우. 회원을 공유 잠금으로 읽으면 둘이 함께 바꾸려다 교착이 난다 */
+	@Test
+	void 동시에_온_두_탈퇴는_하나만_되고_나머지는_401이다() {
+		Member member = fixtures.member();
+
+		List<CompletableFuture<String>> sent = new TransactionTemplate(this.transactionManager).execute((status) -> {
+			this.jdbcTemplate.queryForObject("select id from member where id = ? for share", Long.class,
+					member.getId());
+			List<CompletableFuture<String>> withdrawals = List.of(
+					CompletableFuture.supplyAsync(() -> resultOfWithdrawal(member)),
+					CompletableFuture.supplyAsync(() -> resultOfWithdrawal(member)));
+			settle();
+
+			return withdrawals;
+		});
+
+		assertThat(sent.stream().map((result) -> result.orTimeout(30, TimeUnit.SECONDS).join()))
+			.containsExactlyInAnyOrder("탈퇴함", ErrorCode.UNAUTHORIZED.name());
+	}
+
+	private String resultOfWithdrawal(Member member) {
+		try {
+			withdraw(member);
+			return "탈퇴함";
+		}
+		catch (ApiException ex) {
+			return ex.errorCode().name();
+		}
 	}
 
 	/** 다른 연결에서 기다리지 않고 잠가 본다. 이미 잠겨 있으면 바로 실패한다 */
