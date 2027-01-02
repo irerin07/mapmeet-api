@@ -81,6 +81,33 @@ class RejoinRestrictionCleanupLockTest extends IntegrationTestSupport {
 			.isTrue();
 	}
 
+	/** 전체를 한 번에 커밋하면 한 건이 실패할 때 지운 것이 모두 되돌아가고, 지운 자리의 잠금도 끝까지 쥔다 */
+	@Test
+	void 한_건을_기다리는_동안_앞서_지운_것은_이미_커밋돼_있다() throws Exception {
+		String waiting = "b".repeat(64);
+		for (String ciHash : List.of(CI_HASH, waiting)) {
+			this.jdbcTemplate.update(
+					"insert into rejoin_restriction (ci_hash, reason, expires_at) values (?, 'SANCTIONED', ?)", ciHash,
+					this.clock.now().minusDays(1));
+		}
+
+		CompletableFuture<Integer> cleanup = new TransactionTemplate(this.transactionManager).execute((status) -> {
+			this.jdbcTemplate.queryForObject("select id from rejoin_restriction where ci_hash = ? for update",
+					Long.class, waiting);
+			CompletableFuture<Integer> sent = CompletableFuture.supplyAsync(this.cleanupService::deleteEnded);
+			LockWaits.awaitCount("delete", 1);
+
+			assertThat(CompletableFuture
+				.supplyAsync(
+						() -> this.jdbcTemplate.queryForList("select ci_hash from rejoin_restriction", String.class))
+				.join()).containsExactly(waiting);
+
+			return sent;
+		});
+
+		assertThat(cleanup.get(30, TimeUnit.SECONDS)).isEqualTo(2);
+	}
+
 	private void restrictAgain() {
 		new TransactionTemplate(this.transactionManager)
 			.executeWithoutResult((status) -> this.rejoinRestrictionRepository.saveOrExtend(CI_HASH, "SANCTIONED",

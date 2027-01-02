@@ -28,8 +28,8 @@ public class WithdrawalCompleteService {
 	private final TransactionOperations transactionOperations;
 
 	/**
-	 * checkedPasswordHash는 탈퇴가 비교한 해시다. 그사이 먼저 탈퇴했으면 401, 영구 정지됐으면 403, 비밀번호가 바뀌었으면 409.
-	 * 신청 마감이 지났는지는 끝까지 한 시각으로 본다. 잠근 뒤의 시각으로 다시 보면 그사이 마감된 모임은 잠그지 않은 채 지나친다
+	 * checkedPasswordHash는 탈퇴가 비교한 해시다. 그사이 먼저 탈퇴했으면 401, 영구 정지됐으면 403, 비밀번호나 신청한 모임의 마감이
+	 * 바뀌었으면 409. 신청 마감이 지났는지는 끝까지 한 시각으로 본다. 잠근 뒤의 시각으로 다시 보면 그사이 마감된 모임은 잠그지 않은 채 지나친다
 	 */
 	public void withdraw(long memberId, String checkedPasswordHash) {
 		LocalDateTime now = LocalDateTime.now(this.clock);
