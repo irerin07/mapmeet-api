@@ -72,6 +72,20 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
 	List<OverdueApplication> findOverdueApplicationsOf(@Param("meetingId") long meetingId,
 			@Param("now") LocalDateTime now);
 
+	/**
+	 * {@link #findOverdueApplications}와 같은 신청을 이 회원이 남긴 모임. 여럿을 잠글 때 순서가 같도록 번호 순으로 돌려준다
+	 */
+	@Query("""
+			select m.id from Participation p
+			join p.meeting m
+			where p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED
+			  and m.cancelDeadlineAt <= :now
+			  and p.member.id = :memberId
+			order by m.id
+			""")
+	List<Long> findMeetingIdsWithOverdueApplicationOf(@Param("memberId") long memberId,
+			@Param("now") LocalDateTime now);
+
 	/** 이 회원이 지금 이 모임의 승인된 참가자인지. 방장은 참가자로 보지 않는다 */
 	@Query("""
 			select count(p) > 0 from Participation p
