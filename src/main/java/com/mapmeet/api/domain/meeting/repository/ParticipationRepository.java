@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import com.mapmeet.api.domain.meeting.domain.Meeting;
 import com.mapmeet.api.domain.meeting.domain.OverdueApplication;
 import com.mapmeet.api.domain.meeting.domain.Participation;
 import com.mapmeet.api.domain.meeting.domain.ParticipationStatus;
@@ -98,21 +99,27 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
 			""")
 	boolean existsWaitingApplication(@Param("meetingId") long meetingId);
 
-	/** 이 회원이 열었거나 참가하거나 신청한 모임 중 아직 끝나지 않은 것이 있는지. 하나라도 있으면 탈퇴할 수 없다 */
+	/**
+	 * 이 회원이 열었거나 참가하거나 신청한 모임 중 아직 끝나지 않은 것이 있는지. 하나라도 있으면 탈퇴할 수 없다. 신청 마감이 지난 승인 대기와 자동
+	 * 종료할 때가 된 모임은 주기 작업이 돌기 전이어도 이미 거절되고 끝난 것으로 본다
+	 */
 	default boolean existsUnfinished(long memberId, LocalDateTime now) {
-		return existsInActiveMeeting(memberId);
+		return existsInActiveMeetingMetAfter(memberId, Meeting.autoEndCutoff(now), now);
 	}
 
-	/** 이 회원이 모집중·마감 모임에 승인됐거나 승인을 기다리는지 (방장도 승인된 참가로 센다) */
+	/** 이 시각(metAfter)보다 늦게 집합하는 모집중·마감 모임에 승인됐거나, 마감 전의 승인을 기다리는지 (방장도 승인된 참가로 센다) */
 	@Query("""
 			select count(p) > 0 from Participation p
 			join p.meeting m
 			where p.member.id = :memberId
 			  and m.status in (com.mapmeet.api.domain.meeting.domain.MeetingStatus.RECRUITING,
 			                   com.mapmeet.api.domain.meeting.domain.MeetingStatus.FULL)
-			  and p.status in (com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED,
-			                   com.mapmeet.api.domain.meeting.domain.ParticipationStatus.APPROVED)
+			  and m.meetAt > :metAfter
+			  and (p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.APPROVED
+			       or (p.status = com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED
+			           and m.cancelDeadlineAt > :now))
 			""")
-	boolean existsInActiveMeeting(@Param("memberId") long memberId);
+	boolean existsInActiveMeetingMetAfter(@Param("memberId") long memberId, @Param("metAfter") LocalDateTime metAfter,
+			@Param("now") LocalDateTime now);
 
 }
