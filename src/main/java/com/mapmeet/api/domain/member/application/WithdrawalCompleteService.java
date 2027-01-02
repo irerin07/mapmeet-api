@@ -52,6 +52,12 @@ public class WithdrawalCompleteService {
 			throw new ApiException(ErrorCode.REQUEST_IN_PROGRESS);
 		}
 
+		// 회원을 기다리는 사이 방장이 앞당긴 마감이 저장되면 잠그지 않은 모임이 새로 나온다. 다시 보내면 그 모임까지 잠근다
+		if (!meetingIds
+			.containsAll(this.unfinishedMeetingChecker.findMeetingIdsWithOverdueApplication(memberId, now))) {
+			throw new ApiException(ErrorCode.REQUEST_IN_PROGRESS);
+		}
+
 		this.memberWithdrawer.withdraw(member, now);
 	}
 

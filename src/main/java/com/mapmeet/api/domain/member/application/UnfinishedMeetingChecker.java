@@ -10,8 +10,8 @@ import java.util.List;
 public interface UnfinishedMeetingChecker {
 
 	/**
-	 * 신청 마감이 지났는데 이 회원의 신청이 아직 승인 대기로 남은 모임. 마감 전에 온 승인이 아직 처리되는 중일 수 있다. 일반 조회이므로
-	 * {@link #lockMeetings}를 부를 트랜잭션 밖에서 부른다
+	 * 신청 마감이 지났는데 이 회원의 신청이 아직 승인 대기로 남은 모임. 마감 전에 온 승인이 아직 처리되는 중일 수 있다. 일반 조회이므로 잠글 모임을
+	 * 찾을 때는 트랜잭션 밖에서 부른다. 잠근 뒤에 다시 불러 빠진 모임이 없는지 확인한다
 	 */
 	List<Long> findMeetingIdsWithOverdueApplication(long memberId, LocalDateTime now);
 

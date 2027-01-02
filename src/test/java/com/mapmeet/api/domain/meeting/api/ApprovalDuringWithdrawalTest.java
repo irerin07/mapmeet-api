@@ -3,6 +3,7 @@ package com.mapmeet.api.domain.meeting.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -92,6 +93,80 @@ class ApprovalDuringWithdrawalTest extends IntegrationTestSupport {
 
 		assertThat(errorCode(approval.get(30, TimeUnit.SECONDS))).isEqualTo("APPLICANT_NOT_AVAILABLE");
 		assertThat(this.fixtures.find(Participation.class, application.getId()).isPending()).isTrue();
+	}
+
+	/** 탈퇴가 잠글 모임을 찾을 때는 마감 전이었는데, 회원을 잠그는 사이 방장이 앞당긴 마감이 저장된다. 승인은 그 마감보다 먼저 왔다 */
+	@Test
+	void 회원을_기다리는_사이_마감이_앞당겨져도_승인된_참가자가_탈퇴하지_않는다() throws Exception {
+		Member host = this.fixtures.member();
+		Member applicant = this.fixtures.member();
+		Meeting meeting = this.fixtures.meeting(host);
+		Participation application = this.fixtures.requested(meeting, applicant);
+		LocalDateTime earlierDeadline = meeting.getCancelDeadlineAt().minusHours(1);
+		this.clock.set(earlierDeadline.minusSeconds(1));
+
+		List<CompletableFuture<MockHttpServletResponse>> sent = new TransactionTemplate(this.transactionManager)
+			.execute((status) -> {
+				// 승인이 신청자를 확인한 뒤, 신청을 바꾸기 직전에 멈추게 한다
+				this.jdbcTemplate.queryForObject("select id from participation where id = ? for update", Long.class,
+						application.getId());
+				List<CompletableFuture<MockHttpServletResponse>> requests = CompletableFuture
+					.supplyAsync(() -> sendWhileMovingDeadline(host, applicant, application, earlierDeadline))
+					.join();
+				LockWaits.awaitCount("update participation", 1);
+				settle();
+
+				return requests;
+			});
+
+		assertThat(sent.get(0).get(30, TimeUnit.SECONDS).getStatus()).isEqualTo(204);
+		assertThat(sent.get(1).get(30, TimeUnit.SECONDS).getStatus()).isEqualTo(409);
+		assertThat(this.fixtures.find(Member.class, applicant.getId()).isWithdrawn()).isFalse();
+	}
+
+	@Test
+	void 마감을_미루는_수정과_겹친_탈퇴는_기다렸다가_새_마감으로_판단해_409이다() throws Exception {
+		Member applicant = this.fixtures.member();
+		Meeting meeting = this.fixtures.meeting(this.fixtures.member());
+		this.fixtures.requested(meeting, applicant);
+		LocalDateTime deadline = meeting.getCancelDeadlineAt();
+		this.clock.set(deadline);
+
+		CompletableFuture<MockHttpServletResponse> withdrawal = new TransactionTemplate(this.transactionManager)
+			.execute((status) -> {
+				moveDeadline(meeting, deadline.plusMinutes(30));
+				CompletableFuture<MockHttpServletResponse> sent = CompletableFuture
+					.supplyAsync(() -> withdraw(applicant));
+				settle();
+
+				return sent;
+			});
+
+		assertThat(errorCode(withdrawal.get(30, TimeUnit.SECONDS))).isEqualTo("WITHDRAW_ACTIVE_MEETING");
+	}
+
+	/** 마감을 옮기는 트랜잭션이 끝나기 전에 승인은 모임을, 탈퇴는 회원을 기다리게 한다 */
+	private List<CompletableFuture<MockHttpServletResponse>> sendWhileMovingDeadline(Member host, Member applicant,
+			Participation application, LocalDateTime deadline) {
+		return new TransactionTemplate(this.transactionManager).execute((status) -> {
+			moveDeadline(application.getMeeting(), deadline);
+			this.jdbcTemplate.queryForObject("select id from member where id = ? for update", Long.class,
+					applicant.getId());
+			CompletableFuture<MockHttpServletResponse> approval = CompletableFuture
+				.supplyAsync(() -> approve(host, application));
+			LockWaits.awaitCount("select", 1);
+
+			this.clock.set(deadline);
+			CompletableFuture<MockHttpServletResponse> withdrawal = CompletableFuture
+				.supplyAsync(() -> withdraw(applicant));
+			LockWaits.awaitCount("select", 2);
+
+			return List.of(approval, withdrawal);
+		});
+	}
+
+	private void moveDeadline(Meeting meeting, LocalDateTime deadline) {
+		this.jdbcTemplate.update("update meeting set cancel_deadline_at = ? where id = ?", deadline, meeting.getId());
 	}
 
 	private MockHttpServletResponse approve(Member host, Participation application) {
