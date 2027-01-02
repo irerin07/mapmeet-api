@@ -98,4 +98,21 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
 			""")
 	boolean existsWaitingApplication(@Param("meetingId") long meetingId);
 
+	/** 이 회원이 열었거나 참가하거나 신청한 모임 중 아직 끝나지 않은 것이 있는지. 하나라도 있으면 탈퇴할 수 없다 */
+	default boolean existsUnfinished(long memberId, LocalDateTime now) {
+		return existsInActiveMeeting(memberId);
+	}
+
+	/** 이 회원이 모집중·마감 모임에 승인됐거나 승인을 기다리는지 (방장도 승인된 참가로 센다) */
+	@Query("""
+			select count(p) > 0 from Participation p
+			join p.meeting m
+			where p.member.id = :memberId
+			  and m.status in (com.mapmeet.api.domain.meeting.domain.MeetingStatus.RECRUITING,
+			                   com.mapmeet.api.domain.meeting.domain.MeetingStatus.FULL)
+			  and p.status in (com.mapmeet.api.domain.meeting.domain.ParticipationStatus.REQUESTED,
+			                   com.mapmeet.api.domain.meeting.domain.ParticipationStatus.APPROVED)
+			""")
+	boolean existsInActiveMeeting(@Param("memberId") long memberId);
+
 }
