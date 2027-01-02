@@ -26,16 +26,29 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
 	private final AccountAccessReader accountAccessReader;
 
+	private final SecurityErrorHandler errorHandler;
+
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
+		try {
+			authenticate(request);
+		}
+		catch (RuntimeException ex) {
+			this.errorHandler.handleFailure(request, response, ex);
+
+			return;
+		}
+
+		chain.doFilter(request, response);
+	}
+
+	private void authenticate(HttpServletRequest request) {
 		String header = request.getHeader(HttpHeaders.AUTHORIZATION);
 		if (header != null && header.startsWith(BEARER_PREFIX)) {
 			this.tokenProvider.authenticate(header.substring(BEARER_PREFIX.length()))
 				.ifPresent((authentication) -> logIn(request, authentication));
 		}
-
-		chain.doFilter(request, response);
 	}
 
 	/** 영구 정지된 회원은 여기서 바로 거절하지 않고 표시만 남긴다. 로그인이 필요 없는 API는 그대로 쓸 수 있어야 한다 */

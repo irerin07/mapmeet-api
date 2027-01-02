@@ -36,7 +36,7 @@ public class SecurityConfig {
 				.authenticated())
 			.exceptionHandling(
 					ex -> ex.authenticationEntryPoint(securityErrorHandler).accessDeniedHandler(securityErrorHandler))
-			.addFilterBefore(new JwtAuthenticationFilter(tokenProvider, accountAccessReader),
+			.addFilterBefore(new JwtAuthenticationFilter(tokenProvider, accountAccessReader, securityErrorHandler),
 					UsernamePasswordAuthenticationFilter.class);
 		return http.build();
 	}

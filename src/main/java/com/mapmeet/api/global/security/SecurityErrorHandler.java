@@ -46,6 +46,11 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
 		this.resolver.resolveException(request, response, null, accessDeniedException);
 	}
 
+	/** 회원 상태를 확인하다 난 오류 (DB 연결을 얻지 못함 등). 필터에서 난 예외는 컨트롤러의 예외처럼 저절로 처리되지 않는다 */
+	void handleFailure(HttpServletRequest request, HttpServletResponse response, RuntimeException failure) {
+		this.resolver.resolveException(request, response, null, failure);
+	}
+
 	/** 기본 처리는 sendError라 오류 화면을 다시 부르는데, 거기에는 로그인 정보가 없어 401로 바뀐다 */
 	@Override
 	public void handle(HttpServletRequest request, HttpServletResponse response,
