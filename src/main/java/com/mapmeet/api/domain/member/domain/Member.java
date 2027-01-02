@@ -82,7 +82,7 @@ public class Member extends BaseTimeEntity {
 
 	/**
 	 * 모임 개설만 막는 제한 종료 시각 (과도한 생성·취소). {@code MemberRestrictionRepository}가 이 칸만 바꾼다.
-	 * sanction 행 없이 이 칸만으로도 탈퇴 프로시저가 제한이 끝날 때까지 재가입을 막는다
+	 * sanction 행 없이 이 칸만으로도 {@link RejoinRestriction}이 제한이 끝날 때까지 재가입을 막는다
 	 */
 	@Column(name = "create_restricted_until")
 	private LocalDateTime createRestrictedUntil;

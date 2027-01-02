@@ -29,7 +29,8 @@ public enum ErrorCode {
 
 	// 탈퇴
 	WRONG_PASSWORD(HttpStatus.BAD_REQUEST, "비밀번호가 맞지 않습니다."),
-	WITHDRAW_ACTIVE_MEETING(HttpStatus.CONFLICT, "아직 끝나지 않은 모임이 있어 탈퇴할 수 없습니다. 모임을 취소하거나 종료한 뒤 다시 시도해 주세요."),
+	WITHDRAW_ACTIVE_MEETING(HttpStatus.CONFLICT,
+			"아직 끝나지 않은 모임이 있어 탈퇴할 수 없습니다. 연 모임이나 참가·신청을 정리하거나 모임이 끝난 뒤 다시 시도해 주세요."),
 
 	PLACE_NOT_FOUND(HttpStatus.NOT_FOUND, "장소를 찾을 수 없습니다. 장소를 다시 골라 주세요."),
 	CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "카테고리를 찾을 수 없습니다. 카테고리를 다시 골라 주세요."),
